@@ -1,0 +1,19 @@
+{
+  "name": "my-wedding-invite-monorepo-root",
+  "version": "0.0.1",
+  "author": "adriankristanto",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.26.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.26.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": "^26"
+  }
+}
