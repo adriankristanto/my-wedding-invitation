@@ -1,0 +1,19 @@
+# Ignore node_modules directory
+node_modules/
+
+# Ignore environment variable files
+.env*
+!.env.example
+
+# Ignore macOS system files
+.DS_Store
+
+# Ignore build output
+build/
+dist/
+
+# Ignore TypeScript build info files
+*.tsbuildinfo
+
+# Ignore coverage reports
+coverage/
