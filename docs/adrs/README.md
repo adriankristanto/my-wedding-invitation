@@ -9,8 +9,8 @@ I use lightweight [Michael Nygard](https://cognitect.com/blog/2011/11/15/documen
 | ID | Title | Status | Date |
 | --- | --- | --- | --- |
 | [0001](./0001-fullstack-typescript-monorepo.md) | Full-Stack TypeScript Monorepo Architecture | Accepted | 2026-12-05 |
-| [0002](./0002-react-tailwind-semantic-a11y.md) | React + Tailwind CSS + Semantic HTML & WCAG Accessibility | Proposed | — |
-| [0003](./0003-react-to-canvas-boundary.md) | Strict React-to-Canvas Game World Boundary | Proposed | — |
+| [0002](./0002-react-tailwind-semantic-a11y.md) | React + Tailwind CSS + Semantic HTML & WCAG Accessibility | Accepted | 2026-12-06 |
+| [0003](./0003-react-to-canvas-boundary.md) | Strict React-to-Canvas Game World Boundary | Accepted | 2026-12-06 |
 | [0004](./0004-sqlite-persistence.md) | SQLite for Application Persistence | Proposed | — |
 
 ## Lifecycle
