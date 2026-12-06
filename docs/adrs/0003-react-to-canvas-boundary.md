@@ -58,4 +58,4 @@ useEffect(() => {
 ### Trade-offs & Mitigations
 - I need to be careful when deciding which to be managed by React and which to be managed by the game engine. Mitigations: Keep zero React imports inside the game module and only emit coarse events (like dialogue or RSVP triggers), never per-frame positions.
 - Every interaction needs to have a corresponding callbacks and events, which could add up to a lot of boilerplate code. Mitigations: keep the callbacks small and type-safe.
-- I need to be careful when implementing clean up since React StrictMode will call the cleanup function twice. Mitigations: Make sure the cleanup function is idempotent, e.g., calling `game.destroy()` twice should not throw an error.
+- I need to be careful when implementing cleanup because React StrictMode runs an extra setup → cleanup → setup cycle in development. Mitigation: Make cleanup idempotent so each `game.destroy()` in that cycle is safe.
