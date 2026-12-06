@@ -21,7 +21,7 @@ I will organise the repository as a single full-stack TypeScript monorepo using 
 .
 ├── apps/
 │   ├── web/          # React + Vite + Tailwind CSS frontend (UI shell + isolated game canvas)
-│   └── api/          # Node.js + Express + SQLite REST API
+│   └── api/          # Node.js + Express + PostgreSQL REST API
 ├── packages/
 │   └── shared/       # Shared TypeScript domain types, API contracts, and validation schemas
 ├── docs/
