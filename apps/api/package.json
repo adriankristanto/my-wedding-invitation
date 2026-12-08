@@ -1,0 +1,25 @@
+{
+  "name": "@my-wedding-invitation/api",
+  "version": "0.1.0",
+  "description": "The API for the wedding invitation web application.",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js"
+  },
+  "author": "adriankristanto",
+  "license": "ISC",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@my-wedding-invitation/shared": "workspace:*",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15"
+  }
+}
