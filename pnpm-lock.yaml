@@ -198,6 +198,8 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/shared: {}
+
 packages:
 
   '@babel/code-frame@7.29.17':

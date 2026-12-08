@@ -1,0 +1,25 @@
+{
+  "name": "@my-wedding-invitation/shared",
+  "version": "0.1.0",
+  "description": "Shared contracts and types for the wedding invitation web application and API.",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "author": "adriankristanto",
+  "license": "ISC",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  }
+}
