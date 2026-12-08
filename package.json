@@ -19,9 +19,13 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "husky": "^9.1.7"
+    "husky": "^9.1.7",
+    "typescript": "^7.0.2"
   },
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -F @my-wedding-invitation/shared build && pnpm -r typecheck",
+    "dev": "pnpm -F @my-wedding-invitation/shared build && pnpm --parallel -r dev"
   }
 }
