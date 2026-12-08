@@ -13,6 +13,12 @@ app.get('/api/health', (_req, res) => {
 })
 
 const PORT = process.env.PORT || 3000
-app.listen(PORT, () => {
+app.listen(PORT, (error) => {
+    if (error) {
+        console.error('Failed to start the API: ', error)
+        process.exitCode = 1
+        return
+    }
+
     console.log(`Server is running on port ${PORT}`)
 })
