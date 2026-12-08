@@ -26,6 +26,6 @@
     "prepare": "husky",
     "build": "pnpm -r build",
     "typecheck": "pnpm -F @my-wedding-invitation/shared build && pnpm -r typecheck",
-    "dev": "pnpm --parallel -r dev"
+    "dev": "pnpm -F @my-wedding-invitation/shared build && pnpm --parallel -r dev"
   }
 }
