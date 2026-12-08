@@ -13,7 +13,7 @@ React will only be used to manage the accessible UI shell, e.g., the RSVP page, 
 
 A separate game engine, likely Phaser.js, will manage the game world.
 
-Since React will only manage the UI, e.g., the RSVP page, and the container will only manage the game, we'll need a way to communicate between the two, since we need to, e.g., tell React that the game is finished and the RSVP button should be shown. We'll create several callbacks that will be called by the game engine on specific events, e.g., when the game is finished. For example, 
+Since React will only manage the UI, e.g., the RSVP page, and the container will only manage the game, we'll need a way to communicate between the two, since we need to, e.g., tell React that the game is finished and the RSVP button should be shown. We'll create several callbacks that will be called by the game engine on specific events, e.g., when the game is finished. For example,
 
 ```ts
 // React → Game (commands)
@@ -35,7 +35,7 @@ Then, we can pass in the callbacks to the game engine when we mount the game, an
 useEffect(() => {
   const game = mountGame(containerRef.current!, {
     onDialogueRequested: (id) => setDialogueId(id),
-    onRsvpReached: () => setRsvpOpen(true),
+    onRsvpReached: () => setRsvpOpen(true)
   });
   return () => game.destroy(); // cleans up cleanly, even in StrictMode!
 }, []);
@@ -45,17 +45,19 @@ useEffect(() => {
 
 - **Use vanilla JavaScript and a game engine**: React is easier to use when implementing UI components, since it's declarative, when compared to vanilla JavaScript. So, it's less likely to introduce bugs, e.g., unsync'ed states, and easier to maintain in the long run.
 - **Use React to manage the game world**: React is not designed to manage a game world, and it will be slow and unplayable if we use React to manage the game world.
-- **use a `CustomEvent` to manage communication between React and the game engine**: which uses untyped string as event name, which is error-prone and not type-safe 
+- **use a `CustomEvent` to manage communication between React and the game engine**: which uses untyped string as event name, which is error-prone and not type-safe
 - **use a state management library, e.g., Zustand, to manage the shared state**, which could be referred to by both React and the game engine, which could raise the issue that we tried to avoid earlier, i.e., React re-rendering the entire game world every time something changes in the game.
 - **use a pub/sub library, e.g., mitt, to manage the communication between React and the game engine**, which could work since mitt is quite simple and it is possible to make the event name type-safe, but we'll try to minimise dependencies whenever possible.
 
 ## Consequences
 
 ### Positive
+
 - Better developer experience when implementing UI components, since React is declarative and easier to use than vanilla JavaScript.
 - Better performance when rendering the game world, since React will not re-render the entire game world every time something changes in the game.
 
 ### Trade-offs & Mitigations
+
 - I need to be careful when deciding which to be managed by React and which to be managed by the game engine. Mitigations: Keep zero React imports inside the game module and only emit coarse events (like dialogue or RSVP triggers), never per-frame positions.
 - Every interaction needs to have a corresponding callbacks and events, which could add up to a lot of boilerplate code. Mitigations: keep the callbacks small and type-safe.
 - I need to be careful when implementing cleanup because React StrictMode runs an extra setup → cleanup → setup cycle in development. Mitigation: Make cleanup idempotent so each `game.destroy()` in that cycle is safe.
