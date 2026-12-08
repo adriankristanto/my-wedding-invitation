@@ -23,6 +23,8 @@
     "typescript": "^7.0.2"
   },
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -F @my-wedding-invitation/shared build && pnpm -r typecheck"
   }
 }
