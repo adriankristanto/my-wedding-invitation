@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm and JavaScript runtime
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm ci
+
+      - name: Formatting check
+        run: pnpm format
+
+      - name: Linting check
+        run: pnpm lint
+
+      - name: Type checking
+        run: pnpm typecheck
+
+      - name: Build check
+        run: pnpm build
