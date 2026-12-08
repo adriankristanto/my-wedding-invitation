@@ -31,7 +31,9 @@ I'll also use a dedicated test database/container in CI, and schedule simple `pg
 ## Consequences
 
 ### Positive
+
 - It satisfies my requirements and goals: ACID transactions, concurrent access, and learning industry-standard relational database workflows.
 
 ### Trade-offs & Mitigations
-- Extra container and configuration overhead: PostgreSQL requires a separate container and configuration, which adds complexity to the development and deployment process. *Mitigation*: Use Docker Compose to manage the PostgreSQL container and its configuration, and provide clear documentation for setup and usage.
+
+- Extra container and configuration overhead: PostgreSQL requires a separate container and configuration, which adds complexity to the development and deployment process. _Mitigation_: Use Docker Compose to manage the PostgreSQL container and its configuration, and provide clear documentation for setup and usage.

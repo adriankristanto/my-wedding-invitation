@@ -1,11 +1,11 @@
-import { APP_NAME } from '@my-wedding-invitation/shared'
-import type { HealthResponse } from '@my-wedding-invitation/shared'
+import { APP_NAME } from "@my-wedding-invitation/shared";
+import type { HealthResponse } from "@my-wedding-invitation/shared";
 
 const App = () => {
   const healthCheck: HealthResponse = {
-    status: 'ok',
-    appName: APP_NAME,
-  }
+    status: "ok",
+    appName: APP_NAME
+  };
 
   return (
     <main>
@@ -13,7 +13,7 @@ const App = () => {
         {healthCheck.appName} is {healthCheck.status}
       </h1>
     </main>
-  )
-}
+  );
+};
 
 export default App;

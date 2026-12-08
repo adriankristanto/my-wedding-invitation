@@ -5,7 +5,7 @@
 
 ## Context
 
-I assume that most guests will access the wedding invitation game on a mobile device, probably low- to mid-range phones, so the game must be performant. I also want to use this opportunity to learn web accessibility best practices. 
+I assume that most guests will access the wedding invitation game on a mobile device, probably low- to mid-range phones, so the game must be performant. I also want to use this opportunity to learn web accessibility best practices.
 
 ## Decision
 
@@ -20,8 +20,10 @@ I've decided to build the UI shell (including navigation, form, and other compon
 ## Consequences
 
 ### Positive
+
 - I use React because I'm very familiar with it, so it helps me move quickly and focus on learning accessibility best practices rather than learning a new framework.
 - Tailwind CSS doesn't abstract away the underlying HTML and CSS, so I can learn how to write semantic HTML and accessible CSS while still using a utility-first framework; also, I don't need to style from scratch using vanilla CSS, so I feel that Tailwind CSS is a good balance between learning and productivity.
 
 ### Trade-offs & Mitigations
+
 - I will definitely need to learn to implement many accessibility patterns and best practices, which will take time. Mitigations: I will start with the most important accessibility patterns and best practices, and then gradually implement more as I learn them. I will also use accessibility testing tools (e.g., axe) to help me identify and fix accessibility issues.

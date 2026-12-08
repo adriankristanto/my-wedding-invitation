@@ -49,5 +49,5 @@ All packages will use TypeScript in strict mode (`strict: true`, `noUncheckedInd
 
 ### Trade-offs & Mitigations
 
-- **Workspace configuration overhead**: TypeScript project references / workspace resolution takes careful initial setup. *Mitigation*: Keep the workspace graph shallow (only `apps/*` depend on `packages/shared`) and verify clean builds in Day-1 CI.
-- **Single-language coupling**: Both tiers share Node/TS tooling versions. *Mitigation*: Pin the Node.js major version (`.nvmrc` / `engines`) and use identical versions in CI and Docker images.
+- **Workspace configuration overhead**: TypeScript project references / workspace resolution takes careful initial setup. _Mitigation_: Keep the workspace graph shallow (only `apps/*` depend on `packages/shared`) and verify clean builds in Day-1 CI.
+- **Single-language coupling**: Both tiers share Node/TS tooling versions. _Mitigation_: Pin the Node.js major version (`.nvmrc` / `engines`) and use identical versions in CI and Docker images.
