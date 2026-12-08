@@ -26,6 +26,7 @@ jobs:
         uses: pnpm/setup@v3
         with:
           cache: true
+          install: false
 
       - name: Install dependencies
         run: pnpm ci
