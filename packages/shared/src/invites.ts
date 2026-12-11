@@ -27,9 +27,10 @@ type WishDto = {
 };
 
 type CharacterCustomisation = {
-  head: string;
-  body: string;
-  colour: string;
+  hair: string;
+  face: string;
+  clothesColour: string;
+  skinColour: string;
   accessories: string;
 };
 
