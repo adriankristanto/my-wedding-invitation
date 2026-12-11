@@ -1,10 +1,12 @@
 import pool from "./pool.js";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { PoolClient } from "pg";
 
-const client = await pool.connect();
+let client: PoolClient | undefined;
 
 try {
+  client = await pool.connect();
   // create a tracking table
   await client.query(
     `create table if not exists schema_migrations (
@@ -58,6 +60,6 @@ try {
   console.error("Error during migration:", error);
   process.exitCode = 1;
 } finally {
-  client.release();
+  client?.release();
   await pool.end();
 }
