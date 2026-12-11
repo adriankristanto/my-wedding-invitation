@@ -10,7 +10,7 @@ const pool = createPool({
 
 let client: PoolClient | undefined;
 
-// on conflic -- added to make the seed script idempotent
+// on conflict -- added to make the seed script idempotent
 
 try {
   client = await pool.connect();
