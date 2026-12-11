@@ -3,10 +3,17 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
 
+const MIGRATION_LOCK_ID = 424242; // arbitrary number, but should be unique to this application
+
 let client: PoolClient | undefined;
+let lockAcquired = false;
 
 try {
   client = await pool.connect();
+  // acquire an advisory lock to prevent concurrent migrations
+  await client.query("select pg_advisory_lock($1);", [MIGRATION_LOCK_ID]);
+  lockAcquired = true;
+
   // create a tracking table
   await client.query(
     `create table if not exists schema_migrations (
@@ -60,6 +67,10 @@ try {
   console.error("Error during migration:", error);
   process.exitCode = 1;
 } finally {
-  client?.release();
+  if (client && lockAcquired) {
+    await client.query("select pg_advisory_unlock($1);", [MIGRATION_LOCK_ID]);
+    lockAcquired = false;
+    client.release();
+  }
   await pool.end();
 }
