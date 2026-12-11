@@ -1,0 +1,63 @@
+import pool from "./pool.js";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const client = await pool.connect();
+
+try {
+  // create a tracking table
+  await client.query(
+    `create table if not exists schema_migrations (
+        filename text primary key,
+        applied_at timestamp with time zone default now() not null
+    );`
+  );
+
+  const dirPath = join(import.meta.dirname, "..", "..", "migrations");
+
+  const dirEntries = await readdir(dirPath, { withFileTypes: true });
+
+  // we want the sql files to run in order, so sort them by filename
+  const sqlFiles = dirEntries
+    .filter(
+      (entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".sql")
+    )
+    .toSorted((file1, file2) => file1.name.localeCompare(file2.name, "en"));
+
+  const result = await client.query<{ filename: string }>(
+    "select filename from schema_migrations;"
+  );
+
+  // faster look up with set (filenames will be unique due to the primary key constraint)
+  const existingFilenames = new Set(result.rows.map((row) => row.filename));
+
+  // forEach will not wait for the async function to complete, so we use a for...of loop instead
+  for (const file of sqlFiles) {
+    if (existingFilenames.has(file.name)) continue;
+
+    const filePath = join(dirPath, file.name);
+    const sql = await readFile(filePath, "utf-8");
+
+    try {
+      await client.query("begin;");
+      await client.query(sql);
+      await client.query(
+        "insert into schema_migrations (filename) values ($1);",
+        [file.name]
+      );
+      await client.query("commit;");
+      console.log(`Applied migration: ${file.name}`);
+    } catch (error) {
+      // rollback in the inner try/catch
+      // if rollback is executed in the outer try/catch, it is possible that the error is caused by readdir or readFile (before any transactions are started), which, in turn, will cause a different error because there is no transaction to rollback
+      await client.query("rollback;");
+      throw error;
+    }
+  }
+} catch (error) {
+  console.error("Error during migration:", error);
+  process.exitCode = 1;
+} finally {
+  client.release();
+  await pool.end();
+}
