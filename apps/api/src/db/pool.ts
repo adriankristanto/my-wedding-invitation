@@ -8,7 +8,9 @@ if (!connectionString) {
 
 const pool = new pg.Pool({
   connectionString,
-  connectionTimeoutMillis: 5000
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 5000, // tell pg to stop working on a query
+  query_timeout: 5000 // tell node to stop waiting for a query
 });
 
 pool.on("error", (err) => {
