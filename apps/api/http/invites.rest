@@ -9,7 +9,7 @@ GET http://localhost:3000/api/invites/does-not-exist
 PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvp
 Content-Type: application/json
 
-{ "attending": true }
+{ "isAttending": true }
 ### 
 PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvp
 Content-Type: application/json
