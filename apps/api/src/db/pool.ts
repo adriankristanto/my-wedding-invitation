@@ -1,7 +1,7 @@
 import pg from "pg";
 import type { PoolConfig } from "pg";
 
-const createPool = (config?: PoolConfig) => {
+const createPool = (config?: Omit<PoolConfig, "connectionString">) => {
   const connectionString = process.env.DATABASE_URL;
 
   if (!connectionString) {
