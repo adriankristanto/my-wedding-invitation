@@ -64,7 +64,9 @@ try {
     } catch (error) {
       // rollback in the inner try/catch
       // if rollback is executed in the outer try/catch, it is possible that the error is caused by readdir or readFile (before any transactions are started), which, in turn, will cause a different error because there is no transaction to rollback
-      await client.query("rollback;");
+      await client.query("rollback;").catch((rollbackError) => {
+        console.error("Rollback failed: ", rollbackError);
+      });
       throw error;
     }
   }
