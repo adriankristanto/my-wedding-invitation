@@ -1,6 +1,13 @@
 export const APP_NAME = "my-wedding-invitation";
 
-export interface HealthResponse {
-  status: "ok";
-  appName: string;
-}
+export type HealthResponse =
+  | {
+      status: "ok";
+      db: "connected";
+      appName: string;
+    }
+  | {
+      status: "error";
+      db: "disconnected";
+      appName: string;
+    };

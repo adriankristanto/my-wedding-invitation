@@ -4,10 +4,11 @@
   "description": "The API for the wedding invitation web application.",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "node dist/index.js"
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts"
   },
   "author": "adriankristanto",
   "license": "ISC",
@@ -15,11 +16,13 @@
   "private": true,
   "dependencies": {
     "@my-wedding-invitation/shared": "workspace:*",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.15"
   }
 }

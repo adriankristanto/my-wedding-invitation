@@ -4,7 +4,8 @@ import type { HealthResponse } from "@my-wedding-invitation/shared";
 const App = () => {
   const healthCheck: HealthResponse = {
     status: "ok",
-    appName: APP_NAME
+    appName: APP_NAME,
+    db: "connected"
   };
 
   return (
