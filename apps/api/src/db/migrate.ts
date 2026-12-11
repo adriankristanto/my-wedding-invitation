@@ -1,18 +1,23 @@
-import pool from "./pool.js";
+import createPool from "./pool.js";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
 
 const MIGRATION_LOCK_ID = 424242; // arbitrary number, but should be unique to this application
+const pool = createPool({
+  max: 1,
+  connectionTimeoutMillis: 5_000,
+  lock_timeout: 15_000,
+  statement_timeout: 120_000,
+  query_timeout: 125_000
+});
 
 let client: PoolClient | undefined;
-let lockAcquired = false;
 
 try {
   client = await pool.connect();
   // acquire an advisory lock to prevent concurrent migrations
   await client.query("select pg_advisory_lock($1);", [MIGRATION_LOCK_ID]);
-  lockAcquired = true;
 
   // create a tracking table
   await client.query(
@@ -67,10 +72,6 @@ try {
   console.error("Error during migration:", error);
   process.exitCode = 1;
 } finally {
-  if (client && lockAcquired) {
-    await client.query("select pg_advisory_unlock($1);", [MIGRATION_LOCK_ID]);
-    lockAcquired = false;
-    client.release();
-  }
+  client?.release(true);
   await pool.end();
 }

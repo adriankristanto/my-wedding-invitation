@@ -1,20 +1,23 @@
 import pg from "pg";
+import type { PoolConfig } from "pg";
 
-const connectionString = process.env.DATABASE_URL;
+const createPool = (config?: PoolConfig) => {
+  const connectionString = process.env.DATABASE_URL;
 
-if (!connectionString) {
-  throw new Error("DATABASE_URL environment variable is not set");
-}
+  if (!connectionString) {
+    throw new Error("DATABASE_URL environment variable is not set");
+  }
 
-const pool = new pg.Pool({
-  connectionString,
-  connectionTimeoutMillis: 5000,
-  statement_timeout: 5000, // tell pg to stop working on a query
-  query_timeout: 5000 // tell node to stop waiting for a query
-});
+  const pool = new pg.Pool({
+    ...config,
+    connectionString
+  });
 
-pool.on("error", (err) => {
-  console.error("Unexpected error on idle client", err);
-});
+  pool.on("error", (err) => {
+    console.error("Unexpected error on idle client", err);
+  });
 
-export default pool;
+  return pool;
+};
+
+export default createPool;

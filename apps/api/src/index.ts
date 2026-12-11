@@ -1,9 +1,15 @@
 import { APP_NAME } from "@my-wedding-invitation/shared";
 import express from "express";
 import type { HealthResponse } from "@my-wedding-invitation/shared";
-import pool from "./db/pool.js";
+import createPool from "./db/pool.js";
 
 const app = express();
+
+const pool = createPool({
+  connectionTimeoutMillis: 2_000,
+  statement_timeout: 2_000,
+  query_timeout: 3_000
+});
 
 app.get("/api/health", async (_req, res) => {
   try {
