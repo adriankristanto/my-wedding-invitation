@@ -16,9 +16,8 @@ create table wedding.rsvps (
     -- preserves 1-1 relationship with guest table (unique)
     guest_id bigint unique not null references wedding.guests(id) on delete cascade,
     is_attending boolean not null,
-    dietary_restrictions text check (char_length(trim(dietary_restrictions)) <= 500),
+    dietary_restrictions text,
     -- best practice to use timestamp with time zone for logging
-    -- default now() only runs when the row is created, so we can use it for created_at and updated_at, but we will need to update updated_at manually when the row is updated
     created_at timestamp with time zone not null default now(),
     updated_at timestamp with time zone not null default now()
 );
