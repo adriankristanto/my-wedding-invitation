@@ -1,17 +1,21 @@
 import type { Pool } from "pg";
 import express from "express";
 import {
-  upsertRsvpRequestSchema,
   type CharacterCustomisation,
-  type GuestDto,
-  type RsvpDto
+  type GuestDto
 } from "@my-wedding-invitation/shared";
+import createRequireGuest from "../middlewares/requireGuest.js";
+import createRsvpRouter from "./rsvps.js";
+import createWishesRouter from "./wishes.js";
+import createCharactersRouter from "./characters.js";
 
 const createInvitesRouter = (pool: Pool) => {
   const router = express.Router();
 
+  const requireGuest = createRequireGuest(pool);
+
   // for privacy reasons, we don't want to cache the invite data, because if the user logs in on a shared computer, we don't want the next user to see the previous user's invite data
-  router.use((req, res, next) => {
+  router.use((_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
@@ -68,13 +72,7 @@ const createInvitesRouter = (pool: Pool) => {
         character:
           result.rows[0].customisations !== null
             ? {
-                customisations: {
-                  hair: result.rows[0].customisations.hair,
-                  face: result.rows[0].customisations.face,
-                  clothesColour: result.rows[0].customisations.clothesColour,
-                  skinColour: result.rows[0].customisations.skinColour,
-                  accessories: result.rows[0].customisations.accessories
-                }
+                customisations: result.rows[0].customisations
               }
             : null
       };
@@ -84,52 +82,11 @@ const createInvitesRouter = (pool: Pool) => {
     }
   });
 
-  // put because this endpoint is idempotent, i.e., we won't create a new rsvp entry if the user submits the same rsvp multiple times, we will just update the existing entry
-  router.put("/:token/rsvp", async (req, res, next) => {
-    const { body } = req;
-    try {
-      const parsed = upsertRsvpRequestSchema.safeParse(body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: "Invalid RSVP data" });
-      }
-      const guestResult = await pool.query<{ id: string }>(
-        `
-            select id from wedding.guests where secret_token = $1;
-            `,
-        [req.params.token]
-      );
-      if (guestResult.rowCount === 0 || !guestResult.rows[0]) {
-        return res.status(404).json({ error: "Guest not found" });
-      }
-      const { isAttending, dietaryRestrictions } = parsed.data;
-      const rsvpResult = await pool.query<{
-        is_attending: boolean;
-        dietary_restrictions: string | null;
-        updated_at: Date;
-      }>(
-        `
-            insert into wedding.rsvps (guest_id, is_attending, dietary_restrictions)
-            values ($1, $2, $3)
-            on conflict (guest_id)
-            do update
-            set is_attending = excluded.is_attending, dietary_restrictions = excluded.dietary_restrictions, updated_at = now()
-            returning is_attending, dietary_restrictions, updated_at;
-            `,
-        [guestResult.rows[0].id, isAttending, dietaryRestrictions]
-      );
-      if (rsvpResult.rowCount === 0 || !rsvpResult.rows[0]) {
-        return res.status(500).json({ error: "Failed to upsert RSVP" });
-      }
-      const rsvpDto: RsvpDto = {
-        isAttending: rsvpResult.rows[0].is_attending,
-        dietaryRestrictions: rsvpResult.rows[0].dietary_restrictions,
-        updatedAt: rsvpResult.rows[0].updated_at.toISOString()
-      };
-      res.status(200).json(rsvpDto);
-    } catch (error) {
-      next(error);
-    }
-  });
+  router.use("/:token/rsvps", requireGuest, createRsvpRouter(pool));
+
+  router.use("/:token/wishes", requireGuest, createWishesRouter(pool));
+
+  router.use("/:token/characters", requireGuest, createCharactersRouter(pool));
 
   return router;
 };

@@ -1,0 +1,22 @@
+GET http://localhost:3000/api/invites/alice-bob-secret-token-demo/characters?limit=25
+###
+GET http://localhost:3000/api/invites/alice-bob-secret-token-demo/characters?limit=1000
+###
+GET http://localhost:3000/api/invites/alice-bob-secret-token-demo/characters
+### 
+GET http://localhost:3000/api/invites/does-not-exist/characters
+###
+PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/characters/mine
+Content-Type: application/json
+
+{ "customisations": { "test": "test"}}
+###
+PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/characters/mine
+Content-Type: application/json
+
+{}
+###
+PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/characters/mine
+Content-Type: application/json
+
+{
