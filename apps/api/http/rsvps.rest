@@ -1,0 +1,19 @@
+PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
+Content-Type: application/json
+
+{ "isAttending": true, "dietaryRestrictions": "I am allergic to nuts." }
+### 
+PUT http://localhost:3000/api/invites/does-not-exist/rsvps/mine
+Content-Type: application/json
+
+{ "isAttending": true, "dietaryRestrictions": "I am allergic to nuts." }
+### 
+PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
+Content-Type: application/json
+
+{}
+### 
+PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
+Content-Type: application/json
+
+{
