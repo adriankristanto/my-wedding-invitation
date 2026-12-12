@@ -13,3 +13,6 @@ export type HealthResponse =
     };
 
 export * from "./invites.js";
+export * from "./rsvps.js";
+export * from "./wishes.js";
+export * from "./characters.js";
