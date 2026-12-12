@@ -2,13 +2,20 @@ import type { Pool } from "pg";
 import express from "express";
 import {
   upsertRsvpRequestSchema,
+  upsertWishRequestSchema,
+  upsertCharacterRequestSchema,
   type CharacterCustomisation,
   type GuestDto,
-  type RsvpDto
+  type RsvpDto,
+  type WishDto,
+  type CharacterDto
 } from "@my-wedding-invitation/shared";
+import createRequireGuest from "../middlewares/requireGuest.js";
 
 const createInvitesRouter = (pool: Pool) => {
   const router = express.Router();
+
+  const requireGuest = createRequireGuest(pool);
 
   // for privacy reasons, we don't want to cache the invite data, because if the user logs in on a shared computer, we don't want the next user to see the previous user's invite data
   router.use((_req, res, next) => {
@@ -79,21 +86,19 @@ const createInvitesRouter = (pool: Pool) => {
   });
 
   // put because this endpoint is idempotent, i.e., we won't create a new rsvp entry if the user submits the same rsvp multiple times, we will just update the existing entry
-  router.put("/:token/rsvp", async (req, res, next) => {
-    const { body } = req;
+  router.put("/:token/rsvp", requireGuest, async (req, res, next) => {
+    const { body, guest } = req;
+
+    if (!guest) {
+      return res.status(500).json({
+        error: "Something went wrong when getting the guest details."
+      });
+    }
+
     try {
       const parsed = upsertRsvpRequestSchema.safeParse(body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid RSVP data" });
-      }
-      const guestResult = await pool.query<{ id: string }>(
-        `
-            select id from wedding.guests where secret_token = $1;
-            `,
-        [req.params.token]
-      );
-      if (guestResult.rowCount === 0 || !guestResult.rows[0]) {
-        return res.status(404).json({ error: "Guest not found" });
       }
       const { isAttending, dietaryRestrictions } = parsed.data;
       const rsvpResult = await pool.query<{
@@ -109,7 +114,7 @@ const createInvitesRouter = (pool: Pool) => {
             set is_attending = excluded.is_attending, dietary_restrictions = excluded.dietary_restrictions, updated_at = now()
             returning is_attending, dietary_restrictions, updated_at;
             `,
-        [guestResult.rows[0].id, isAttending, dietaryRestrictions]
+        [guest.id, isAttending, dietaryRestrictions]
       );
       if (rsvpResult.rowCount === 0 || !rsvpResult.rows[0]) {
         return res.status(500).json({ error: "Failed to upsert RSVP" });
@@ -120,6 +125,104 @@ const createInvitesRouter = (pool: Pool) => {
         updatedAt: rsvpResult.rows[0].updated_at.toISOString()
       };
       res.status(200).json(rsvpDto);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.put("/:token/wish", requireGuest, async (req, res, next) => {
+    const { body, guest } = req;
+
+    if (!guest) {
+      return res.status(500).json({
+        error: "Something went wrong when getting the guest details."
+      });
+    }
+
+    try {
+      const parsed = upsertWishRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: "Invalid wish data"
+        });
+      }
+
+      const { message } = parsed.data;
+      const wishResult = await pool.query<{
+        message: string;
+        updated_at: Date;
+      }>(
+        `
+        insert into wedding.wishes (guest_id, message)
+        values
+          ($1, $2)
+        on conflict (guest_id) do update 
+        set 
+          message = excluded.message,
+          updated_at = now()
+        returning message, updated_at;
+        `,
+        [guest.id, message]
+      );
+      if (wishResult.rowCount === 0 || !wishResult.rows[0]) {
+        return res
+          .status(500)
+          .json({ error: "Failed to upsert wish message." });
+      }
+
+      const wishDto: WishDto = {
+        message: wishResult.rows[0].message,
+        updatedAt: wishResult.rows[0].updated_at.toISOString()
+      };
+
+      res.status(200).json(wishDto);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.put("/:token/character", requireGuest, async (req, res, next) => {
+    const { body, guest } = req;
+
+    if (!guest) {
+      return res.status(500).json({
+        error: "Something went wrong when getting the guest details."
+      });
+    }
+
+    try {
+      const parsed = upsertCharacterRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: "Invalid character data."
+        });
+      }
+
+      const { customisations } = parsed.data;
+      const characterResult = await pool.query<{
+        customisations: CharacterCustomisation;
+      }>(
+        `
+          insert into wedding.characters (guest_id, customisations)
+          values ($1, $2)
+          on conflict (guest_id) do update
+          set customisations = excluded.customisations,
+          updated_at = now()
+          returning customisations;
+        `,
+        [guest.id, customisations]
+      );
+      if (characterResult.rowCount === 0 || !characterResult.rows[0]) {
+        return res
+          .status(500)
+          .json({ error: "Failed to upsert character customisations." });
+      }
+
+      const characterDto: CharacterDto = {
+        customisations: characterResult.rows[0].customisations
+      };
+
+      res.status(200).json(characterDto);
     } catch (error) {
       next(error);
     }
