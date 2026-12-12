@@ -1,8 +1,10 @@
 import type { PoolClient } from "pg";
 import createPool from "./pool.js";
 
+const connectionString = process.env.MAIN_DATABASE_URL;
+
 const SEED_LOCK_ID = 414141;
-const pool = createPool({
+const pool = createPool(connectionString, {
   connectionTimeoutMillis: 2_000,
   query_timeout: 3_000,
   statement_timeout: 3_000

@@ -16,4 +16,5 @@ dist/
 *.tsbuildinfo
 
 # Ignore coverage reports
+.vitest/
 coverage/

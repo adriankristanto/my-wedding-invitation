@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "start": "node --env-file-if-exists=../../.env dist/index.js",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts",
-    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts"
+    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "author": "adriankristanto",
   "license": "ISC",
@@ -25,6 +27,9 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "tsx": "^4.23.15"
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
   }
 }
