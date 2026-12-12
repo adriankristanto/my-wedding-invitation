@@ -14,15 +14,33 @@ const upsertWishRequestSchema = z.object({
 
 type UpsertWishRequest = z.infer<typeof upsertWishRequestSchema>;
 
+const wishesQuerySchema = z.object({
+  // since request query parameters are always strings, we need to coerce it to a number
+  limit: z.coerce.number().int().min(1).max(25).default(10),
+  offset: z.coerce.number().int().min(0).default(0)
+});
+
+type WishesQuery = z.infer<typeof wishesQuerySchema>;
+
 type WishDto = UpsertWishRequest & {
   updatedAt: string;
 };
 
 type PublicWishDto = { name: string } & WishDto;
 
+type WishesResponse = {
+  wishes: PublicWishDto[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
 export {
   upsertWishRequestSchema,
+  wishesQuerySchema,
   type UpsertWishRequest,
   type WishDto,
-  type PublicWishDto
+  type PublicWishDto,
+  type WishesQuery,
+  type WishesResponse
 };

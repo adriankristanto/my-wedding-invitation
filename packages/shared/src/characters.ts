@@ -38,14 +38,27 @@ const upsertCharacterRequestSchema = z.object({
 
 type UpsertCharacterRequest = z.infer<typeof upsertCharacterRequestSchema>;
 
+const characterQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(25).default(10)
+});
+
+type CharacterQuery = z.infer<typeof characterQuerySchema>;
+
 type CharacterDto = UpsertCharacterRequest;
 
 type PublicCharacterDto = { name: string } & CharacterDto;
 
+type CharactersResponse = {
+  characters: PublicCharacterDto[];
+};
+
 export {
   upsertCharacterRequestSchema,
+  characterQuerySchema,
   type UpsertCharacterRequest,
   type CharacterCustomisation,
   type CharacterDto,
-  type PublicCharacterDto
+  type CharacterQuery,
+  type PublicCharacterDto,
+  type CharactersResponse
 };
