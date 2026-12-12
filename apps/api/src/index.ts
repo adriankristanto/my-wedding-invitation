@@ -7,7 +7,14 @@ const pool = createPool({
   query_timeout: 3_000
 });
 
-const app = createApp(pool);
+const trustProxy = Number(process.env.TRUST_PROXY ?? 0);
+if (!Number.isInteger(trustProxy) || trustProxy < 0) {
+  throw new Error(
+    `Invalid TRUST_PROXY value: ${process.env.TRUST_PROXY}. It must be a non-negative integer.`
+  );
+}
+
+const app = createApp(pool, { trustProxy });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, (error) => {
