@@ -11,7 +11,7 @@ const createInvitesRouter = (pool: Pool) => {
   const router = express.Router();
 
   // for privacy reasons, we don't want to cache the invite data, because if the user logs in on a shared computer, we don't want the next user to see the previous user's invite data
-  router.use((req, res, next) => {
+  router.use((_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
@@ -68,13 +68,7 @@ const createInvitesRouter = (pool: Pool) => {
         character:
           result.rows[0].customisations !== null
             ? {
-                customisations: {
-                  hair: result.rows[0].customisations.hair,
-                  face: result.rows[0].customisations.face,
-                  clothesColour: result.rows[0].customisations.clothesColour,
-                  skinColour: result.rows[0].customisations.skinColour,
-                  accessories: result.rows[0].customisations.accessories
-                }
+                customisations: result.rows[0].customisations
               }
             : null
       };
