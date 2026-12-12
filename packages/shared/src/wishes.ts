@@ -28,7 +28,7 @@ type WishDto = UpsertWishRequest & {
 
 type PublicWishDto = { name: string } & WishDto;
 
-type WishesResponse = {
+type PaginatedWishesResponse = {
   wishes: PublicWishDto[];
   total: number;
   limit: number;
@@ -42,5 +42,5 @@ export {
   type WishDto,
   type PublicWishDto,
   type WishesQuery,
-  type WishesResponse
+  type PaginatedWishesResponse
 };

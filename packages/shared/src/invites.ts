@@ -10,4 +10,8 @@ type GuestDto = {
   character: CharacterDto | null;
 };
 
-export { type GuestDto };
+type InvitesRequestParams = {
+  token: string;
+};
+
+export { type GuestDto, type InvitesRequestParams };
