@@ -7,10 +7,10 @@ if (!testDbConnectionString) {
   throw new Error("TEST_DATABASE_URL environment variable is not set.");
 }
 
-const mainDbConnectionString = process.env.MAIN_DATABASE_URL;
-if (mainDbConnectionString === testDbConnectionString) {
+const testDbName = new URL(testDbConnectionString).pathname.slice(1);
+if (!(testDbName === "test" || testDbName.endsWith("_test"))) {
   throw new Error(
-    "TEST_DATABASE_URL and MAIN_DATABASE_URL must be different to avoid accidental data loss."
+    `Refusing to run tests against non-test database "${testDbName}". Test database name must be "test" or end with "_test".`
   );
 }
 
