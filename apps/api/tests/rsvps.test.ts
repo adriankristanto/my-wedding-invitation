@@ -188,41 +188,6 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res2.body).toEqual({ error: "Invalid RSVP data" });
   });
 
-  it("returns 400 for malformed JSON", async () => {
-    await insertGuest(pool, {
-      name: "Jane Doe",
-      seatLimit: 3,
-      secretToken: "jane-doe-token"
-    });
-
-    const res = await request(app)
-      .put("/api/invites/jane-doe-token/rsvps/mine")
-      .set("Content-Type", "application/json")
-      .send('{"isAttending": true, "dietaryRestrictions": "Vegetarian"'); // missing closing brace
-
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Invalid request body" });
-  });
-
-  it("returns 413 for request body that is too large", async () => {
-    await insertGuest(pool, {
-      name: "Jane Doe",
-      seatLimit: 3,
-      secretToken: "jane-doe-token"
-    });
-
-    const res = await request(app)
-      .put("/api/invites/jane-doe-token/rsvps/mine")
-      .set("Content-Type", "application/json")
-      .send({
-        isAttending: true,
-        dietaryRestrictions: "a".repeat(10 * 1024 * 1024) // 10 MB
-      });
-
-    expect(res.status).toBe(413);
-    expect(res.body).toEqual({ error: "Request body is too large" });
-  });
-
   afterAll(async () => {
     await pool.end();
   });

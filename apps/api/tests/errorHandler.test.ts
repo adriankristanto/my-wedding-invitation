@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestPool, insertGuest, resetDb } from "./testDb.js";
 import createApp from "../src/app.js";
 import runMigrations from "../src/db/runMigrations.js";
@@ -47,5 +47,9 @@ describe("Error handler middleware", () => {
 
     expect(res.status).toBe(413);
     expect(res.body).toEqual({ error: "Request body is too large" });
+  });
+
+  afterAll(async () => {
+    await pool.end();
   });
 });
