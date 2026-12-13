@@ -12,17 +12,14 @@ import request from "supertest";
 import createApp from "../src/app.js";
 import runMigrations from "../src/db/runMigrations.js";
 import { resetDb, createTestPool } from "./testDb.js";
-import type { Express } from "express";
 import { APP_NAME } from "@my-wedding-invitation/shared";
 
 describe("GET /api/health", () => {
-  let app: Express;
-
   const testDbPool = createTestPool();
+  const app = createApp(testDbPool);
 
   // create the db structure
   beforeAll(async () => {
-    app = createApp(testDbPool);
     await runMigrations(testDbPool);
   });
 

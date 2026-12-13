@@ -8,6 +8,7 @@ import createRequireGuest from "../middlewares/requireGuest.js";
 import createRsvpRouter from "./rsvps.js";
 import createWishesRouter from "./wishes.js";
 import createCharactersRouter from "./characters.js";
+import noStoreCache from "../middlewares/noStoreCache.js";
 
 const createInvitesRouter = (pool: Pool) => {
   const router = express.Router();
@@ -15,10 +16,7 @@ const createInvitesRouter = (pool: Pool) => {
   const requireGuest = createRequireGuest(pool);
 
   // for privacy reasons, we don't want to cache the invite data, because if the user logs in on a shared computer, we don't want the next user to see the previous user's invite data
-  router.use((_req, res, next) => {
-    res.setHeader("Cache-Control", "no-store");
-    next();
-  });
+  router.use(noStoreCache);
 
   router.get("/:token", async (req, res, next) => {
     try {

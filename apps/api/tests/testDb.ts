@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import createPool from "../src/db/pool.js";
+import type { CharacterCustomisation } from "@my-wedding-invitation/shared";
 
 const testDbConnectionString = process.env.TEST_DATABASE_URL;
 if (!testDbConnectionString) {
@@ -48,4 +49,53 @@ export const insertGuest = async (
   }
 
   return result.rows[0].id;
+};
+
+export const insertRsvp = async (
+  pool: Pool,
+  rsvp: {
+    guestId: string;
+    isAttending: boolean;
+    dietaryRestrictions: string | null;
+  }
+) => {
+  const { guestId, isAttending, dietaryRestrictions } = rsvp;
+
+  await pool.query(
+    `
+        insert into wedding.rsvps (guest_id, is_attending, dietary_restrictions, updated_at)
+        values ($1, $2, $3, now())
+        `,
+    [guestId, isAttending, dietaryRestrictions]
+  );
+};
+
+export const insertWish = async (
+  pool: Pool,
+  wish: { guestId: string; message: string }
+) => {
+  const { guestId, message } = wish;
+
+  await pool.query(
+    `
+          insert into wedding.wishes (guest_id, message, updated_at)
+          values ($1, $2, now())
+          `,
+    [guestId, message]
+  );
+};
+
+export const insertCharacter = async (
+  pool: Pool,
+  character: { guestId: string; customisations: CharacterCustomisation }
+) => {
+  const { guestId, customisations } = character;
+
+  await pool.query(
+    `
+            insert into wedding.characters (guest_id, customisations, updated_at)
+            values ($1, $2, now())
+            `,
+    [guestId, customisations]
+  );
 };
