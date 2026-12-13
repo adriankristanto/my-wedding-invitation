@@ -1,0 +1,200 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import request from "supertest";
+import createApp from "../src/app.js";
+import runMigrations from "../src/db/runMigrations.js";
+import {
+  createTestPool,
+  insertCharacter,
+  insertGuest,
+  resetDb
+} from "./testDb.js";
+
+describe("Characters routes", () => {
+  const pool = createTestPool();
+  const app = createApp(pool);
+
+  beforeAll(async () => {
+    await runMigrations(pool);
+  });
+
+  beforeEach(async () => {
+    await resetDb(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  describe("GET /api/invites/:token/characters", () => {
+    it("returns 404 when the guest token is invalid", async () => {
+      const res = await request(app).get(
+        "/api/invites/nonexistent-token/characters"
+      );
+
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "Guest not found" });
+      expect(res.body).not.toHaveProperty("characters");
+    });
+
+    it("returns 400 for invalid limit query parameters", async () => {
+      await insertGuest(pool, {
+        name: "Guest 1",
+        seatLimit: 1,
+        secretToken: "guest-1-token"
+      });
+
+      const invalidQueries = ["?limit=0", "?limit=26", "?limit=abc"];
+
+      for (const query of invalidQueries) {
+        const res = await request(app).get(
+          `/api/invites/guest-1-token/characters${query}`
+        );
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: "Invalid query parameters" });
+      }
+    });
+
+    it("returns up to limit random characters and excludes the requesting guest", async () => {
+      for (let i = 1; i <= 5; i++) {
+        const guestId = await insertGuest(pool, {
+          name: `Guest ${i}`,
+          seatLimit: 1,
+          secretToken: `guest-${i}-token`
+        });
+        await insertCharacter(pool, {
+          guestId,
+          customisations: {
+            hair: `hair-${i}`,
+            outfit: `outfit-${i}`
+          }
+        });
+      }
+
+      // Limit 3 out of 4 other guests
+      const limitedRes = await request(app).get(
+        "/api/invites/guest-1-token/characters?limit=3"
+      );
+      expect(limitedRes.status).toBe(200);
+      expect(limitedRes.body.characters).toHaveLength(3);
+      for (const character of limitedRes.body.characters) {
+        expect(character).toEqual({
+          name: expect.any(String),
+          customisations: expect.any(Object)
+        });
+        expect(character.name).not.toBe("Guest 1");
+      }
+
+      // Requesting more than total other guests returns all 4 others and never self
+      const allOthersRes = await request(app).get(
+        "/api/invites/guest-1-token/characters?limit=10"
+      );
+      expect(allOthersRes.status).toBe(200);
+      expect(allOthersRes.body.characters).toHaveLength(4);
+      const returnedNames = allOthersRes.body.characters.map(
+        (c: { name: string }) => c.name
+      );
+      expect(returnedNames).not.toContain("Guest 1");
+    });
+  });
+
+  describe("PUT /api/invites/:token/characters/mine", () => {
+    it("returns 404 when the guest token is invalid", async () => {
+      const res = await request(app)
+        .put("/api/invites/nonexistent-token/characters/mine")
+        .set("Content-Type", "application/json")
+        .send({ customisations: { hair: "short" } });
+
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "Guest not found" });
+    });
+
+    it("returns 400 for missing customisations, >10 keys, or invalid key/value lengths", async () => {
+      await insertGuest(pool, {
+        name: "Jane Doe",
+        seatLimit: 2,
+        secretToken: "jane-doe-token"
+      });
+
+      const tooManyKeys: Record<string, string> = {};
+      for (let i = 1; i <= 11; i++) {
+        tooManyKeys[`key${i}`] = `val${i}`;
+      }
+
+      const invalidBodies = [
+        {},
+        { customisations: tooManyKeys },
+        { customisations: { "": "short" } },
+        { customisations: { "   ": "short" } },
+        { customisations: { ["k".repeat(26)]: "short" } },
+        { customisations: { hair: "" } },
+        { customisations: { hair: "   " } },
+        { customisations: { hair: "v".repeat(26) } }
+      ];
+
+      for (const body of invalidBodies) {
+        const res = await request(app)
+          .put("/api/invites/jane-doe-token/characters/mine")
+          .set("Content-Type", "application/json")
+          .send(body);
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: "Invalid character data." });
+      }
+    });
+
+    it("creates a character when none exists and updates it on subsequent PUT", async () => {
+      await insertGuest(pool, {
+        name: "Jane Doe",
+        seatLimit: 2,
+        secretToken: "jane-doe-token"
+      });
+
+      const created = await request(app)
+        .put("/api/invites/jane-doe-token/characters/mine")
+        .set("Content-Type", "application/json")
+        .send({
+          customisations: {
+            hair: "long",
+            outfit: "dress",
+            colour: "red"
+          }
+        });
+
+      expect(created.status).toBe(200);
+      expect(created.body).toEqual({
+        customisations: {
+          hair: "long",
+          outfit: "dress",
+          colour: "red"
+        }
+      });
+
+      const updated = await request(app)
+        .put("/api/invites/jane-doe-token/characters/mine")
+        .set("Content-Type", "application/json")
+        .send({
+          customisations: {
+            hair: "short",
+            accessories: "glasses"
+          }
+        });
+
+      expect(updated.status).toBe(200);
+      expect(updated.body).toEqual({
+        customisations: {
+          hair: "short",
+          accessories: "glasses"
+        }
+      });
+
+      const inviteRes = await request(app).get("/api/invites/jane-doe-token");
+      expect(inviteRes.body.character).toEqual({
+        customisations: {
+          hair: "short",
+          accessories: "glasses"
+        }
+      });
+    });
+  });
+});

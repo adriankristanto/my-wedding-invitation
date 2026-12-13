@@ -1,11 +1,12 @@
 import pg from "pg";
 import type { PoolConfig } from "pg";
 
-const createPool = (config?: Omit<PoolConfig, "connectionString">) => {
-  const connectionString = process.env.DATABASE_URL;
-
+const createPool = (
+  connectionString: string | undefined,
+  config: Omit<PoolConfig, "connectionString"> = {}
+) => {
   if (!connectionString) {
-    throw new Error("DATABASE_URL environment variable is not set");
+    throw new Error("Database connection string is not set");
   }
 
   const pool = new pg.Pool({

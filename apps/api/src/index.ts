@@ -1,7 +1,9 @@
 import createPool from "./db/pool.js";
 import createApp from "./app.js";
 
-const pool = createPool({
+const connectionString = process.env.MAIN_DATABASE_URL;
+
+const pool = createPool(connectionString, {
   connectionTimeoutMillis: 2_000,
   statement_timeout: 2_000,
   query_timeout: 3_000
