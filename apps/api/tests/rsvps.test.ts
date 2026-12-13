@@ -159,7 +159,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     });
   });
 
-  it("returns 400 for invalid/missing RSVP data, such as missing isAttending, and dietary restrictions thaat are too long (501 characters)", async () => {
+  it("returns 400 for invalid/missing RSVP data, such as missing isAttending, and dietary restrictions that are too long (501 characters)", async () => {
     await insertGuest(pool, {
       name: "Jane Doe",
       seatLimit: 3,
