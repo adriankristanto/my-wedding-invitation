@@ -138,6 +138,32 @@ describe("Wishes routes", () => {
         limit: 5,
         offset: 0
       });
+
+      const beyondTotal = await request(app).get(
+        "/api/invites/guest-1-token/wishes?limit=5&offset=10"
+      );
+      expect(beyondTotal.status).toBe(200);
+      expect(beyondTotal.body).toEqual({
+        wishes: [],
+        total: 5,
+        limit: 5,
+        offset: 10
+      });
+
+      const bigLimit = await request(app).get(
+        "/api/invites/guest-1-token/wishes?limit=20&offset=0"
+      );
+      expect(bigLimit.status).toBe(200);
+      expect(bigLimit.body).toEqual({
+        wishes: [5, 4, 3, 2, 1].map((i) => ({
+          name: `Guest ${i}`,
+          message: `Wish number ${i}`,
+          updatedAt: expect.any(String)
+        })),
+        total: 5,
+        limit: 20,
+        offset: 0
+      });
     });
   });
 
