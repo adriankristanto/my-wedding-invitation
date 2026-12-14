@@ -37,35 +37,37 @@ const HeroPage = () => {
           className="pointer-events-none absolute inset-0 size-full object-cover opacity-12"
         />
 
-        <p className="font-accent text-xl tracking-wide text-muted italic">
-          {t("hero.greeting")}
-        </p>
+        <div className="relative flex w-full flex-col items-center">
+          <p className="font-accent text-xl tracking-wide text-muted italic">
+            {t("hero.greeting")}
+          </p>
 
-        <h1
-          id="guest-greeting-heading"
-          className="mt-2 font-display text-3xl text-ink capitalize"
-        >
-          {guest.name}
-        </h1>
-
-        <p className="mt-4 text-sm leading-relaxed font-light tracking-wide text-ink">
-          {t("hero.welcomeBody")}
-        </p>
-
-        <div className="mt-8 flex w-full flex-col gap-4">
-          <Link
-            to="play"
-            className="block w-full rounded-2xl border-2 border-rosegold bg-ink px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-surface uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          <h1
+            id="guest-greeting-heading"
+            className="mt-2 font-display text-3xl text-ink capitalize"
           >
-            {t("hero.playCta")}
-          </Link>
+            {guest.name}
+          </h1>
 
-          <Link
-            to="details"
-            className="block w-full rounded-2xl border-2 border-ink bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            {t("hero.rsvpCta")}
-          </Link>
+          <p className="mt-4 text-sm leading-relaxed font-light tracking-wide text-ink">
+            {t("hero.welcomeBody")}
+          </p>
+
+          <div className="mt-8 flex w-full flex-col gap-4">
+            <Link
+              to="play"
+              className="block w-full rounded-2xl border-2 border-rosegold bg-ink px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-surface uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              {t("hero.playCta")}
+            </Link>
+
+            <Link
+              to="details"
+              className="block w-full rounded-2xl border-2 border-ink bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              {t("hero.rsvpCta")}
+            </Link>
+          </div>
         </div>
       </section>
     </div>
