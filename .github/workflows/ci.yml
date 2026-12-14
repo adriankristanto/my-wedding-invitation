@@ -82,3 +82,24 @@ jobs:
           POSTGRES_TEST_DB: wedding_integration_test
           TEST_DATABASE_URL: postgresql://wedding_test:password_test@localhost:5432/wedding_integration_test
         run: pnpm -F @my-wedding-invitation/api test
+
+  web-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm and JavaScript runtime
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+          install: false
+
+      - name: Install dependencies
+        run: pnpm ci
+
+      - name: Build shared packages
+        run: pnpm -F @my-wedding-invitation/shared build
+
+      - name: Run web tests
+        run: pnpm -F @my-wedding-invitation/web test
