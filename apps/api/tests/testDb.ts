@@ -22,6 +22,27 @@ export const createTestPool = () =>
     query_timeout: 125_000
   });
 
+export const assertSafeToRunTests = async (pool: Pool) => {
+  const { rows } = await pool.query<{
+    session_user: string;
+    current_database: string;
+  }>("select session_user, current_database();");
+  const info = rows[0];
+  if (!info) {
+    throw new Error("Failed to get database info");
+  }
+
+  const { session_user, current_database } = info;
+  if (
+    session_user !== process.env.POSTGRES_TEST_USER ||
+    current_database !== process.env.POSTGRES_TEST_DB
+  ) {
+    throw new Error(
+      `Refusing to run tests against non-test database "${current_database}" with user "${session_user}".`
+    );
+  }
+};
+
 export const resetDb = async (pool: Pool) => {
   await pool.query(`truncate table wedding.guests restart identity cascade;`);
 };

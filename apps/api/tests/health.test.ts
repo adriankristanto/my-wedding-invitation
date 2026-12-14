@@ -11,7 +11,7 @@ import {
 import request from "supertest";
 import createApp from "../src/app.js";
 import runMigrations from "../src/db/runMigrations.js";
-import { resetDb, createTestPool } from "./testDb.js";
+import { resetDb, createTestPool, assertSafeToRunTests } from "./testDb.js";
 import { APP_NAME } from "@my-wedding-invitation/shared";
 
 describe("GET /api/health", () => {
@@ -20,6 +20,7 @@ describe("GET /api/health", () => {
 
   // create the db structure
   beforeAll(async () => {
+    await assertSafeToRunTests(testDbPool);
     await runMigrations(testDbPool);
   });
 

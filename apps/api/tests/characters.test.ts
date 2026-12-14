@@ -3,6 +3,7 @@ import request from "supertest";
 import createApp from "../src/app.js";
 import runMigrations from "../src/db/runMigrations.js";
 import {
+  assertSafeToRunTests,
   createTestPool,
   insertCharacter,
   insertGuest,
@@ -14,6 +15,7 @@ describe("Characters routes", () => {
   const app = createApp(pool);
 
   beforeAll(async () => {
+    await assertSafeToRunTests(pool);
     await runMigrations(pool);
   });
 

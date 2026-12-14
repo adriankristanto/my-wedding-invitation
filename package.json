@@ -39,6 +39,7 @@
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "eslint .",
-    "lint:fix": "eslint --fix ."
+    "lint:fix": "eslint --fix .",
+    "test": "pnpm -F @my-wedding-invitation/shared build && pnpm -r test"
   }
 }

@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, it, expect } from "vitest";
 import createApp from "../src/app.js";
-import { createTestPool, insertGuest, insertRsvp, resetDb } from "./testDb.js";
+import {
+  assertSafeToRunTests,
+  createTestPool,
+  insertGuest,
+  insertRsvp,
+  resetDb
+} from "./testDb.js";
 import runMigrations from "../src/db/runMigrations.js";
 import request from "supertest";
 
@@ -9,6 +15,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
   const app = createApp(pool);
 
   beforeAll(async () => {
+    await assertSafeToRunTests(pool);
     await runMigrations(pool);
   });
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import createApp from "../src/app.js";
 import {
+  assertSafeToRunTests,
   createTestPool,
   insertCharacter,
   insertGuest,
@@ -16,6 +17,7 @@ describe("GET /api/invites/:token", () => {
   const app = createApp(pool);
 
   beforeAll(async () => {
+    await assertSafeToRunTests(pool);
     await runMigrations(pool);
   });
 
