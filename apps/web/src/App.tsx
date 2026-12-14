@@ -1,11 +1,7 @@
-import LoadingScreen from "./components/LoadingScreen";
+import InviteFallback from "./components/InviteFallback";
 
 const App = () => {
-  return (
-    <main>
-      <LoadingScreen />
-    </main>
-  );
+  return <InviteFallback variant="error" onRetry={() => {}} />;
 };
 
 export default App;

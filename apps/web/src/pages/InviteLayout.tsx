@@ -1,0 +1,111 @@
+import { useEffect, useState } from "react";
+import { Outlet, useParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import type { GuestDto } from "@my-wedding-invitation/shared";
+import { ApiError, getInvite } from "../api/client";
+import LoadingScreen from "../components/LoadingScreen";
+import NavigationBar from "../components/NavigationBar";
+import InviteFallback from "../components/InviteFallback";
+import type { InviteOutletContext } from "../hooks/useInviteContext";
+
+type FetchResult =
+  | { requestKey: string; status: "loaded"; guest: GuestDto }
+  | { requestKey: string; status: "not-found" }
+  | { requestKey: string; status: "error" };
+
+const InviteLayout = () => {
+  const { token } = useParams();
+  const { t } = useTranslation();
+  const [retryCount, setRetryCount] = useState(0);
+  const [result, setResult] = useState<FetchResult | null>(null);
+
+  const requestKey = `${token ?? ""}:${retryCount}`;
+
+  useEffect(() => {
+    if (!token) return;
+
+    let isCancelled = false;
+
+    getInvite(token)
+      .then((guest) => {
+        if (!isCancelled) {
+          setResult({ requestKey, status: "loaded", guest });
+        }
+      })
+      .catch((error: unknown) => {
+        if (isCancelled) return;
+        if (error instanceof ApiError && error.status === 404) {
+          setResult({ requestKey, status: "not-found" });
+        } else {
+          setResult({ requestKey, status: "error" });
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [token, requestKey]);
+
+  if (!token) {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <InviteFallback variant="missing-token" />
+      </>
+    );
+  }
+
+  if (result?.requestKey !== requestKey) {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <LoadingScreen />
+      </>
+    );
+  }
+
+  if (result.status === "not-found") {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <InviteFallback variant="not-found" />
+      </>
+    );
+  }
+
+  if (result.status === "error") {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <InviteFallback
+          variant="error"
+          onRetry={() => setRetryCount((count) => count + 1)}
+        />
+      </>
+    );
+  }
+
+  const homeTo = `/i/${encodeURIComponent(token)}`;
+  const outletContext: InviteOutletContext = {
+    guest: result.guest,
+    token
+  };
+
+  return (
+    <>
+      <meta name="robots" content="noindex, nofollow" />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-surface"
+      >
+        {t("skipToContent")}
+      </a>
+      <NavigationBar homeTo={homeTo} />
+      <main id="main-content" tabIndex={-1}>
+        <Outlet context={outletContext} />
+      </main>
+    </>
+  );
+};
+
+export default InviteLayout;
