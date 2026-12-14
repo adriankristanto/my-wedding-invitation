@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import type { GuestDto } from "@my-wedding-invitation/shared";
+import { ApiError, getInvite } from "../api/client";
+import LoadingScreen from "../components/LoadingScreen";
+import NavigationBar from "../components/NavigationBar";
+import InviteFallback from "../components/InviteFallback";
+import type { InviteOutletContext } from "../hooks/useInviteContext";
+
+type FetchResult =
+  | { requestKey: string; status: "loaded"; guest: GuestDto }
+  | { requestKey: string; status: "not-found" }
+  | { requestKey: string; status: "error" };
+
+const InviteLayout = () => {
+  const { token } = useParams();
+  const { pathname } = useLocation();
+  const { t } = useTranslation();
+  const [retryCount, setRetryCount] = useState(0);
+  const [result, setResult] = useState<FetchResult | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const prevPathnameRef = useRef(pathname);
+
+  const requestKey = `${token ?? ""}:${retryCount}`;
+  const isLoaded =
+    result?.requestKey === requestKey && result.status === "loaded";
+
+  useEffect(() => {
+    // handles switching to a different token (/i/tokenA → /i/tokenB): pathname changes while tokenB is still loading
+    // while loading, mainRef.current is null
+    if (!isLoaded) return;
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      mainRef.current?.focus();
+    }
+  }, [pathname, isLoaded]);
+
+  useEffect(() => {
+    if (!token) return;
+
+    let isCancelled = false;
+
+    getInvite(token)
+      .then((guest) => {
+        if (!isCancelled) {
+          setResult({ requestKey, status: "loaded", guest });
+        }
+      })
+      .catch((error: unknown) => {
+        if (isCancelled) return;
+        if (error instanceof ApiError && error.status === 404) {
+          setResult({ requestKey, status: "not-found" });
+        } else {
+          setResult({ requestKey, status: "error" });
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [token, requestKey]);
+
+  if (!token) {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <InviteFallback variant="missing-token" />
+      </>
+    );
+  }
+
+  if (result?.requestKey !== requestKey) {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <LoadingScreen />
+      </>
+    );
+  }
+
+  if (result.status === "not-found") {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <InviteFallback variant="not-found" />
+      </>
+    );
+  }
+
+  if (result.status === "error") {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <InviteFallback
+          variant="error"
+          onRetry={() => setRetryCount((count) => count + 1)}
+        />
+      </>
+    );
+  }
+
+  const homeTo = `/i/${encodeURIComponent(token)}`;
+  const outletContext: InviteOutletContext = {
+    guest: result.guest,
+    token
+  };
+
+  return (
+    <>
+      <meta name="robots" content="noindex, nofollow" />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-surface"
+      >
+        {t("skipToContent")}
+      </a>
+      <div className="flex min-h-dvh flex-col">
+        <NavigationBar homeTo={homeTo} />
+        <main
+          ref={mainRef}
+          id="main-content"
+          tabIndex={-1}
+          className="flex flex-1 flex-col focus:outline-none"
+        >
+          <Outlet context={outletContext} />
+        </main>
+      </div>
+    </>
+  );
+};
+
+export default InviteLayout;
