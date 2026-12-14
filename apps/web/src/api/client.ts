@@ -24,7 +24,12 @@ export class ApiError extends Error {
 }
 
 const makeInviteRequestUrl = (token: string, endpoint?: string) => {
-  const baseUrl = `/api/invites/${encodeURIComponent(token)}`;
+  const trimmed = token.trim();
+  if (!trimmed || trimmed === "." || trimmed === "..") {
+    throw new Error("Invalid token");
+  }
+
+  const baseUrl = `/api/invites/${encodeURIComponent(trimmed)}`;
   return endpoint ? `${baseUrl}/${endpoint}` : baseUrl;
 };
 
