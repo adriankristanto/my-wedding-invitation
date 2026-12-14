@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent
+} from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, Languages, Volume2, VolumeX } from "lucide-react";
@@ -18,6 +23,7 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const activeLanguage =
     LANGUAGE_OPTIONS.find((option) => option.code === i18n.language)
@@ -25,6 +31,12 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
 
   useEffect(() => {
     if (!isMenuOpen) return;
+
+    const activeIndex = LANGUAGE_OPTIONS.findIndex(
+      (option) => option.code === i18n.language
+    );
+    const focusIndex = activeIndex >= 0 ? activeIndex : 0;
+    itemRefs.current[focusIndex]?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -55,7 +67,38 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("mousedown", handlePointerDown);
     };
-  }, [isMenuOpen]);
+  }, [isMenuOpen, i18n.language]);
+
+  const handleTriggerKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>
+  ) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setIsMenuOpen(true);
+    }
+  };
+
+  const handleMenuItemKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    const count = LANGUAGE_OPTIONS.length;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      itemRefs.current[(index + 1) % count]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      itemRefs.current[(index - 1 + count) % count]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      itemRefs.current[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      itemRefs.current[count - 1]?.focus();
+    } else if (event.key === "Tab") {
+      setIsMenuOpen(false);
+    }
+  };
 
   const handleSelectLanguage = (code: Language) => {
     void i18n.changeLanguage(code);
@@ -87,6 +130,7 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
               aria-expanded={isMenuOpen}
               aria-label={`${t("nav.languageButtonLabel")} (${activeLanguage})`}
               onClick={() => setIsMenuOpen((open) => !open)}
+              onKeyDown={handleTriggerKeyDown}
               className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-black text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <Languages aria-hidden="true" className="size-5" />
@@ -107,16 +151,22 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
                 aria-label={t("nav.languageButtonLabel")}
                 className="absolute top-full right-0 mt-2 w-44 divide-y divide-ink/10 overflow-hidden rounded-xl border border-ink/10 bg-surface shadow-lg"
               >
-                {LANGUAGE_OPTIONS.map((option) => {
+                {LANGUAGE_OPTIONS.map((option, index) => {
                   const isSelected = option.code === i18n.language;
                   return (
                     <button
                       key={option.code}
+                      ref={(el) => {
+                        // fill up the itemRefs array with the actual item elements so that we can call focus on it
+                        itemRefs.current[index] = el;
+                      }}
                       type="button"
                       role="menuitemradio"
                       aria-checked={isSelected}
+                      tabIndex={-1}
                       onClick={() => handleSelectLanguage(option.code)}
-                      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-xs font-black tracking-wide uppercase transition-colors hover:bg-ink/5 focus-visible:bg-ink/5 focus-visible:outline-none ${
+                      onKeyDown={(event) => handleMenuItemKeyDown(event, index)}
+                      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-xs font-black tracking-wide uppercase transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-ink/5 focus-visible:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
                         isSelected ? "text-ink" : "text-muted"
                       }`}
                     >

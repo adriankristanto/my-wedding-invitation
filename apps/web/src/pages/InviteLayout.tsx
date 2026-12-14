@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Outlet, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { GuestDto } from "@my-wedding-invitation/shared";
 import { ApiError, getInvite } from "../api/client";
@@ -15,11 +15,24 @@ type FetchResult =
 
 const InviteLayout = () => {
   const { token } = useParams();
+  const { pathname } = useLocation();
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const prevPathnameRef = useRef(pathname);
 
   const requestKey = `${token ?? ""}:${retryCount}`;
+  const isLoaded =
+    result?.requestKey === requestKey && result.status === "loaded";
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      mainRef.current?.focus();
+    }
+  }, [pathname, isLoaded]);
 
   useEffect(() => {
     if (!token) return;
@@ -102,7 +115,12 @@ const InviteLayout = () => {
       </a>
       <div className="flex min-h-dvh flex-col">
         <NavigationBar homeTo={homeTo} />
-        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col">
+        <main
+          ref={mainRef}
+          id="main-content"
+          tabIndex={-1}
+          className="flex flex-1 flex-col focus:outline-none"
+        >
           <Outlet context={outletContext} />
         </main>
       </div>
