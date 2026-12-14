@@ -27,6 +27,8 @@ const InviteLayout = () => {
     result?.requestKey === requestKey && result.status === "loaded";
 
   useEffect(() => {
+    // handles switching to a different token (/i/tokenA → /i/tokenB): pathname changes while tokenB is still loading
+    // while loading, mainRef.current is null
     if (!isLoaded) return;
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
