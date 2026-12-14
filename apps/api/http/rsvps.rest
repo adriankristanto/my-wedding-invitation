@@ -11,6 +11,13 @@ Content-Type: application/json
 PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
 Content-Type: application/json
 
+{
+    "isAttending": true
+}
+### 
+PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
+Content-Type: application/json
+
 {}
 ### 
 PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
