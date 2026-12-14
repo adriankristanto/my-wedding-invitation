@@ -22,7 +22,7 @@ export const createTestPool = () =>
     query_timeout: 125_000
   });
 
-const assertSafeToRunTests = async (pool: Pool) => {
+export const assertSafeToRunTests = async (pool: Pool) => {
   const { rows } = await pool.query<{
     session_user: string;
     current_database: string;
@@ -44,7 +44,6 @@ const assertSafeToRunTests = async (pool: Pool) => {
 };
 
 export const resetDb = async (pool: Pool) => {
-  await assertSafeToRunTests(pool);
   await pool.query(`truncate table wedding.guests restart identity cascade;`);
 };
 

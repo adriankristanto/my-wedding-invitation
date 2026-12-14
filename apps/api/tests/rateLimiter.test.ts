@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import createApp from "../src/app.js";
-import { createTestPool, insertGuest, resetDb } from "./testDb.js";
+import {
+  assertSafeToRunTests,
+  createTestPool,
+  insertGuest,
+  resetDb
+} from "./testDb.js";
 import request from "supertest";
 import runMigrations from "../src/db/runMigrations.js";
 import { beforeEach } from "vitest";
@@ -9,6 +14,7 @@ describe("Rate limiter", () => {
   const pool = createTestPool();
 
   beforeAll(async () => {
+    await assertSafeToRunTests(pool);
     await runMigrations(pool);
   });
 

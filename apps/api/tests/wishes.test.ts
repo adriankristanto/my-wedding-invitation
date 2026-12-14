@@ -2,13 +2,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import createApp from "../src/app.js";
 import runMigrations from "../src/db/runMigrations.js";
-import { createTestPool, insertGuest, insertWish, resetDb } from "./testDb.js";
+import {
+  assertSafeToRunTests,
+  createTestPool,
+  insertGuest,
+  insertWish,
+  resetDb
+} from "./testDb.js";
 
 describe("Wishes routes", () => {
   const pool = createTestPool();
   const app = createApp(pool);
 
   beforeAll(async () => {
+    await assertSafeToRunTests(pool);
     await runMigrations(pool);
   });
 
