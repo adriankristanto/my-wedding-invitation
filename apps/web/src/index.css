@@ -1,1 +1,33 @@
 @import "tailwindcss";
+
+@theme {
+  --color-night: #10111d;
+  --color-ink: #232330;
+  --color-rosegold: #ffac8c;
+  --color-muted: #646464;
+  --color-surface: #ffffff;
+
+  --font-display: "Gotu", Georgia, serif;
+  --font-accent: "Poly", Georgia, serif;
+  --font-sans: "Mona Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+  }
+
+  /* applied only when the user has indicated they prefer reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* 0.01ms instead of 0ms so that onanimationend listener is still triggered instead of hanging */
+      animation-duration: 0.01ms !important;
+      /* avoid looping */
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
