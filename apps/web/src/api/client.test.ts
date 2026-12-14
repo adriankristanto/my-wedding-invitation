@@ -38,7 +38,7 @@ describe("Helper functions", () => {
       );
     });
 
-    it("throws an ApiError if status is not 200 or if the status if 200 but the JSON response is malformed", async () => {
+    it("throws an ApiError if status is not 200 or if the status is 200 but the JSON response is malformed", async () => {
       // fetch will still resolve on non-2xx status codes
       const mockFetch = vi
         .fn()
