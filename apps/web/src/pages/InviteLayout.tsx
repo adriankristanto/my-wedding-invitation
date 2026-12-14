@@ -100,10 +100,12 @@ const InviteLayout = () => {
       >
         {t("skipToContent")}
       </a>
-      <NavigationBar homeTo={homeTo} />
-      <main id="main-content" tabIndex={-1}>
-        <Outlet context={outletContext} />
-      </main>
+      <div className="flex min-h-dvh flex-col">
+        <NavigationBar homeTo={homeTo} />
+        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col">
+          <Outlet context={outletContext} />
+        </main>
+      </div>
     </>
   );
 };
