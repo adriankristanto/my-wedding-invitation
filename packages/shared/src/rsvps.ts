@@ -13,7 +13,11 @@ const upsertRsvpRequestSchema = z.object({
     .transform((value) => (value ? value : null))
 });
 
-type UpsertRsvpRequest = z.infer<typeof upsertRsvpRequestSchema>;
+// since dietaryRestrictions can be null, the type must accept an object with just { "isAttending": true }, with no dietaryRestrictions
+// the api's behaviour is correct, i.e., it will accept a request with only isAttending
+// infer = output, it forces the type to include the transform result (forcing dietaryRestrictions to be included)
+// input: before transformation applied, so only isAttending is required
+type UpsertRsvpRequest = z.input<typeof upsertRsvpRequestSchema>;
 
 type RsvpDto = {
   isAttending: boolean;
