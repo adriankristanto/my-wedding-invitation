@@ -12,7 +12,9 @@ const DetailsPage = () => {
   useEffect(() => {
     if (!hash) return;
     const target = document.getElementById(hash.slice(1));
-    target?.scrollIntoView({ behavior: "smooth" });
+    if (!target) return;
+    target.scrollIntoView?.({ behavior: "smooth" });
+    target.focus({ preventScroll: true });
   }, [hash]);
 
   return (

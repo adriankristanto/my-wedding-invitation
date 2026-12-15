@@ -57,8 +57,8 @@ const InviteLayout = () => {
       prevPathnameRef.current = pathname;
       if (!hash) {
         window.scrollTo(0, 0);
+        mainRef.current?.focus({ preventScroll: true });
       }
-      mainRef.current?.focus({ preventScroll: true });
     }
   }, [pathname, hash, isLoaded]);
 
