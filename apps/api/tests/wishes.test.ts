@@ -207,10 +207,9 @@ describe("Wishes routes", () => {
         "/api/invites/older-guest-token/wishes?limit=2&offset=0"
       );
       expect(beforeEdit.status).toBe(200);
-      expect(beforeEdit.body.wishes.map((w: { name: string }) => w.name)).toEqual([
-        "Newer Guest",
-        "Older Guest"
-      ]);
+      expect(
+        beforeEdit.body.wishes.map((w: { name: string }) => w.name)
+      ).toEqual(["Newer Guest", "Older Guest"]);
 
       const editRes = await request(app)
         .put("/api/invites/older-guest-token/wishes/mine")

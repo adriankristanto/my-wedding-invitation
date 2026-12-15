@@ -44,8 +44,13 @@ const getVisiblePages = (currentPage: number, totalPages: number): number[] => {
 };
 
 type WishesFeedResult =
-  | { requestKey: string; status: "loaded"; data: PaginatedWishesResponse }
-  | { requestKey: string; status: "error" };
+  | {
+      token: string;
+      requestKey: string;
+      status: "loaded";
+      data: PaginatedWishesResponse;
+    }
+  | { token: string; requestKey: string; status: "error" };
 
 type WishesFeedProps = {
   page: number;
@@ -74,12 +79,17 @@ const WishesFeed = ({
     getWishes(token, WISHES_PER_PAGE, offset)
       .then((data) => {
         if (!isCancelled) {
-          setFeedResult({ requestKey: feedRequestKey, status: "loaded", data });
+          setFeedResult({
+            token,
+            requestKey: feedRequestKey,
+            status: "loaded",
+            data
+          });
         }
       })
       .catch(() => {
         if (!isCancelled) {
-          setFeedResult({ requestKey: feedRequestKey, status: "error" });
+          setFeedResult({ token, requestKey: feedRequestKey, status: "error" });
         }
       });
 
@@ -89,11 +99,14 @@ const WishesFeed = ({
   }, [token, page, feedRequestKey]);
 
   const totalWishes =
-    feedResult?.requestKey === feedRequestKey && feedResult.status === "loaded"
+    feedResult?.token === token && feedResult.status === "loaded"
       ? feedResult.data.total
       : 0;
   const totalPages = Math.max(1, Math.ceil(totalWishes / WISHES_PER_PAGE));
   const visiblePages = getVisiblePages(page, totalPages);
+  const hasFeedError = !isLoadingFeed && feedResult?.status === "error";
+  const isFirstPage = page <= 1;
+  const isLastPage = page >= totalPages;
 
   return (
     <>
@@ -155,17 +168,19 @@ const WishesFeed = ({
         )}
       </div>
 
-      {!isLoadingFeed && feedResult.status === "loaded" && totalPages > 1 && (
+      {!hasFeedError && totalPages > 1 && (
         <nav
           aria-label="Guest wishes pagination"
           className="mt-7 flex items-center justify-center gap-2"
         >
           <button
             type="button"
-            disabled={page <= 1}
+            aria-disabled={isFirstPage}
             aria-label={t("confirmed.previousPage")}
-            onClick={() => onPageChange(Math.max(1, page - 1))}
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-35"
+            onClick={() => {
+              if (!isFirstPage) onPageChange(Math.max(1, page - 1));
+            }}
+            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
           </button>
@@ -191,10 +206,12 @@ const WishesFeed = ({
 
           <button
             type="button"
-            disabled={page >= totalPages}
+            aria-disabled={isLastPage}
             aria-label={t("confirmed.nextPage")}
-            onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-35"
+            onClick={() => {
+              if (!isLastPage) onPageChange(Math.min(totalPages, page + 1));
+            }}
+            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
           >
             <ArrowRight aria-hidden="true" className="size-4" />
           </button>

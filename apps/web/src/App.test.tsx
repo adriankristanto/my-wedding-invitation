@@ -216,7 +216,9 @@ describe("App", () => {
       await screen.findByText("Thank you! Your wedding wish has been saved.")
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /next page/i }));
+    const nextPageButton = screen.getByRole("button", { name: /next page/i });
+    await user.click(nextPageButton);
     expect(getWishesSpy).toHaveBeenLastCalledWith("valid-token", 3, 3);
+    expect(nextPageButton).toHaveFocus();
   });
 });
