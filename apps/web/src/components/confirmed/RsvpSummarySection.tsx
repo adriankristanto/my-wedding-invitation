@@ -27,7 +27,7 @@ const RsvpSummarySection = () => {
         id="rsvp-confirmed-heading"
         className="mx-auto mt-2 max-w-xs font-display text-3xl leading-snug text-surface"
       >
-        {t("confirmed.title")}
+        {hasRsvp ? t("confirmed.title") : t("confirmed.unconfirmedTitle")}
       </h1>
 
       <p className="mt-6 text-base text-surface/90">
@@ -53,7 +53,9 @@ const RsvpSummarySection = () => {
       <WeddingLogo aria-hidden="true" className="mx-auto my-7 h-auto w-14" />
 
       <p className="font-accent text-base text-surface/85 italic">
-        {t("confirmed.changePrompt")}
+        {hasRsvp
+          ? t("confirmed.changePrompt")
+          : t("confirmed.unconfirmedPrompt")}
       </p>
 
       <Link

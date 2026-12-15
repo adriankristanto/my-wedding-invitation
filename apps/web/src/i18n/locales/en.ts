@@ -97,6 +97,7 @@ export const en = {
   confirmed: {
     eyebrow: "RSVP",
     title: "Thank You for Confirming Your RSVP",
+    unconfirmedTitle: "We’d Love to Hear From You",
     responsePrefix: "Your response is:",
     attendingYes: "Yes to come",
     attendingNo: "Unable to attend",
@@ -104,6 +105,7 @@ export const en = {
     seatsSummary: "Reserved for {{count}} pax",
     dietarySummary: "Dietary notes: {{notes}}",
     changePrompt: "Wish to change your response?",
+    unconfirmedPrompt: "Haven’t responded yet?",
     changeCta: "Change your RSVP here",
     rsvpNowCta: "Confirm your RSVP here",
     wishEyebrow: "Leave us a message",
