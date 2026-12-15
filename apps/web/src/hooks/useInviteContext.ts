@@ -1,21 +1,25 @@
 import type {
   GuestDto,
-  UpsertRsvpRequest
+  UpsertRsvpRequest,
+  UpsertWishRequest
 } from "@my-wedding-invitation/shared";
 import { useOutletContext } from "react-router";
 
-export type RsvpSubmissionState =
+export type SubmissionState<T> =
   | { status: "idle" }
-  | { status: "submitting"; payload: UpsertRsvpRequest }
-  | { status: "error"; payload: UpsertRsvpRequest };
+  | { status: "submitting"; payload: T }
+  | { status: "error"; payload: T };
 
 export type InviteOutletContext = {
   guest: GuestDto;
   token: string;
   updateGuest: (updater: (prev: GuestDto) => GuestDto) => void;
-  rsvpSubmission: RsvpSubmissionState;
+  rsvpSubmission: SubmissionState<UpsertRsvpRequest>;
   submitRsvp: (payload: UpsertRsvpRequest) => Promise<boolean>;
   clearRsvpError: () => void;
+  wishSubmission: SubmissionState<UpsertWishRequest>;
+  submitWish: (payload: UpsertWishRequest) => Promise<boolean>;
+  clearWishError: () => void;
 };
 
 export const useInviteContext = () => useOutletContext<InviteOutletContext>();

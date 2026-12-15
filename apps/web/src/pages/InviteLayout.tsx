@@ -3,15 +3,16 @@ import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
   GuestDto,
-  UpsertRsvpRequest
+  UpsertRsvpRequest,
+  UpsertWishRequest
 } from "@my-wedding-invitation/shared";
-import { ApiError, getInvite, upsertRsvp } from "../api/client";
+import { ApiError, getInvite, upsertRsvp, upsertWish } from "../api/client";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
 import type {
   InviteOutletContext,
-  RsvpSubmissionState
+  SubmissionState
 } from "../hooks/useInviteContext";
 
 type FetchResult =
@@ -27,7 +28,11 @@ const InviteLayout = () => {
   const [result, setResult] = useState<FetchResult | null>(null);
   const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
     requestKey: string;
-    state: RsvpSubmissionState;
+    state: SubmissionState<UpsertRsvpRequest>;
+  } | null>(null);
+  const [wishSubmissionEntry, setWishSubmissionEntry] = useState<{
+    requestKey: string;
+    state: SubmissionState<UpsertWishRequest>;
   } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
@@ -35,9 +40,13 @@ const InviteLayout = () => {
   const requestKey = `${token ?? ""}:${retryCount}`;
   const isLoaded =
     result?.requestKey === requestKey && result.status === "loaded";
-  const rsvpSubmission: RsvpSubmissionState =
+  const rsvpSubmission: SubmissionState<UpsertRsvpRequest> =
     rsvpSubmissionEntry?.requestKey === requestKey
       ? rsvpSubmissionEntry.state
+      : { status: "idle" };
+  const wishSubmission: SubmissionState<UpsertWishRequest> =
+    wishSubmissionEntry?.requestKey === requestKey
+      ? wishSubmissionEntry.state
       : { status: "idle" };
 
   useEffect(() => {
@@ -142,6 +151,43 @@ const InviteLayout = () => {
     [token, requestKey, updateGuest]
   );
 
+  const clearWishError = useCallback(() => {
+    setWishSubmissionEntry((current) =>
+      current?.requestKey === requestKey && current.state.status === "error"
+        ? null
+        : current
+    );
+  }, [requestKey]);
+
+  const submitWish = useCallback(
+    async (payload: UpsertWishRequest): Promise<boolean> => {
+      if (!token) return false;
+      setWishSubmissionEntry({
+        requestKey,
+        state: { status: "submitting", payload }
+      });
+      try {
+        const savedWish = await upsertWish(token, payload);
+        updateGuest((prev) => ({
+          ...prev,
+          wish: savedWish
+        }));
+        setWishSubmissionEntry((current) =>
+          current?.requestKey === requestKey ? null : current
+        );
+        return true;
+      } catch {
+        setWishSubmissionEntry((current) =>
+          current?.requestKey === requestKey
+            ? { requestKey, state: { status: "error", payload } }
+            : current
+        );
+        return false;
+      }
+    },
+    [token, requestKey, updateGuest]
+  );
+
   if (!token) {
     return (
       <>
@@ -188,7 +234,10 @@ const InviteLayout = () => {
     updateGuest,
     rsvpSubmission,
     submitRsvp,
-    clearRsvpError
+    clearRsvpError,
+    wishSubmission,
+    submitWish,
+    clearWishError
   };
 
   return (
