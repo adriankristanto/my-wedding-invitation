@@ -28,7 +28,7 @@ const createWishesRouter = (pool: Pool) => {
           from wedding.guests
           inner join wedding.wishes 
           on wedding.guests.id = wedding.wishes.guest_id
-          order by wedding.wishes.created_at desc, wedding.wishes.id desc
+          order by wedding.wishes.updated_at desc, wedding.wishes.id desc
           limit $1 offset $2
         `,
         [limit, offset]
