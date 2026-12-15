@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { WEDDING_END_OF_DAY_ISO, WEDDING_START_ISO } from "../../utils/calendar";
+import {
+  WEDDING_END_OF_DAY_ISO,
+  WEDDING_START_ISO
+} from "../../utils/calendar";
 
 type TimeLeft =
   | {
