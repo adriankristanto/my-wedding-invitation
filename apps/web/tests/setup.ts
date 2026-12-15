@@ -5,6 +5,9 @@ import "./a11y";
 import i18n from "../src/i18n";
 import { useAudioStore } from "../src/stores/useAudioStore";
 
+// jsdom does not implement window.scrollTo
+window.scrollTo = () => {};
+
 afterEach(async () => {
   cleanup();
   useAudioStore.getState().reset();

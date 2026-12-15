@@ -117,7 +117,8 @@ export const en = {
     wishSubmitting: "Sending...",
     wishSaved: "Thank you! Your wedding wish has been saved.",
     wishValidationError: "Please write a message (up to 1,000 characters).",
-    wishSubmitError: "We couldn't save your message right now. Please try again.",
+    wishSubmitError:
+      "We couldn't save your message right now. Please try again.",
     guestsHeading: "Message from our guest(s)",
     wishesLoading: "Loading guest wishes...",
     wishesEmpty: "Be the first to leave us a wedding wish!",

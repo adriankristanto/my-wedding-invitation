@@ -21,7 +21,7 @@ type FetchResult =
 
 const InviteLayout = () => {
   const { token } = useParams();
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
@@ -46,9 +46,12 @@ const InviteLayout = () => {
     if (!isLoaded) return;
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
-      mainRef.current?.focus();
+      if (!hash) {
+        window.scrollTo(0, 0);
+      }
+      mainRef.current?.focus({ preventScroll: true });
     }
-  }, [pathname, isLoaded]);
+  }, [pathname, hash, isLoaded]);
 
   useEffect(() => {
     if (!token) return;
