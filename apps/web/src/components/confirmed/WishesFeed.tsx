@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { PaginatedWishesResponse } from "@my-wedding-invitation/shared";
 import { getWishes } from "../../api/client";
 import { useInviteContext } from "../../hooks/useInviteContext";
+import Skeleton from "../Skeleton";
 
 const WISHES_PER_PAGE = 3;
 
@@ -102,9 +103,21 @@ const WishesFeed = ({
 
       <div className="mx-auto mt-5 max-w-sm space-y-4 text-left">
         {isLoadingFeed ? (
-          <p role="status" className="py-6 text-center text-sm text-muted">
-            {t("confirmed.wishesLoading")}
-          </p>
+          <div role="status" className="space-y-3.5">
+            <span className="sr-only">{t("confirmed.wishesLoading")}</span>
+            {Array.from({ length: WISHES_PER_PAGE }, (_, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                className="rounded-2xl border border-[#e5e5e5] bg-surface px-5 py-4 shadow-2xs"
+              >
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="mt-3 h-3.5 w-full opacity-70" />
+                <Skeleton className="mt-2 h-3.5 w-4/5 opacity-70" />
+                <Skeleton className="mt-4 h-3 w-28 opacity-70" />
+              </div>
+            ))}
+          </div>
         ) : feedResult.status === "error" ? (
           <div className="rounded-2xl border border-ink/15 bg-surface p-5 text-center">
             <p className="text-sm text-muted">
