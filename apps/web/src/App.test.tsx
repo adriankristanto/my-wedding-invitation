@@ -112,6 +112,12 @@ describe("App", () => {
       dietaryRestrictions: "No shellfish",
       updatedAt: "2026-12-15T00:00:00.000Z"
     });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
 
     const { container } = render(
       <MemoryRouter initialEntries={["/i/valid-token/details"]}>
@@ -146,5 +152,73 @@ describe("App", () => {
         name: "Thank You for Confirming Your RSVP"
       })
     ).toBeInTheDocument();
+  });
+
+  it("renders RSVP confirmed page, submits a wish, and paginates wishes with no accessibility violations", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: "No peanuts",
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+    const getWishesSpy = vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [
+        {
+          name: "Charlie",
+          message: "Congrats!",
+          updatedAt: "2026-12-14T07:00:00.000Z"
+        }
+      ],
+      total: 4,
+      limit: 3,
+      offset: 0
+    });
+    const upsertWishSpy = vi.spyOn(apiClient, "upsertWish").mockResolvedValue({
+      message: "Wishing you both a lifetime of joy!",
+      updatedAt: "2026-12-15T08:00:00.000Z"
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Thank You for Confirming Your RSVP"
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Yes to come")).toBeInTheDocument();
+    expect(await screen.findByText("Charlie")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /create my avatar/i })
+    ).toHaveAttribute("href", "/i/valid-token/avatar");
+
+    await expect(container).toHaveNoAccessibilityViolations();
+
+    await user.type(
+      screen.getByLabelText(/your wedding wish/i),
+      "Wishing you both a lifetime of joy!"
+    );
+    await user.click(screen.getByRole("button", { name: /submit message/i }));
+
+    expect(upsertWishSpy).toHaveBeenCalledWith("valid-token", {
+      message: "Wishing you both a lifetime of joy!"
+    });
+    expect(
+      await screen.findByText("Thank you! Your wedding wish has been saved.")
+    ).toBeInTheDocument();
+
+    const nextPageButton = screen.getByRole("button", { name: /next page/i });
+    await user.click(nextPageButton);
+    expect(getWishesSpy).toHaveBeenLastCalledWith("valid-token", 3, 3);
+    expect(nextPageButton).toHaveFocus();
   });
 });

@@ -85,8 +85,9 @@ const RsvpSection = () => {
   return (
     <section
       id="rsvp"
+      tabIndex={-1}
       aria-labelledby="rsvp-heading"
-      className="bg-ink px-6 pt-12 pb-16 text-center text-surface"
+      className="bg-ink px-6 pt-12 pb-16 text-center text-surface focus:outline-none"
     >
       <p className="text-xs font-medium tracking-[0.28em] text-surface/80 uppercase">
         {t("rsvp.eyebrow")}

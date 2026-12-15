@@ -172,6 +172,68 @@ describe("Wishes routes", () => {
         offset: 0
       });
     });
+
+    it("moves an edited older wish to the top of page 1", async () => {
+      const olderGuestId = await insertGuest(pool, {
+        name: "Older Guest",
+        seatLimit: 1,
+        secretToken: "older-guest-token"
+      });
+      await insertWish(pool, {
+        guestId: olderGuestId,
+        message: "Initial older wish"
+      });
+      await pool.query(
+        `
+          update wedding.wishes
+          set created_at = now() - interval '1 hour',
+              updated_at = now() - interval '1 hour'
+          where guest_id = $1;
+        `,
+        [olderGuestId]
+      );
+
+      const newerGuestId = await insertGuest(pool, {
+        name: "Newer Guest",
+        seatLimit: 1,
+        secretToken: "newer-guest-token"
+      });
+      await insertWish(pool, {
+        guestId: newerGuestId,
+        message: "Newer wish"
+      });
+
+      const beforeEdit = await request(app).get(
+        "/api/invites/older-guest-token/wishes?limit=2&offset=0"
+      );
+      expect(beforeEdit.status).toBe(200);
+      expect(
+        beforeEdit.body.wishes.map((w: { name: string }) => w.name)
+      ).toEqual(["Newer Guest", "Older Guest"]);
+
+      const editRes = await request(app)
+        .put("/api/invites/older-guest-token/wishes/mine")
+        .set("Content-Type", "application/json")
+        .send({ message: "Edited older wish" });
+      expect(editRes.status).toBe(200);
+
+      const afterEdit = await request(app).get(
+        "/api/invites/older-guest-token/wishes?limit=2&offset=0"
+      );
+      expect(afterEdit.status).toBe(200);
+      expect(afterEdit.body.wishes).toEqual([
+        {
+          name: "Older Guest",
+          message: "Edited older wish",
+          updatedAt: expect.any(String)
+        },
+        {
+          name: "Newer Guest",
+          message: "Newer wish",
+          updatedAt: expect.any(String)
+        }
+      ]);
+    });
   });
 
   describe("PUT /api/invites/:token/wishes/mine", () => {
