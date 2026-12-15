@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { upsertRsvp } from "../../api/client";
@@ -24,6 +24,14 @@ const RsvpSection = () => {
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -56,11 +64,18 @@ const RsvpSection = () => {
         rsvp: updatedRsvp
       }));
 
-      void navigate(`/i/${encodeURIComponent(token)}/confirmed`);
+      // only if the current component is still mounted, navigate to the confirmed page, so that, if the guest has navigated away, e.g., to the homepage, they aren't forced back to the confirmed page after the RSVP submission completes (slow network speed)
+      if (isMountedRef.current) {
+        void navigate(`/i/${encodeURIComponent(token)}/confirmed`);
+      }
     } catch {
-      setErrorMessage(t("rsvp.submitError"));
+      if (isMountedRef.current) {
+        setErrorMessage(t("rsvp.submitError"));
+      }
     } finally {
-      setIsSubmitting(false);
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
     }
   };
 
