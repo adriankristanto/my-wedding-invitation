@@ -95,6 +95,7 @@ const RsvpSection = () => {
 
           <div className="mt-5 grid grid-cols-2 gap-3">
             <button
+              disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === true}
               onClick={() => {
@@ -105,12 +106,13 @@ const RsvpSection = () => {
                 isAttending === true
                   ? "border-rosegold bg-rosegold text-ink"
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
-              }`}
+              } disabled:cursor-not-allowed disabled:opacity-60`}
             >
               {t("rsvp.yesOption")}
             </button>
 
             <button
+              disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === false}
               onClick={() => {
@@ -121,7 +123,7 @@ const RsvpSection = () => {
                 isAttending === false
                   ? "border-surface bg-surface text-ink"
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
-              }`}
+              } disabled:cursor-not-allowed disabled:opacity-60`}
             >
               {t("rsvp.noOption")}
             </button>
@@ -154,13 +156,14 @@ const RsvpSection = () => {
                 {t("rsvp.dietaryLabel")}
               </label>
               <textarea
+                disabled={isSubmitting}
                 id="dietary-input"
                 rows={3}
                 maxLength={MAX_DIETARY_LENGTH}
                 value={dietary}
                 onChange={(event) => setDietary(event.target.value)}
                 placeholder={t("rsvp.dietaryPlaceholder")}
-                className="mt-2 w-full resize-none rounded-xl border border-surface/30 bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                className="mt-2 w-full resize-none rounded-xl border border-surface/30 bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
               />
               <p className="mt-1 text-right text-xs text-surface/65 tabular-nums">
                 {dietary.length}/{MAX_DIETARY_LENGTH}
