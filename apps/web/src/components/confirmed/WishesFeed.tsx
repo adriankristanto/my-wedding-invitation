@@ -68,6 +68,7 @@ const WishesFeed = ({
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
   const [feedResult, setFeedResult] = useState<WishesFeedResult | null>(null);
+  const feedContainerRef = useRef<HTMLDivElement>(null);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shouldFocusRetryRef = useRef(false);
@@ -113,10 +114,19 @@ const WishesFeed = ({
   const isLastPage = page >= totalPages;
 
   useEffect(() => {
+    const activeEl = document.activeElement;
+    // While typing in the wish <textarea> (inside WishForm, outside feedContainerRef), document.activeElement is that <textarea>, so isFocusLostOrInFeed is false and we leave their focus completely undisturbed.
+    const isFocusLostOrInFeed =
+      !activeEl ||
+      activeEl === document.body ||
+      (feedContainerRef.current?.contains(activeEl) ?? false);
+
     if (hasFeedError && shouldFocusRetryRef.current) {
       shouldFocusRetryRef.current = false;
       shouldFocusHeadingOnSuccessRef.current = false;
-      retryButtonRef.current?.focus();
+      if (isFocusLostOrInFeed) {
+        retryButtonRef.current?.focus();
+      }
     } else if (!isLoadingFeed && !hasFeedError) {
       /**
        * And why we need !isLoadingFeed in else if (!isLoadingFeed && !hasFeedError):
@@ -129,7 +139,9 @@ const WishesFeed = ({
       shouldFocusRetryRef.current = false;
       if (shouldFocusHeadingOnSuccessRef.current) {
         shouldFocusHeadingOnSuccessRef.current = false;
-        headingRef.current?.focus({ preventScroll: true });
+        if (isFocusLostOrInFeed) {
+          headingRef.current?.focus({ preventScroll: true });
+        }
       }
     }
   }, [hasFeedError, isLoadingFeed]);
@@ -150,7 +162,7 @@ const WishesFeed = ({
   };
 
   return (
-    <>
+    <div ref={feedContainerRef}>
       <h3
         ref={headingRef}
         tabIndex={-1}
@@ -263,7 +275,7 @@ const WishesFeed = ({
           </button>
         </nav>
       )}
-    </>
+    </div>
   );
 };
 
