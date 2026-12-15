@@ -82,7 +82,7 @@ export const en = {
     yesOption: "YES!",
     noOption: "No",
     yesMessage: "Great, we can’t wait to see you!",
-    noMessage: "Oh no! However please leave a note for us later ya!",
+    noMessage: "Oh no! However please leave a note for us later!",
     seatsLabel: "Number of guests attending",
     seatsReserved: "{{count}} pax",
     seatsHint: "Reserved for up to {{count}} guest(s), including yourself",
@@ -91,6 +91,7 @@ export const en = {
     submit: "Submit your RSVP",
     submitting: "Submitting...",
     selectRequired: "Please select whether you will be attending.",
+    validationError: "Please check your input and try again.",
     submitError: "We couldn't save your RSVP right now. Please try again."
   },
   placeholders: {
