@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { GuestDto } from "@my-wedding-invitation/shared";
@@ -61,6 +61,25 @@ const InviteLayout = () => {
     };
   }, [token, requestKey]);
 
+  const updateGuest = useCallback(
+    (updater: (prev: GuestDto) => GuestDto) => {
+      setResult((prev) => {
+        if (
+          !prev ||
+          prev.requestKey !== requestKey ||
+          prev.status !== "loaded"
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          guest: updater(prev.guest)
+        };
+      });
+    },
+    [requestKey]
+  );
+
   if (!token) {
     return (
       <>
@@ -103,7 +122,8 @@ const InviteLayout = () => {
   const homeTo = `/i/${encodeURIComponent(token)}`;
   const outletContext: InviteOutletContext = {
     guest: result.guest,
-    token
+    token,
+    updateGuest
   };
 
   return (

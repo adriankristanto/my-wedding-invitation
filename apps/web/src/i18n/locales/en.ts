@@ -70,7 +70,8 @@ export const en = {
       hours: "Hours",
       mins: "Mins",
       secs: "Secs",
-      today: "Today is the day!"
+      today: "Today is the day!",
+      past: "Happily ever after. Thank you for celebrating with us!"
     },
     saveToCalendar: "Save to calendar"
   },

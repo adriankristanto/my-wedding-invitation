@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useInviteContext } from "../hooks/useInviteContext";
 
 type PlaceholderPageProps = {
-  variant: "details" | "play";
+  variant: "confirmed" | "play";
 };
 
 const PlaceholderPage = ({ variant }: PlaceholderPageProps) => {
@@ -11,13 +11,13 @@ const PlaceholderPage = ({ variant }: PlaceholderPageProps) => {
   const { token } = useInviteContext();
 
   const title =
-    variant === "details"
-      ? t("placeholders.detailsTitle")
+    variant === "confirmed"
+      ? t("placeholders.confirmedTitle")
       : t("placeholders.playTitle");
 
   const body =
-    variant === "details"
-      ? t("placeholders.detailsBody")
+    variant === "confirmed"
+      ? t("placeholders.confirmedBody")
       : t("placeholders.playBody");
 
   return (
