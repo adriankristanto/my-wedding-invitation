@@ -1,0 +1,60 @@
+import { useTranslation } from "react-i18next";
+import saveTheDateUrl from "../../assets/details/save-the-date.webp";
+import WeddingLogo from "../../assets/wedding-logo.svg?react";
+import { downloadWeddingCalendar } from "../../utils/calendar";
+import CountdownTimer from "./CountdownTimer";
+
+const SaveTheDateSection = () => {
+  const { t } = useTranslation();
+
+  return (
+    <section
+      aria-labelledby="save-the-date-heading"
+      className="flex flex-col items-center bg-[#f3f2ef] pt-14 text-center"
+    >
+      <div className="flex flex-col items-center px-8">
+        <p className="text-xs font-medium tracking-[0.28em] text-ink uppercase">
+          {t("details.saveTheDateEyebrow")}
+        </p>
+
+        <h2
+          id="save-the-date-heading"
+          className="mt-2 font-display text-3xl text-ink"
+        >
+          {t("details.weddingDate")}
+        </h2>
+
+        <CountdownTimer />
+
+        <button
+          type="button"
+          onClick={downloadWeddingCalendar}
+          className="relative z-10 mt-7 -mb-7 inline-flex cursor-pointer items-center gap-3 rounded-full bg-surface px-6 py-3 text-xs font-extrabold tracking-[0.18em] text-ink uppercase shadow-md transition-colors hover:bg-surface/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          <WeddingLogo aria-hidden="true" className="h-5 w-auto" />
+          <span>{t("details.saveToCalendar")}</span>
+        </button>
+      </div>
+
+      <div className="relative aspect-4/5 w-full overflow-hidden">
+        <img
+          src={saveTheDateUrl}
+          alt="Adrian and Josephine embracing at sunset"
+          loading="lazy"
+          className="size-full object-cover"
+        />
+        {/* the photo doesn't have just one colour in the sky, so add gradient to transparent to make it more natural  */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-[#f3f2ef] via-[#f3f2ef]/70 to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-ink to-transparent"
+        />
+      </div>
+    </section>
+  );
+};
+
+export default SaveTheDateSection;

@@ -3,6 +3,7 @@ import InviteFallback from "./components/InviteFallback";
 import InviteLayout from "./pages/InviteLayout";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import HeroPage from "./pages/HeroPage";
+import DetailsPage from "./pages/DetailsPage";
 
 const App = () => {
   return (
@@ -10,7 +11,11 @@ const App = () => {
       <Route path="/" element={<InviteFallback variant="missing-token" />} />
       <Route path="/i/:token" element={<InviteLayout />}>
         <Route index element={<HeroPage />} />
-        <Route path="details" element={<PlaceholderPage variant="details" />} />
+        <Route path="details" element={<DetailsPage />} />
+        <Route
+          path="confirmed"
+          element={<PlaceholderPage variant="confirmed" />}
+        />
         <Route path="play" element={<PlaceholderPage variant="play" />} />
       </Route>
       <Route path="*" element={<InviteFallback variant="not-found" />} />

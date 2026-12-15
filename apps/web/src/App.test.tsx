@@ -91,8 +91,60 @@ describe("App", () => {
     rsvpLink.focus();
     await user.keyboard("{Enter}");
     expect(
-      await screen.findByRole("heading", { name: "Wedding Details & RSVP" })
+      await screen.findByRole("heading", {
+        name: "The Wedding of Adrian & Josephine"
+      })
     ).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveFocus();
+  });
+
+  it("submits RSVP on the wedding details page with no accessibility violations", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    const upsertRsvpSpy = vi.spyOn(apiClient, "upsertRsvp").mockResolvedValue({
+      isAttending: true,
+      dietaryRestrictions: "No shellfish",
+      updatedAt: "2026-12-15T00:00:00.000Z"
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/i/valid-token/details"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "The Wedding of Adrian & Josephine"
+      })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "YES!" }));
+    expect(screen.getByText("2 pax")).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText(/allergies \/ dietary/i),
+      "No shellfish"
+    );
+
+    await expect(container).toHaveNoAccessibilityViolations();
+
+    await user.click(screen.getByRole("button", { name: /submit your rsvp/i }));
+
+    expect(upsertRsvpSpy).toHaveBeenCalledWith("valid-token", {
+      isAttending: true,
+      dietaryRestrictions: "No shellfish"
+    });
+    expect(
+      await screen.findByRole("heading", {
+        name: "Thank You for Confirming Your RSVP"
+      })
+    ).toBeInTheDocument();
   });
 });

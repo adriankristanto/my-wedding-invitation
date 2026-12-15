@@ -26,7 +26,9 @@ const formatViolations = (violations: Result[]) => {
 
 expect.extend({
   async toHaveNoAccessibilityViolations(received: HTMLElement) {
-    const results = await axe.run(received);
+    // jsdom cannot postMessage into nested iframes (e.g. Google Maps embed);
+    // axe still validates the <iframe> tag itself (such as frame-title).
+    const results = await axe.run(received, { iframes: false });
     const violations = results.violations;
 
     if (violations.length === 0) {

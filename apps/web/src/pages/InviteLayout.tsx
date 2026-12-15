@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import type { GuestDto } from "@my-wedding-invitation/shared";
-import { ApiError, getInvite } from "../api/client";
+import type {
+  GuestDto,
+  UpsertRsvpRequest
+} from "@my-wedding-invitation/shared";
+import { ApiError, getInvite, upsertRsvp } from "../api/client";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
-import type { InviteOutletContext } from "../hooks/useInviteContext";
+import type {
+  InviteOutletContext,
+  RsvpSubmissionState
+} from "../hooks/useInviteContext";
 
 type FetchResult =
   | { requestKey: string; status: "loaded"; guest: GuestDto }
@@ -19,12 +25,20 @@ const InviteLayout = () => {
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
+  const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
+    requestKey: string;
+    state: RsvpSubmissionState;
+  } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
 
   const requestKey = `${token ?? ""}:${retryCount}`;
   const isLoaded =
     result?.requestKey === requestKey && result.status === "loaded";
+  const rsvpSubmission: RsvpSubmissionState =
+    rsvpSubmissionEntry?.requestKey === requestKey
+      ? rsvpSubmissionEntry.state
+      : { status: "idle" };
 
   useEffect(() => {
     // handles switching to a different token (/i/tokenA → /i/tokenB): pathname changes while tokenB is still loading
@@ -60,6 +74,70 @@ const InviteLayout = () => {
       isCancelled = true;
     };
   }, [token, requestKey]);
+
+  const updateGuest = useCallback(
+    (updater: (prev: GuestDto) => GuestDto) => {
+      setResult((prev) => {
+        if (
+          !prev ||
+          prev.requestKey !== requestKey ||
+          prev.status !== "loaded"
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          guest: updater(prev.guest)
+        };
+      });
+    },
+    [requestKey]
+  );
+
+  const clearRsvpError = useCallback(() => {
+    setRsvpSubmissionEntry((current) =>
+      current?.requestKey === requestKey && current.state.status === "error"
+        ? null
+        : current
+    );
+  }, [requestKey]);
+
+  const submitRsvp = useCallback(
+    async (payload: UpsertRsvpRequest): Promise<boolean> => {
+      if (!token) return false;
+      setRsvpSubmissionEntry({
+        requestKey,
+        state: { status: "submitting", payload }
+      });
+      try {
+        const updatedRsvp = await upsertRsvp(token, payload);
+        updateGuest((prev) => ({
+          ...prev,
+          rsvp: updatedRsvp
+        }));
+        /**
+         * Trace tokenA finishing late while tokenB is active:
+         * 1. tokenA clicks Submit (slow network).
+         * 2. URL switches to tokenB, and tokenB also clicks Submit → current in state is now tokenB's submission!
+         * 3. Slow tokenA finally finishes and checks current?.requestKey === requestKey ("tokenB:0" === "tokenA:0"→ false).
+         * 4. Returning current leaves tokenB's active submission untouched instead of accidentally wiping it! (And if tokenB hadn't submitted yet, tokenB already derives { status: "idle" } anyway because "tokenA:0" !== "tokenB:0"!)
+         * So, we need to return current instead of null if the two tokens don't match
+         */
+        setRsvpSubmissionEntry((current) =>
+          current?.requestKey === requestKey ? null : current
+        );
+        return true;
+      } catch {
+        setRsvpSubmissionEntry((current) =>
+          current?.requestKey === requestKey
+            ? { requestKey, state: { status: "error", payload } }
+            : current
+        );
+        return false;
+      }
+    },
+    [token, requestKey, updateGuest]
+  );
 
   if (!token) {
     return (
@@ -103,7 +181,11 @@ const InviteLayout = () => {
   const homeTo = `/i/${encodeURIComponent(token)}`;
   const outletContext: InviteOutletContext = {
     guest: result.guest,
-    token
+    token,
+    updateGuest,
+    rsvpSubmission,
+    submitRsvp,
+    clearRsvpError
   };
 
   return (
