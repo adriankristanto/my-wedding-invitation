@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { PaginatedWishesResponse } from "@my-wedding-invitation/shared";
@@ -68,6 +68,10 @@ const WishesFeed = ({
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
   const [feedResult, setFeedResult] = useState<WishesFeedResult | null>(null);
+  const retryButtonRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const shouldFocusRetryRef = useRef(false);
+  const shouldFocusHeadingOnSuccessRef = useRef(false);
 
   const feedRequestKey = `${token}:${page}:${refreshVersion}:${guest.wish?.updatedAt ?? ""}`;
   const isLoadingFeed = feedResult?.requestKey !== feedRequestKey;
@@ -108,9 +112,50 @@ const WishesFeed = ({
   const isFirstPage = page <= 1;
   const isLastPage = page >= totalPages;
 
+  useEffect(() => {
+    if (hasFeedError && shouldFocusRetryRef.current) {
+      shouldFocusRetryRef.current = false;
+      shouldFocusHeadingOnSuccessRef.current = false;
+      retryButtonRef.current?.focus();
+    } else if (!isLoadingFeed && !hasFeedError) {
+      /**
+       * And why we need !isLoadingFeed in else if (!isLoadingFeed && !hasFeedError):
+       * Right after clicking Next page, while the API call is still flying, isLoadingFeed is true and hasFeedError is false.
+       * Without !isLoadingFeed, that else if would immediately wipe shouldFocusRetryRef.current = false while loading — so when the HTTP 500 arrived 200ms later, Try again wouldn't get focused!
+       * !isLoadingFeed && !hasFeedError means "only clear the flags once the request has finished and succeeded."
+       * Before clicking Retry: hasFeedError is true, isLoadingFeed is false.
+       * You click Retry: isLoadingFeed flips to true, which makes hasFeedError flip true → false immediately while still loading!
+       */
+      shouldFocusRetryRef.current = false;
+      if (shouldFocusHeadingOnSuccessRef.current) {
+        shouldFocusHeadingOnSuccessRef.current = false;
+        headingRef.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [hasFeedError, isLoadingFeed]);
+
+  const handlePageSelect = (nextPage: number) => {
+    // when we move to a new page, if we succeed, then keep focus on the next page arrow
+    // if we fail, then focus on the retry button -> we prep for this by setting shouldFocusRetryRef to true here, and then in the effect above we will focus on the retry button if we fail
+    shouldFocusRetryRef.current = true;
+    onPageChange(nextPage);
+  };
+
+  const handleRetryClick = () => {
+    // if the retry fails, then we want to focus on the retry button again, so we set shouldFocusRetryRef to true here, and then in the effect above we will focus on the retry button if we fail
+    shouldFocusRetryRef.current = true;
+    // If clicking Try again succeeds, focus moves cleanly onto the "Message from our guest(s)" heading right above the reloaded wishes.
+    shouldFocusHeadingOnSuccessRef.current = true;
+    onRetry();
+  };
+
   return (
     <>
-      <h3 className="font-accent text-lg text-ink italic">
+      <h3
+        ref={headingRef}
+        tabIndex={-1}
+        className="font-accent text-lg text-ink italic focus:outline-none"
+      >
         {t("confirmed.guestsHeading")}
       </h3>
 
@@ -137,8 +182,9 @@ const WishesFeed = ({
               {t("confirmed.wishesLoadError")}
             </p>
             <button
+              ref={retryButtonRef}
               type="button"
-              onClick={onRetry}
+              onClick={handleRetryClick}
               className="mt-3 cursor-pointer rounded-xl border border-ink px-4 py-2 text-xs font-bold tracking-wider text-ink uppercase hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {t("errors.retry")}
@@ -178,7 +224,7 @@ const WishesFeed = ({
             aria-disabled={isFirstPage}
             aria-label={t("confirmed.previousPage")}
             onClick={() => {
-              if (!isFirstPage) onPageChange(Math.max(1, page - 1));
+              if (!isFirstPage) handlePageSelect(Math.max(1, page - 1));
             }}
             className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
           >
@@ -192,7 +238,7 @@ const WishesFeed = ({
                 key={pageNumber}
                 type="button"
                 aria-current={isCurrent ? "page" : undefined}
-                onClick={() => onPageChange(pageNumber)}
+                onClick={() => handlePageSelect(pageNumber)}
                 className={`flex size-8 cursor-pointer items-center justify-center rounded-full text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                   isCurrent
                     ? "bg-surface text-ink shadow-xs"
@@ -209,7 +255,7 @@ const WishesFeed = ({
             aria-disabled={isLastPage}
             aria-label={t("confirmed.nextPage")}
             onClick={() => {
-              if (!isLastPage) onPageChange(Math.min(totalPages, page + 1));
+              if (!isLastPage) handlePageSelect(Math.min(totalPages, page + 1));
             }}
             className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
           >
