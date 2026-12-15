@@ -18,23 +18,29 @@ type RsvpDraft = {
 const RsvpSection = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { guest, token, pendingRsvp, submitRsvp } = useInviteContext();
+  const { guest, token, rsvpSubmission, submitRsvp, clearRsvpError } =
+    useInviteContext();
 
-  const isSubmitting = pendingRsvp !== null;
+  const isSubmitting = rsvpSubmission.status === "submitting";
   const [draft, setDraft] = useState<RsvpDraft | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const isMountedRef = useRef(true);
 
-  const isAttending = pendingRsvp
-    ? pendingRsvp.isAttending
-    : draft
-      ? draft.isAttending
+  const submittedPayload =
+    rsvpSubmission.status !== "idle" ? rsvpSubmission.payload : null;
+  const isAttending = draft
+    ? draft.isAttending
+    : submittedPayload
+      ? submittedPayload.isAttending
       : (guest.rsvp?.isAttending ?? null);
-  const dietary = pendingRsvp
-    ? (pendingRsvp.dietaryRestrictions ?? "")
-    : draft
-      ? draft.dietary
+  const dietary = draft
+    ? draft.dietary
+    : submittedPayload
+      ? (submittedPayload.dietaryRestrictions ?? "")
       : (guest.rsvp?.dietaryRestrictions ?? "");
+  const errorMessage =
+    validationError ??
+    (rsvpSubmission.status === "error" ? t("rsvp.submitError") : null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -49,7 +55,7 @@ const RsvpSection = () => {
     if (isSubmitting) return;
 
     if (isAttending === null) {
-      setErrorMessage(t("rsvp.selectRequired"));
+      setValidationError(t("rsvp.selectRequired"));
       return;
     }
 
@@ -61,24 +67,18 @@ const RsvpSection = () => {
 
     const res = upsertRsvpRequestSchema.safeParse(rsvp);
     if (!res.success) {
-      setErrorMessage(t("rsvp.validationError"));
+      setValidationError(t("rsvp.validationError"));
       return;
     }
 
-    setErrorMessage(null);
+    setValidationError(null);
+    setDraft(null);
 
-    try {
-      await submitRsvp(res.data);
+    const didSucceed = await submitRsvp(res.data);
 
-      // only if the current component is still mounted, clear draft and navigate to the confirmed page
-      if (isMountedRef.current) {
-        setDraft(null);
-        void navigate(`/i/${encodeURIComponent(token)}/confirmed`);
-      }
-    } catch {
-      if (isMountedRef.current) {
-        setErrorMessage(t("rsvp.submitError"));
-      }
+    // only if the current component is still mounted and submission succeeded, navigate to the confirmed page
+    if (didSucceed && isMountedRef.current) {
+      void navigate(`/i/${encodeURIComponent(token)}/confirmed`);
     }
   };
 
@@ -118,7 +118,8 @@ const RsvpSection = () => {
               aria-pressed={isAttending === true}
               onClick={() => {
                 setDraft({ isAttending: true, dietary });
-                setErrorMessage(null);
+                setValidationError(null);
+                clearRsvpError();
               }}
               className={`cursor-pointer rounded-2xl border-2 px-4 py-3 text-sm font-extrabold tracking-widest uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === true
@@ -135,7 +136,8 @@ const RsvpSection = () => {
               aria-pressed={isAttending === false}
               onClick={() => {
                 setDraft({ isAttending: false, dietary });
-                setErrorMessage(null);
+                setValidationError(null);
+                clearRsvpError();
               }}
               className={`cursor-pointer rounded-2xl border-2 px-4 py-3 text-sm font-extrabold tracking-widest uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === false
@@ -179,12 +181,14 @@ const RsvpSection = () => {
                 rows={3}
                 maxLength={MAX_DIETARY_LENGTH}
                 value={dietary}
-                onChange={(event) =>
+                onChange={(event) => {
                   setDraft({
                     isAttending,
                     dietary: event.target.value
-                  })
-                }
+                  });
+                  setValidationError(null);
+                  clearRsvpError();
+                }}
                 placeholder={t("rsvp.dietaryPlaceholder")}
                 className="mt-2 w-full resize-none rounded-xl border border-surface/30 bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
               />

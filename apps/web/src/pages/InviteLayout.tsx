@@ -9,7 +9,10 @@ import { ApiError, getInvite, upsertRsvp } from "../api/client";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
-import type { InviteOutletContext } from "../hooks/useInviteContext";
+import type {
+  InviteOutletContext,
+  RsvpSubmissionState
+} from "../hooks/useInviteContext";
 
 type FetchResult =
   | { requestKey: string; status: "loaded"; guest: GuestDto }
@@ -22,9 +25,9 @@ const InviteLayout = () => {
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
-  const [pendingRsvpState, setPendingRsvpState] = useState<{
+  const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
     requestKey: string;
-    payload: UpsertRsvpRequest;
+    state: RsvpSubmissionState;
   } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
@@ -32,10 +35,10 @@ const InviteLayout = () => {
   const requestKey = `${token ?? ""}:${retryCount}`;
   const isLoaded =
     result?.requestKey === requestKey && result.status === "loaded";
-  const pendingRsvp =
-    pendingRsvpState?.requestKey === requestKey
-      ? pendingRsvpState.payload
-      : null;
+  const rsvpSubmission: RsvpSubmissionState =
+    rsvpSubmissionEntry?.requestKey === requestKey
+      ? rsvpSubmissionEntry.state
+      : { status: "idle" };
 
   useEffect(() => {
     // handles switching to a different token (/i/tokenA → /i/tokenB): pathname changes while tokenB is still loading
@@ -91,20 +94,46 @@ const InviteLayout = () => {
     [requestKey]
   );
 
+  const clearRsvpError = useCallback(() => {
+    setRsvpSubmissionEntry((current) =>
+      current?.requestKey === requestKey && current.state.status === "error"
+        ? null
+        : current
+    );
+  }, [requestKey]);
+
   const submitRsvp = useCallback(
-    async (payload: UpsertRsvpRequest) => {
-      if (!token) return;
-      setPendingRsvpState({ requestKey, payload });
+    async (payload: UpsertRsvpRequest): Promise<boolean> => {
+      if (!token) return false;
+      setRsvpSubmissionEntry({
+        requestKey,
+        state: { status: "submitting", payload }
+      });
       try {
         const updatedRsvp = await upsertRsvp(token, payload);
         updateGuest((prev) => ({
           ...prev,
           rsvp: updatedRsvp
         }));
-      } finally {
-        setPendingRsvpState((current) =>
+        /**
+         * Trace tokenA finishing late while tokenB is active:
+         * 1. tokenA clicks Submit (slow network).
+         * 2. URL switches to tokenB, and tokenB also clicks Submit → current in state is now tokenB's submission!
+         * 3. Slow tokenA finally finishes and checks current?.requestKey === requestKey ("tokenB:0" === "tokenA:0"→ false).
+         * 4. Returning current leaves tokenB's active submission untouched instead of accidentally wiping it! (And if tokenB hadn't submitted yet, tokenB already derives { status: "idle" } anyway because "tokenA:0" !== "tokenB:0"!)
+         * So, we need to return current instead of null if the two tokens don't match
+         */
+        setRsvpSubmissionEntry((current) =>
           current?.requestKey === requestKey ? null : current
         );
+        return true;
+      } catch {
+        setRsvpSubmissionEntry((current) =>
+          current?.requestKey === requestKey
+            ? { requestKey, state: { status: "error", payload } }
+            : current
+        );
+        return false;
       }
     },
     [token, requestKey, updateGuest]
@@ -154,8 +183,9 @@ const InviteLayout = () => {
     guest: result.guest,
     token,
     updateGuest,
-    pendingRsvp,
-    submitRsvp
+    rsvpSubmission,
+    submitRsvp,
+    clearRsvpError
   };
 
   return (
