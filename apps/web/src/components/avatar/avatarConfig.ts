@@ -191,6 +191,11 @@ export const parseAvatarConfig = (
         const mapped = CODE_TO_ACCESSORY.get(token.trim());
         if (mapped) parsed.add(mapped);
       }
+      if (parsed.has("helmet")) {
+        for (const faceAccessory of FACE_ACCESSORY_IDS) {
+          parsed.delete(faceAccessory);
+        }
+      }
       accessories = ACCESSORY_ORDER.filter((id) => parsed.has(id));
     }
   }
