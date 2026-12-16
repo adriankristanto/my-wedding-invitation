@@ -51,6 +51,41 @@ describe("App", () => {
     await expect(container).toHaveNoAccessibilityViolations();
   });
 
+  it("renders post-RSVP home shortcuts when the guest has already confirmed", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/i/valid-token"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Alice & Bob" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /my rsvp & wishes/i })
+    ).toHaveAttribute("href", "/i/valid-token/confirmed");
+    expect(
+      screen.getByRole("link", { name: /wedding details/i })
+    ).toHaveAttribute("href", "/i/valid-token/details#venue");
+    expect(screen.getByRole("link", { name: /gallery/i })).toHaveAttribute(
+      "href",
+      "/i/valid-token/details#gallery"
+    );
+    await expect(container).toHaveNoAccessibilityViolations();
+  });
+
   it("supports keyboard navigation in the language menu and moves focus on route change", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({

@@ -14,7 +14,10 @@ export const en = {
     welcomeBody:
       "We are so overjoyed to invite you to share in our happiness as we tie the knot, celebrate our love, and begin an exciting new chapter together for forever",
     playCta: "Play our story",
-    rsvpCta: "RSVP"
+    rsvpCta: "RSVP",
+    myRsvpCta: "My RSVP & Wishes",
+    weddingDetailsLink: "Wedding Details",
+    galleryLink: "Gallery"
   },
   errors: {
     missingTokenTitle: "Personal Invitation Required",
@@ -78,6 +81,8 @@ export const en = {
   rsvp: {
     eyebrow: "RSVP",
     title: "Kindly Confirm Your Attendance",
+    confirmedTitle: "Your RSVP Is Confirmed",
+    confirmedSubtitle: "Need to make changes? Update your response below.",
     question: "Will you be attending?",
     yesOption: "YES!",
     noOption: "No",
@@ -89,7 +94,9 @@ export const en = {
     dietaryLabel: "Allergies / Dietary",
     dietaryPlaceholder: "Please write here (optional) ...",
     submit: "Submit your RSVP",
+    updateSubmit: "Update your RSVP",
     submitting: "Submitting...",
+    viewConfirmedLink: "View Wishes & Avatar",
     selectRequired: "Please select whether you will be attending.",
     validationError: "Please check your input and try again.",
     submitError: "We couldn't save your RSVP right now. Please try again."
