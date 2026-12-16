@@ -9,8 +9,7 @@ const mockReducedMotion = (prefersReduced: boolean) => {
   vi.stubGlobal(
     "matchMedia",
     vi.fn((query: string) => ({
-      matches:
-        prefersReduced && query === "(prefers-reduced-motion: reduce)",
+      matches: prefersReduced && query === "(prefers-reduced-motion: reduce)",
       media: query,
       onchange: null,
       addListener: vi.fn(),
