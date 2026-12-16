@@ -147,6 +147,7 @@ export const en = {
     createAvatarCta: "Create my avatar",
     editAvatarCta: "Edit my avatar",
     playGameCta: "Directly play the game",
+    yourAvatarBadge: "You",
     avatarShelfLabel:
       "Customizable wedding guest avatars parading across the stage"
   },

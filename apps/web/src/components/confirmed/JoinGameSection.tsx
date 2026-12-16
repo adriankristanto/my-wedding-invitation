@@ -50,7 +50,7 @@ const JoinGameSection = () => {
       <div
         role="img"
         aria-label={t("confirmed.avatarShelfLabel")}
-        className="relative mt-7 overflow-hidden py-2"
+        className="relative mt-6 overflow-hidden pt-5 pb-2"
       >
         <div
           aria-hidden="true"
@@ -58,17 +58,29 @@ const JoinGameSection = () => {
         >
           {[0, 1].map((copyIndex) => (
             <div key={copyIndex} className="flex shrink-0 items-end gap-5 pr-5">
-              {shelfAvatars.map((avatarConfig, avatarIndex) => (
-                <div
-                  key={`${copyIndex}-${avatarIndex}`}
-                  className="flex shrink-0 items-end justify-center"
-                >
-                  <AvatarRenderer
-                    config={avatarConfig}
-                    className="h-32 w-auto"
-                  />
-                </div>
-              ))}
+              {shelfAvatars.map((avatarConfig, avatarIndex) => {
+                const isGuestAvatar = hasAvatar && avatarIndex === 0;
+                return (
+                  <div
+                    key={`${copyIndex}-${avatarIndex}`}
+                    className="relative flex shrink-0 flex-col items-center justify-end"
+                  >
+                    {isGuestAvatar && (
+                      <span className="mb-1 rounded-full bg-rosegold px-2 py-0.5 text-[10px] leading-none font-extrabold tracking-widest text-ink uppercase shadow-sm">
+                        {t("confirmed.yourAvatarBadge")}
+                      </span>
+                    )}
+                    <AvatarRenderer
+                      config={avatarConfig}
+                      className={`h-32 w-auto ${
+                        isGuestAvatar
+                          ? "drop-shadow-[0_0_12px_rgba(255,172,140,0.5)]"
+                          : ""
+                      }`}
+                    />
+                  </div>
+                );
+              })}
             </div>
           ))}
         </div>
