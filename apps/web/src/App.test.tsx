@@ -768,7 +768,9 @@ describe("App", () => {
       screen.getByRole("link", { name: /close avatar customizer/i })
     );
 
-    expect(await screen.findByText("Saving your avatar...")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Saving your avatar...")
+    ).toBeInTheDocument();
 
     // Server returns an error while guest is on /confirmed
     await act(async () => {
