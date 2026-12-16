@@ -26,36 +26,43 @@ type FetchResult =
   | { requestKey: string; status: "not-found" }
   | { requestKey: string; status: "error" };
 
+type ImageResult = "ready" | "error" | "timeout";
+
 const INTRO_HOLD_MS = 1500;
 const HERO_IMAGE_MAX_WAIT_MS = 4000;
 
 const waitForImageReady = (
   src: string,
   maxWaitMs: number,
-  onReady: () => void
+  onResult: (result: ImageResult) => void
 ): (() => void) => {
   let settled = false;
-  const finish = () => {
+  const finish = (outcome: ImageResult) => {
     if (settled) return;
     settled = true;
     window.clearTimeout(timeoutId);
-    onReady();
+    onResult(outcome);
   };
 
-  const timeoutId = window.setTimeout(finish, maxWaitMs);
+  const timeoutId = window.setTimeout(() => finish("timeout"), maxWaitMs);
 
   const img = new Image();
-  img.onerror = finish;
+  img.onerror = () => finish("error");
   img.src = src;
 
   if (typeof img.decode === "function") {
-    img.decode().then(finish, finish);
+    img.decode().then(
+      () => finish("ready"),
+      () => finish("error")
+    );
   } else if (img.complete) {
-    // if the image is already cached, wait for one microtask to make the function consistently asychronous instead of some time synchronous while some time asynchronous
-    // also, if we don't wait by one microtask, finish will call onReady, which will call setState function synchronously, which will result in an error since react 19 doesn't allow setState synchronous call in useEffect (which is where waitForImageReady is called from)
-    void Promise.resolve().then(finish);
+    // if the image is already cached, wait for one microtask to make the function consistently asynchronous instead of sometimes synchronous and sometimes asynchronous
+    // also, if we don't wait by one microtask, finish will call onResult, which calls setState synchronously, triggering React 19's set-state-in-effect error
+    void Promise.resolve().then(() =>
+      finish(img.naturalWidth > 0 ? "ready" : "error")
+    );
   } else {
-    img.onload = finish;
+    img.onload = () => finish("ready");
   }
 
   return () => {
@@ -85,9 +92,10 @@ const InviteLayout = () => {
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
   const [holdCompleteKey, setHoldCompleteKey] = useState<string | null>(null);
-  const [heroImageReadyKey, setHeroImageReadyKey] = useState<string | null>(
-    null
-  );
+  const [heroImageEntry, setHeroImageEntry] = useState<{
+    requestKey: string;
+    status: ImageResult;
+  } | null>(null);
   const [introDoneKey, setIntroDoneKey] = useState<string | null>(null);
   const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
     requestKey: string;
@@ -108,19 +116,24 @@ const InviteLayout = () => {
     activeResult?.status === "loaded" ? activeResult.guest : null;
   const isLoaded = loadedGuest !== null;
   const isOnHero = Boolean(token && isHeroPath(pathname, token));
+  const heroImageStatus =
+    heroImageEntry?.requestKey === requestKey ? heroImageEntry.status : null;
+  const isHeroImageUnavailable =
+    heroImageStatus === "error" || heroImageStatus === "timeout";
   // the guest data has already loaded, AND the intro splash overlay is still covering the Hero page
+  // skip the photo reveal immediately if the hero image failed or timed out
   const isSplashActive = Boolean(
     activeResult?.status === "loaded" &&
     activeResult.playIntro &&
     introDoneKey !== requestKey &&
+    !isHeroImageUnavailable &&
     isOnHero
   );
-  // we only play the intro (start the reveal) only when the the data has loaded, the intro is still covering the hero page (two conditions for isSplashActive), and the hold timer is done
-  // on fast network, hold timer is the one holding up the reveal, while on slow network, the data loading is the one holding up the reveal
+  // we only play the intro (start the reveal) when data has loaded, the splash is still active, the hold timer is done, and the hero image decoded cleanly
   const isRevealingIntro =
     isSplashActive &&
     holdCompleteKey === requestKey &&
-    heroImageReadyKey === requestKey;
+    heroImageStatus === "ready";
   const rsvpSubmission: SubmissionState<UpsertRsvpRequest> =
     rsvpSubmissionEntry?.requestKey === requestKey
       ? rsvpSubmissionEntry.state
@@ -164,9 +177,9 @@ const InviteLayout = () => {
       : undefined;
 
     const cancelImageWait = shouldPlayIntro
-      ? waitForImageReady(heroMainUrl, HERO_IMAGE_MAX_WAIT_MS, () => {
+      ? waitForImageReady(heroMainUrl, HERO_IMAGE_MAX_WAIT_MS, (status) => {
           if (!isCancelled) {
-            setHeroImageReadyKey(requestKey);
+            setHeroImageEntry({ requestKey, status });
           }
         })
       : undefined;
