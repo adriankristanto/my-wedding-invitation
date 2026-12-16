@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -501,5 +501,304 @@ describe("App", () => {
     await user.click(nextPageButton);
     expect(getWishesSpy).toHaveBeenLastCalledWith("valid-token", 3, 3);
     expect(nextPageButton).toHaveFocus();
+  });
+
+  it("customizes and saves an avatar across tabs with no accessibility violations", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+    const upsertCharacterSpy = vi
+      .spyOn(apiClient, "upsertCharacter")
+      .mockImplementation(async (_token, payload) => payload);
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/i/valid-token/avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Create Your Avatar" })
+    ).toBeInTheDocument();
+    await expect(container).toHaveNoAccessibilityViolations();
+
+    // Tab 1: Skin & Hair
+    await user.click(screen.getByRole("button", { name: "Medium brown" }));
+    await user.click(screen.getByRole("button", { name: "Curly afro" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("tab", { name: "Outfit" })).toHaveFocus();
+
+    // Tab 2: Outfit
+    await user.click(screen.getByRole("button", { name: "Trousers" }));
+    await user.click(
+      within(screen.getByRole("group", { name: /bottom colors/i })).getByRole(
+        "button",
+        { name: "Ocean teal" }
+      )
+    );
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("tab", { name: "Accessories" })).toHaveFocus();
+
+    // Tab 3: Accessories (multi-select: default scarf + glasses + mustache; helmet mutually excludes face accessories)
+    await user.click(screen.getByRole("button", { name: "Helmet" }));
+    expect(screen.getByRole("button", { name: "Helmet" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Scarf" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Glasses" }));
+    expect(screen.getByRole("button", { name: "Helmet" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    await user.click(screen.getByRole("button", { name: "Mustache" }));
+    await user.click(screen.getByRole("button", { name: /create my avatar/i }));
+
+    expect(upsertCharacterSpy).toHaveBeenCalledWith("valid-token", {
+      customisations: {
+        skinTone: "brown",
+        hairStyle: "curly",
+        hairColor: "charcoal",
+        topColor: "gold",
+        bottomType: "trousers",
+        bottomColor: "teal",
+        shoeColor: "teal",
+        accessories: "sc,gl,ms"
+      }
+    });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Thank You for Confirming Your RSVP"
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /edit my avatar/i })
+    ).toHaveAttribute("href", "/i/valid-token/avatar");
+  });
+
+  it("waits for wishes to settle before scrolling to #avatar on both success and failure", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+
+    let resolveWishes:
+      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
+      | undefined;
+    vi.spyOn(apiClient, "getWishes").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveWishes = resolve;
+        })
+    );
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const avatarHeading = await screen.findByRole("heading", {
+      name: "Join Us in The Game"
+    });
+    const avatarSection = avatarHeading.closest("section");
+    if (!avatarSection) throw new Error("Expected #avatar section");
+    const scrollIntoViewMock = vi.fn();
+    avatarSection.scrollIntoView = scrollIntoViewMock;
+
+    // Still loading wishes -> should not scroll yet
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveWishes?.({
+        wishes: [
+          {
+            name: "Charlie",
+            message: "Long wish message",
+            updatedAt: "2026-12-15T00:00:00.000Z"
+          }
+        ],
+        total: 1,
+        limit: 3,
+        offset: 0
+      });
+      await Promise.resolve();
+    });
+
+    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+    expect(avatarSection).toHaveFocus();
+    unmount();
+
+    // Now verify failed wishes request also scrolls to #avatar once settled
+    let rejectWishes: ((reason?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, "getWishes").mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectWishes = reject;
+        })
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const errorAvatarHeading = await screen.findByRole("heading", {
+      name: "Join Us in The Game"
+    });
+    const errorAvatarSection = errorAvatarHeading.closest("section");
+    if (!errorAvatarSection) throw new Error("Expected #avatar section");
+    const errorScrollMock = vi.fn();
+    errorAvatarSection.scrollIntoView = errorScrollMock;
+
+    await act(async () => {
+      rejectWishes?.(new Error("Network error"));
+      await Promise.resolve();
+    });
+
+    expect(errorScrollMock).toHaveBeenCalledTimes(1);
+    expect(errorAvatarSection).toHaveFocus();
+  });
+
+  it("does not override intentional user scrolling while wishes are loading for #avatar", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+
+    let resolveWishes:
+      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
+      | undefined;
+    vi.spyOn(apiClient, "getWishes").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveWishes = resolve;
+        })
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const avatarHeading = await screen.findByRole("heading", {
+      name: "Join Us in The Game"
+    });
+    const avatarSection = avatarHeading.closest("section");
+    if (!avatarSection) throw new Error("Expected #avatar section");
+    const scrollIntoViewMock = vi.fn();
+    avatarSection.scrollIntoView = scrollIntoViewMock;
+
+    // Simulate the guest scrolling intentionally before wishes finish loading
+    window.dispatchEvent(new Event("wheel"));
+
+    await act(async () => {
+      resolveWishes?.({
+        wishes: [],
+        total: 0,
+        limit: 3,
+        offset: 0
+      });
+      await Promise.resolve();
+    });
+
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+  });
+
+  it("shows pending and failed avatar submission states in JoinGameSection when closed mid-save", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+
+    let rejectSave: ((reason?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, "upsertCharacter").mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectSave = reject;
+        })
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole("heading", { name: "Create Your Avatar" });
+    await user.click(screen.getByRole("tab", { name: "Accessories" }));
+    await user.click(screen.getByRole("button", { name: /create my avatar/i }));
+
+    // Close customizer while the request is still pending
+    await user.click(
+      screen.getByRole("link", { name: /close avatar customizer/i })
+    );
+
+    expect(
+      await screen.findByText("Saving your avatar...")
+    ).toBeInTheDocument();
+
+    // Server returns an error while guest is on /confirmed
+    await act(async () => {
+      rejectSave?.(new Error("Internal Server Error"));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Your avatar couldn't be saved. Please review and try again."
+    );
+    expect(
+      screen.getByRole("link", { name: /review & retry avatar/i })
+    ).toHaveAttribute("href", "/i/valid-token/avatar");
   });
 });

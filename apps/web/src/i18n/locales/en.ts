@@ -29,6 +29,9 @@ export const en = {
     genericTitle: "Something Went Wrong",
     genericBody:
       "We couldn't load your invitation right now. Please try again.",
+    routeLoadBody:
+      "We couldn't load this page right now. Please reload or return to your invitation.",
+    reload: "Reload page",
     retry: "Try again"
   },
   details: {
@@ -146,11 +149,46 @@ export const en = {
       "Your avatar and personal message will appear in our game, becoming a part of our shared memories.",
     createAvatarCta: "Create my avatar",
     editAvatarCta: "Edit my avatar",
-    playGameCta: "Directly play the game"
+    retryAvatarCta: "Review & retry avatar",
+    avatarPendingNotice: "Saving your avatar...",
+    avatarErrorNotice:
+      "Your avatar couldn't be saved. Please review and try again.",
+    playGameCta: "Directly play the game",
+    yourAvatarBadge: "You",
+    avatarShelfLabel:
+      "Customizable wedding guest avatars parading across the stage"
+  },
+  avatar: {
+    createTitle: "Create Your Avatar",
+    editTitle: "Edit Your Avatar",
+    closeLabel: "Close avatar customizer",
+    tabsLabel: "Avatar customization categories",
+    tabSkinHair: "Skin & Hair",
+    tabOutfit: "Outfit",
+    tabAccessories: "Accessories",
+    previewLabel: "Live preview of your custom wedding avatar",
+    randomize: "Randomize",
+    skinToneHeading: "Choose skintone",
+    hairHeading: "Choose hair style & color",
+    hairStyleGroupLabel: "Hair styles",
+    hairColorGroupLabel: "Hair colors",
+    topColorHeading: "Choose top color",
+    bottomHeading: "Choose bottom type & color",
+    bottomTypeGroupLabel: "Bottom garment type",
+    bottomTrousers: "Trousers",
+    bottomSkirt: "Skirts",
+    bottomColorGroupLabel: "Bottom colors",
+    shoesColorHeading: "Choose shoes color",
+    accessoriesHeading: "Choose accessories",
+    accessoriesHint: "Mix and match (helmet replaces face accessories)",
+    nextCta: "Next",
+    createCta: "Create my avatar",
+    saveCta: "Save my avatar",
+    savingCta: "Saving...",
+    validationError: "Please check your avatar choices and try again.",
+    submitError: "We couldn't save your avatar right now. Please try again."
   },
   placeholders: {
-    avatarTitle: "Create Your Avatar",
-    avatarBody: "Avatar customizer coming next in Slice 2.4.",
     playTitle: "Our Story",
     playBody: "Coming in Phase 4.",
     backHome: "Back to invitation"

@@ -3,7 +3,13 @@ import { useTranslation } from "react-i18next";
 import WishForm from "./WishForm";
 import WishesFeed from "./WishesFeed";
 
-const WeddingWishesSection = () => {
+type WeddingWishesSectionProps = {
+  onInitialFeedSettle?: () => void;
+};
+
+const WeddingWishesSection = ({
+  onInitialFeedSettle
+}: WeddingWishesSectionProps) => {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -43,6 +49,7 @@ const WeddingWishesSection = () => {
         refreshVersion={refreshVersion}
         onPageChange={setPage}
         onRetry={() => setRefreshVersion((count) => count + 1)}
+        onInitialSettle={onInitialFeedSettle}
       />
     </section>
   );

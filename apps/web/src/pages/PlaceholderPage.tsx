@@ -3,22 +3,15 @@ import { useTranslation } from "react-i18next";
 import { useInviteContext } from "../hooks/useInviteContext";
 
 type PlaceholderPageProps = {
-  variant: "avatar" | "play";
+  variant: "play";
 };
 
 const PlaceholderPage = ({ variant }: PlaceholderPageProps) => {
   const { t } = useTranslation();
   const { token } = useInviteContext();
 
-  const title =
-    variant === "avatar"
-      ? t("placeholders.avatarTitle")
-      : t("placeholders.playTitle");
-
-  const body =
-    variant === "avatar"
-      ? t("placeholders.avatarBody")
-      : t("placeholders.playBody");
+  const title = variant === "play" ? t("placeholders.playTitle") : "";
+  const body = variant === "play" ? t("placeholders.playBody") : "";
 
   return (
     <section className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 text-center">

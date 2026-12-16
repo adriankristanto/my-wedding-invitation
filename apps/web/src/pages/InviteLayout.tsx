@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
   GuestDto,
+  UpsertCharacterRequest,
   UpsertRsvpRequest,
   UpsertWishRequest
 } from "@my-wedding-invitation/shared";
-import { ApiError, getInvite, upsertRsvp, upsertWish } from "../api/client";
+import {
+  ApiError,
+  getInvite,
+  upsertCharacter,
+  upsertRsvp,
+  upsertWish
+} from "../api/client";
 import heroMainUrl from "../assets/hero-main.webp";
+import WeddingLogo from "../assets/wedding-logo.svg?react";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
+import RouteErrorBoundary from "../components/RouteErrorBoundary";
 import type {
   InviteOutletContext,
   SubmissionState
@@ -105,6 +114,10 @@ const InviteLayout = () => {
     requestKey: string;
     state: SubmissionState<UpsertWishRequest>;
   } | null>(null);
+  const [characterSubmissionEntry, setCharacterSubmissionEntry] = useState<{
+    requestKey: string;
+    state: SubmissionState<UpsertCharacterRequest>;
+  } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
   const pathnameRef = useRef(pathname);
@@ -141,6 +154,10 @@ const InviteLayout = () => {
   const wishSubmission: SubmissionState<UpsertWishRequest> =
     wishSubmissionEntry?.requestKey === requestKey
       ? wishSubmissionEntry.state
+      : { status: "idle" };
+  const characterSubmission: SubmissionState<UpsertCharacterRequest> =
+    characterSubmissionEntry?.requestKey === requestKey
+      ? characterSubmissionEntry.state
       : { status: "idle" };
 
   useEffect(() => {
@@ -318,6 +335,43 @@ const InviteLayout = () => {
     [token, requestKey, updateGuest]
   );
 
+  const clearCharacterError = useCallback(() => {
+    setCharacterSubmissionEntry((current) =>
+      current?.requestKey === requestKey && current.state.status === "error"
+        ? null
+        : current
+    );
+  }, [requestKey]);
+
+  const submitCharacter = useCallback(
+    async (payload: UpsertCharacterRequest): Promise<boolean> => {
+      if (!token) return false;
+      setCharacterSubmissionEntry({
+        requestKey,
+        state: { status: "submitting", payload }
+      });
+      try {
+        const savedCharacter = await upsertCharacter(token, payload);
+        updateGuest((prev) => ({
+          ...prev,
+          character: savedCharacter
+        }));
+        setCharacterSubmissionEntry((current) =>
+          current?.requestKey === requestKey ? null : current
+        );
+        return true;
+      } catch {
+        setCharacterSubmissionEntry((current) =>
+          current?.requestKey === requestKey
+            ? { requestKey, state: { status: "error", payload } }
+            : current
+        );
+        return false;
+      }
+    },
+    [token, requestKey, updateGuest]
+  );
+
   if (!token) {
     return (
       <>
@@ -360,7 +414,10 @@ const InviteLayout = () => {
         clearRsvpError,
         wishSubmission,
         submitWish,
-        clearWishError
+        clearWishError,
+        characterSubmission,
+        submitCharacter,
+        clearCharacterError
       }
     : null;
 
@@ -387,7 +444,27 @@ const InviteLayout = () => {
               tabIndex={-1}
               className="flex flex-1 flex-col focus:outline-none"
             >
-              <Outlet context={outletContext} />
+              {/* require pathname to reset the error boundary. without it, clicking "back to home" button will just change the outlet, but never unmount the error boundary since the error boundary is the parent of the outlet */}
+              <RouteErrorBoundary homeTo={homeTo} resetKey={pathname}>
+                <Suspense
+                  key={pathname}
+                  fallback={
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="mx-auto flex w-full max-w-md flex-1 items-center justify-center bg-ink"
+                    >
+                      <WeddingLogo
+                        aria-hidden="true"
+                        className="h-auto w-20 animate-pulse"
+                      />
+                      <span className="sr-only">{t("loading.status")}</span>
+                    </div>
+                  }
+                >
+                  <Outlet context={outletContext} />
+                </Suspense>
+              </RouteErrorBoundary>
             </main>
           </div>
         </div>
