@@ -69,8 +69,8 @@ try {
     `
     insert into wedding.characters (guest_id, customisations)
     values
-        ($1, '{"hair": "hat", "face": "smile", "clothesColour": "blue", "skinColour": "light", "accessories": "glasses"}'),
-        ($2, '{"hair": "hair", "face": "serious", "clothesColour": "red", "skinColour": "dark", "accessories": "watch"}')
+        ($1, '{"skinTone": "peach", "hairStyle": "bob", "hairColor": "charcoal", "topColor": "gold", "bottomType": "skirt", "bottomColor": "ivory", "shoeColor": "teal", "accessories": "sc,gl"}'),
+        ($2, '{"skinTone": "brown", "hairStyle": "curly", "hairColor": "brown", "topColor": "red", "bottomType": "trousers", "bottomColor": "charcoal", "shoeColor": "ivory", "accessories": "bd,ms"}')
     on conflict (guest_id) do nothing;`,
     [alice, charlie]
   );
