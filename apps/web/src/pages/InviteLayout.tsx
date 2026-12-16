@@ -19,6 +19,7 @@ import WeddingLogo from "../assets/wedding-logo.svg?react";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
+import RouteErrorBoundary from "../components/RouteErrorBoundary";
 import type {
   InviteOutletContext,
   SubmissionState
@@ -443,23 +444,26 @@ const InviteLayout = () => {
               tabIndex={-1}
               className="flex flex-1 flex-col focus:outline-none"
             >
-              <Suspense
-                fallback={
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="mx-auto flex w-full max-w-md flex-1 items-center justify-center bg-ink"
-                  >
-                    <WeddingLogo
-                      aria-hidden="true"
-                      className="h-auto w-20 animate-pulse"
-                    />
-                    <span className="sr-only">{t("loading.status")}</span>
-                  </div>
-                }
-              >
-                <Outlet context={outletContext} />
-              </Suspense>
+              {/* require pathname to reset the error boundary. without it, clicking "back to home" button will just change the outlet, but never unmount the error boundary since the error boundary is the parent of the outlet */}
+              <RouteErrorBoundary homeTo={homeTo} resetKey={pathname}>
+                <Suspense
+                  fallback={
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="mx-auto flex w-full max-w-md flex-1 items-center justify-center bg-ink"
+                    >
+                      <WeddingLogo
+                        aria-hidden="true"
+                        className="h-auto w-20 animate-pulse"
+                      />
+                      <span className="sr-only">{t("loading.status")}</span>
+                    </div>
+                  }
+                >
+                  <Outlet context={outletContext} />
+                </Suspense>
+              </RouteErrorBoundary>
             </main>
           </div>
         </div>

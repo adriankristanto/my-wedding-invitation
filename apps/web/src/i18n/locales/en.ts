@@ -29,6 +29,9 @@ export const en = {
     genericTitle: "Something Went Wrong",
     genericBody:
       "We couldn't load your invitation right now. Please try again.",
+    routeLoadBody:
+      "We couldn't load this page right now. Please reload or return to your invitation.",
+    reload: "Reload page",
     retry: "Try again"
   },
   details: {
