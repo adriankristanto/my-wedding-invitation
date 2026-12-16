@@ -1,4 +1,5 @@
 import { PALETTE_COLORS, type PaletteColorId } from "./avatarConfig";
+import SwatchButton from "./SwatchButton";
 
 type ColorSwatchGridProps = {
   selected: PaletteColorId;
@@ -17,27 +18,18 @@ const ColorSwatchGrid = ({
     <div
       role="group"
       aria-label={groupLabel}
-      className="mx-auto mt-4 grid max-w-56 grid-cols-4 justify-items-center gap-3.5"
+      className="mx-auto mt-4 grid max-w-[224px] grid-cols-4 justify-items-center gap-3.5"
     >
-      {PALETTE_COLORS.map((color) => {
-        const isSelected = selected === color.id;
-        return (
-          <button
-            key={color.id}
-            type="button"
-            disabled={disabled}
-            aria-label={color.label}
-            aria-pressed={isSelected}
-            onClick={() => onSelect(color.id)}
-            style={{ backgroundColor: color.hex }}
-            className={`size-10 cursor-pointer rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
-              isSelected
-                ? "ring-[3px] ring-surface ring-offset-2 ring-offset-[#353548]"
-                : "ring-1 ring-surface/20"
-            }`}
-          />
-        );
-      })}
+      {PALETTE_COLORS.map((color) => (
+        <SwatchButton
+          key={color.id}
+          hex={color.hex}
+          label={color.label}
+          selected={selected === color.id}
+          disabled={disabled}
+          onClick={() => onSelect(color.id)}
+        />
+      ))}
     </div>
   );
 };

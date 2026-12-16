@@ -5,6 +5,7 @@ import PlaceholderPage from "./pages/PlaceholderPage";
 import HeroPage from "./pages/HeroPage";
 import DetailsPage from "./pages/DetailsPage";
 import ConfirmedPage from "./pages/ConfirmedPage";
+import AvatarPage from "./pages/AvatarPage";
 
 const App = () => {
   return (
@@ -14,7 +15,7 @@ const App = () => {
         <Route index element={<HeroPage />} />
         <Route path="details" element={<DetailsPage />} />
         <Route path="confirmed" element={<ConfirmedPage />} />
-        <Route path="avatar" element={<PlaceholderPage variant="avatar" />} />
+        <Route path="avatar" element={<AvatarPage />} />
         <Route path="play" element={<PlaceholderPage variant="play" />} />
       </Route>
       <Route path="*" element={<InviteFallback variant="not-found" />} />

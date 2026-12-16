@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -501,5 +501,82 @@ describe("App", () => {
     await user.click(nextPageButton);
     expect(getWishesSpy).toHaveBeenLastCalledWith("valid-token", 3, 3);
     expect(nextPageButton).toHaveFocus();
+  });
+
+  it("customizes and saves an avatar across tabs with no accessibility violations", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+    const upsertCharacterSpy = vi
+      .spyOn(apiClient, "upsertCharacter")
+      .mockImplementation(async (_token, payload) => payload);
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/i/valid-token/avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Create Your Avatar" })
+    ).toBeInTheDocument();
+    await expect(container).toHaveNoAccessibilityViolations();
+
+    // Tab 1: Skin & Hair
+    await user.click(screen.getByRole("button", { name: "Medium brown" }));
+    await user.click(screen.getByRole("button", { name: "Curly afro" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // Tab 2: Outfit
+    await user.click(screen.getByRole("button", { name: "Trousers" }));
+    await user.click(
+      within(screen.getByRole("group", { name: /bottom colors/i })).getByRole(
+        "button",
+        { name: "Ocean teal" }
+      )
+    );
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // Tab 3: Accessories (multi-select: default scarf + glasses + mustache)
+    await user.click(screen.getByRole("button", { name: "Glasses" }));
+    await user.click(screen.getByRole("button", { name: "Mustache" }));
+    await user.click(screen.getByRole("button", { name: /create my avatar/i }));
+
+    expect(upsertCharacterSpy).toHaveBeenCalledWith("valid-token", {
+      customisations: {
+        skinTone: "brown",
+        hairStyle: "curly",
+        hairColor: "charcoal",
+        topColor: "gold",
+        bottomType: "trousers",
+        bottomColor: "teal",
+        shoeColor: "teal",
+        accessories: "sc,gl,ms"
+      }
+    });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Thank You for Confirming Your RSVP"
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /edit my avatar/i })
+    ).toHaveAttribute("href", "/i/valid-token/avatar");
   });
 });

@@ -7,7 +7,7 @@ import {
   parseAvatarConfig,
   type AvatarConfig
 } from "../avatar/avatarConfig";
-import { AvatarRenderer } from "../avatar/AvatarRenderer";
+import AvatarRenderer from "../avatar/AvatarRenderer";
 
 const SHELF_COUNT = 8;
 
