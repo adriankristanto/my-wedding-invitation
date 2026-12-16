@@ -146,6 +146,10 @@ export const en = {
       "Your avatar and personal message will appear in our game, becoming a part of our shared memories.",
     createAvatarCta: "Create my avatar",
     editAvatarCta: "Edit my avatar",
+    retryAvatarCta: "Review & retry avatar",
+    avatarPendingNotice: "Saving your avatar...",
+    avatarErrorNotice:
+      "Your avatar couldn't be saved. Please review and try again.",
     playGameCta: "Directly play the game",
     yourAvatarBadge: "You",
     avatarShelfLabel:

@@ -724,4 +724,63 @@ describe("App", () => {
 
     expect(scrollIntoViewMock).not.toHaveBeenCalled();
   });
+
+  it("shows pending and failed avatar submission states in JoinGameSection when closed mid-save", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+
+    let rejectSave: ((reason?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, "upsertCharacter").mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectSave = reject;
+        })
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole("heading", { name: "Create Your Avatar" });
+    await user.click(screen.getByRole("tab", { name: "Accessories" }));
+    await user.click(screen.getByRole("button", { name: /create my avatar/i }));
+
+    // Close customizer while the request is still pending
+    await user.click(
+      screen.getByRole("link", { name: /close avatar customizer/i })
+    );
+
+    expect(await screen.findByText("Saving your avatar...")).toBeInTheDocument();
+
+    // Server returns an error while guest is on /confirmed
+    await act(async () => {
+      rejectSave?.(new Error("Internal Server Error"));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Your avatar couldn't be saved. Please review and try again."
+    );
+    expect(
+      screen.getByRole("link", { name: /review & retry avatar/i })
+    ).toHaveAttribute("href", "/i/valid-token/avatar");
+  });
 });

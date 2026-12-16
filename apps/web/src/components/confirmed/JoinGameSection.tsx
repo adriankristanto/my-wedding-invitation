@@ -13,12 +13,20 @@ const SHELF_COUNT = 8;
 
 const JoinGameSection = () => {
   const { t } = useTranslation();
-  const { guest, token } = useInviteContext();
+  const { guest, token, characterSubmission } = useInviteContext();
   const [randomAvatars] = useState<AvatarConfig[]>(() =>
     Array.from({ length: SHELF_COUNT }, () => generateRandomAvatarConfig())
   );
 
   const hasAvatar = guest.character !== null;
+  const isSavingAvatar = characterSubmission.status === "submitting";
+  const hasAvatarError = characterSubmission.status === "error";
+
+  const avatarCtaLabel = hasAvatarError
+    ? t("confirmed.retryAvatarCta")
+    : hasAvatar
+      ? t("confirmed.editAvatarCta")
+      : t("confirmed.createAvatarCta");
   const shelfAvatars: AvatarConfig[] = guest.character
     ? [
         parseAvatarConfig(guest.character.customisations),
@@ -91,14 +99,30 @@ const JoinGameSection = () => {
           {t("confirmed.avatarBody")}
         </p>
 
+        {isSavingAvatar && (
+          <p
+            role="status"
+            className="mx-auto mt-5 max-w-xs rounded-xl border border-surface/25 bg-surface/10 px-4 py-2.5 text-xs font-medium text-surface/90"
+          >
+            {t("confirmed.avatarPendingNotice")}
+          </p>
+        )}
+
+        {hasAvatarError && (
+          <p
+            role="alert"
+            className="mx-auto mt-5 max-w-xs rounded-xl border border-rosegold/60 bg-rosegold/15 px-4 py-2.5 text-xs font-medium text-rosegold"
+          >
+            {t("confirmed.avatarErrorNotice")}
+          </p>
+        )}
+
         <div className="mx-auto mt-8 flex max-w-xs flex-col gap-3.5">
           <Link
             to={`/i/${encodeURIComponent(token)}/avatar`}
             className="block w-full rounded-2xl border-2 border-surface bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
-            {hasAvatar
-              ? t("confirmed.editAvatarCta")
-              : t("confirmed.createAvatarCta")}
+            {avatarCtaLabel}
           </Link>
 
           <Link
