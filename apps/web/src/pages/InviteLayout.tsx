@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
@@ -15,6 +15,7 @@ import {
   upsertWish
 } from "../api/client";
 import heroMainUrl from "../assets/hero-main.webp";
+import WeddingLogo from "../assets/wedding-logo.svg?react";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
@@ -442,7 +443,23 @@ const InviteLayout = () => {
               tabIndex={-1}
               className="flex flex-1 flex-col focus:outline-none"
             >
-              <Outlet context={outletContext} />
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mx-auto flex w-full max-w-md flex-1 items-center justify-center bg-ink"
+                  >
+                    <WeddingLogo
+                      aria-hidden="true"
+                      className="h-auto w-20 animate-pulse"
+                    />
+                    <span className="sr-only">{t("loading.status")}</span>
+                  </div>
+                }
+              >
+                <Outlet context={outletContext} />
+              </Suspense>
             </main>
           </div>
         </div>

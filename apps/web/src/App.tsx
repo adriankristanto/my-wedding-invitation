@@ -1,11 +1,13 @@
+import { lazy } from "react";
 import { Route, Routes } from "react-router";
 import InviteFallback from "./components/InviteFallback";
 import InviteLayout from "./pages/InviteLayout";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import HeroPage from "./pages/HeroPage";
 import DetailsPage from "./pages/DetailsPage";
-import ConfirmedPage from "./pages/ConfirmedPage";
-import AvatarPage from "./pages/AvatarPage";
+
+const ConfirmedPage = lazy(() => import("./pages/ConfirmedPage"));
+const AvatarPage = lazy(() => import("./pages/AvatarPage"));
 
 const App = () => {
   return (
