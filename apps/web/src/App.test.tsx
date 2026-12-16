@@ -554,8 +554,22 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByRole("tab", { name: "Accessories" })).toHaveFocus();
 
-    // Tab 3: Accessories (multi-select: default scarf + glasses + mustache)
+    // Tab 3: Accessories (multi-select: default scarf + glasses + mustache; helmet mutually excludes face accessories)
+    await user.click(screen.getByRole("button", { name: "Helmet" }));
+    expect(screen.getByRole("button", { name: "Helmet" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Scarf" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
     await user.click(screen.getByRole("button", { name: "Glasses" }));
+    expect(screen.getByRole("button", { name: "Helmet" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
     await user.click(screen.getByRole("button", { name: "Mustache" }));
     await user.click(screen.getByRole("button", { name: /create my avatar/i }));
 

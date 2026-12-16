@@ -177,7 +177,7 @@ export const en = {
     bottomColorGroupLabel: "Bottom colors",
     shoesColorHeading: "Choose shoes color",
     accessoriesHeading: "Choose accessories",
-    accessoriesHint: "Mix and match any combination",
+    accessoriesHint: "Mix and match (helmet replaces face accessories)",
     nextCta: "Next",
     createCta: "Create my avatar",
     saveCta: "Save my avatar",

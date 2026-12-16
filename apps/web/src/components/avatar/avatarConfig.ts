@@ -60,6 +60,36 @@ export type AvatarConfig = {
   accessories: AccessoryId[];
 };
 
+export const FACE_ACCESSORY_IDS: readonly AccessoryId[] = [
+  "flower",
+  "glasses",
+  "beard",
+  "mustache"
+];
+
+export const toggleAvatarAccessory = (
+  current: readonly AccessoryId[],
+  accessoryId: AccessoryId
+): AccessoryId[] => {
+  if (current.includes(accessoryId)) {
+    return current.filter((id) => id !== accessoryId);
+  }
+
+  // Full-face helmet conceals face accessories; keep scarf compatible with everything
+  if (accessoryId === "helmet") {
+    return [
+      ...current.filter((id) => !FACE_ACCESSORY_IDS.includes(id)),
+      "helmet"
+    ];
+  }
+
+  if (FACE_ACCESSORY_IDS.includes(accessoryId)) {
+    return [...current.filter((id) => id !== "helmet"), accessoryId];
+  }
+
+  return [...current, accessoryId];
+};
+
 export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   skinTone: "peach",
   hairStyle: "bob",

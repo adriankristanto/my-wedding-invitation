@@ -76,7 +76,7 @@ const AvatarRenderer = ({ config, className, label }: AvatarRendererProps) => {
       </g>
 
       {/* Beard (hugs jawline below mouth, matching hair color) */}
-      {hasBeard && (
+      {hasBeard && !hasHelmet && (
         <path
           d="M24.2 82.5C25.4 103.8 42.2 117.6 63 117.6C83.8 117.6 100.6 103.8 101.8 82.5C96.8 86.2 91.5 91.5 85.4 94.2C78.8 97.1 71.1 98.2 63 98.2C54.9 98.2 47.2 97.1 40.6 94.2C34.5 91.5 29.2 86.2 24.2 82.5Z"
           fill={hairHex}
@@ -132,7 +132,7 @@ const AvatarRenderer = ({ config, className, label }: AvatarRendererProps) => {
       </g>
 
       {/* Mustache (curved handle above smile, matching hair color) */}
-      {hasMustache && (
+      {hasMustache && !hasHelmet && (
         <path
           d="M63 77.6C59.4 74.6 52.8 74.8 48.6 78.6C46.5 80.5 44.4 81.4 42.2 80.6C43.8 84.4 48.8 85.8 54.4 84.2C58.2 83.1 61.1 81.4 63 80.2C64.9 81.4 67.8 83.1 71.6 84.2C77.2 85.8 82.2 84.4 83.8 80.6C81.6 81.4 79.5 80.5 77.4 78.6C73.2 74.8 66.6 74.6 63 77.6Z"
           fill={hairHex}

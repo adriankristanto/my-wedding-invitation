@@ -8,6 +8,7 @@ import {
   generateRandomAvatarConfig,
   parseAvatarConfig,
   serializeAvatarConfig,
+  toggleAvatarAccessory,
   type AccessoryId,
   type AvatarConfig
 } from "../components/avatar/avatarConfig";
@@ -71,13 +72,10 @@ const AvatarPage = () => {
   };
 
   const toggleAccessory = (accessoryId: AccessoryId) => {
-    updateConfig((prev) => {
-      const exists = prev.accessories.includes(accessoryId);
-      const nextAccessories = exists
-        ? prev.accessories.filter((id) => id !== accessoryId)
-        : [...prev.accessories, accessoryId];
-      return { ...prev, accessories: nextAccessories };
-    });
+    updateConfig((prev) => ({
+      ...prev,
+      accessories: toggleAvatarAccessory(prev.accessories, accessoryId)
+    }));
   };
 
   const handleRandomize = () => {
