@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -49,6 +49,64 @@ describe("App", () => {
       "/i/valid-token/details"
     );
     await expect(container).toHaveNoAccessibilityViolations();
+  });
+
+  it("holds the intro splash for 1.5s and reveals the hero when reduced motion is off", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(() => false)
+      }))
+    );
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        rsvp: null,
+        wish: null,
+        character: null
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      // Flush resolved getInvite promise; splash should still hold for 1.5s
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.getByRole("status")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Alice & Bob" })
+      ).not.toBeInTheDocument();
+
+      // Advance past the 1.5s hold + 1.25s reveal transition
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1300);
+      });
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Alice & Bob" })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("renders post-RSVP home shortcuts when the guest has already confirmed", async () => {

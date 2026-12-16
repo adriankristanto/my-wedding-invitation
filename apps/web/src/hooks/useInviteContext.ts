@@ -13,6 +13,7 @@ export type SubmissionState<T> =
 export type InviteOutletContext = {
   guest: GuestDto;
   token: string;
+  hideHeroLogo: boolean;
   updateGuest: (updater: (prev: GuestDto) => GuestDto) => void;
   rsvpSubmission: SubmissionState<UpsertRsvpRequest>;
   submitRsvp: (payload: UpsertRsvpRequest) => Promise<boolean>;

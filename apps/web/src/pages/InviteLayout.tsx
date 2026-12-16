@@ -16,9 +16,28 @@ import type {
 } from "../hooks/useInviteContext";
 
 type FetchResult =
-  | { requestKey: string; status: "loaded"; guest: GuestDto }
+  | {
+      requestKey: string;
+      status: "loaded";
+      guest: GuestDto;
+      playIntro: boolean;
+    }
   | { requestKey: string; status: "not-found" }
   | { requestKey: string; status: "error" };
+
+const INTRO_HOLD_MS = 1500;
+
+const isHeroPath = (pathname: string, token: string): boolean => {
+  // strips trailing slashes, e.g., `/i/token/` → `/i/token`
+  const normalized = pathname.replace(/\/+$/, "");
+  return (
+    normalized === `/i/${encodeURIComponent(token)}` ||
+    normalized === `/i/${token}`
+  );
+};
+
+const prefersReducedMotion = (): boolean =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 const InviteLayout = () => {
   const { token } = useParams();
@@ -26,6 +45,8 @@ const InviteLayout = () => {
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
+  const [holdCompleteKey, setHoldCompleteKey] = useState<string | null>(null);
+  const [introDoneKey, setIntroDoneKey] = useState<string | null>(null);
   const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
     requestKey: string;
     state: SubmissionState<UpsertRsvpRequest>;
@@ -36,10 +57,25 @@ const InviteLayout = () => {
   } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
+  const pathnameRef = useRef(pathname);
 
   const requestKey = `${token ?? ""}:${retryCount}`;
-  const isLoaded =
-    result?.requestKey === requestKey && result.status === "loaded";
+  const activeResult = result?.requestKey === requestKey ? result : null;
+  const isLoading = activeResult === null;
+  const loadedGuest =
+    activeResult?.status === "loaded" ? activeResult.guest : null;
+  const isLoaded = loadedGuest !== null;
+  const isOnHero = Boolean(token && isHeroPath(pathname, token));
+  // the guest data has already loaded, AND the intro splash overlay is still covering the Hero page
+  const isSplashActive = Boolean(
+    activeResult?.status === "loaded" &&
+    activeResult.playIntro &&
+    introDoneKey !== requestKey &&
+    isOnHero
+  );
+  // we only play the intro (start the reveal) only when the the data has loaded, the intro is still covering the hero page (two conditions for isSplashActive), and the hold timer is done
+  // on fast network, hold timer is the one holding up the reveal, while on slow network, the data loading is the one holding up the reveal
+  const isRevealingIntro = isSplashActive && holdCompleteKey === requestKey;
   const rsvpSubmission: SubmissionState<UpsertRsvpRequest> =
     rsvpSubmissionEntry?.requestKey === requestKey
       ? rsvpSubmissionEntry.state
@@ -48,6 +84,11 @@ const InviteLayout = () => {
     wishSubmissionEntry?.requestKey === requestKey
       ? wishSubmissionEntry.state
       : { status: "idle" };
+
+  useEffect(() => {
+    // pathname change should not re-trigger getInvite useEffect, so we store it in useRef
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     // handles switching to a different token (/i/tokenA → /i/tokenB): pathname changes while tokenB is still loading
@@ -66,11 +107,26 @@ const InviteLayout = () => {
     if (!token) return;
 
     let isCancelled = false;
+    const shouldPlayIntro =
+      isHeroPath(pathnameRef.current, token) && !prefersReducedMotion();
+
+    const holdTimer = shouldPlayIntro
+      ? window.setTimeout(() => {
+          if (!isCancelled) {
+            setHoldCompleteKey(requestKey);
+          }
+        }, INTRO_HOLD_MS)
+      : undefined;
 
     getInvite(token)
       .then((guest) => {
         if (!isCancelled) {
-          setResult({ requestKey, status: "loaded", guest });
+          setResult({
+            requestKey,
+            status: "loaded",
+            guest,
+            playIntro: shouldPlayIntro
+          });
         }
       })
       .catch((error: unknown) => {
@@ -84,8 +140,15 @@ const InviteLayout = () => {
 
     return () => {
       isCancelled = true;
+      if (holdTimer !== undefined) {
+        window.clearTimeout(holdTimer);
+      }
     };
   }, [token, requestKey]);
+
+  const handleIntroRevealComplete = useCallback(() => {
+    setIntroDoneKey(requestKey);
+  }, [requestKey]);
 
   const updateGuest = useCallback(
     (updater: (prev: GuestDto) => GuestDto) => {
@@ -197,16 +260,7 @@ const InviteLayout = () => {
     );
   }
 
-  if (result?.requestKey !== requestKey) {
-    return (
-      <>
-        <meta name="robots" content="noindex, nofollow" />
-        <LoadingScreen />
-      </>
-    );
-  }
-
-  if (result.status === "not-found") {
+  if (activeResult?.status === "not-found") {
     return (
       <>
         <meta name="robots" content="noindex, nofollow" />
@@ -215,7 +269,7 @@ const InviteLayout = () => {
     );
   }
 
-  if (result.status === "error") {
+  if (activeResult?.status === "error") {
     return (
       <>
         <meta name="robots" content="noindex, nofollow" />
@@ -228,38 +282,58 @@ const InviteLayout = () => {
   }
 
   const homeTo = `/i/${encodeURIComponent(token)}`;
-  const outletContext: InviteOutletContext = {
-    guest: result.guest,
-    token,
-    updateGuest,
-    rsvpSubmission,
-    submitRsvp,
-    clearRsvpError,
-    wishSubmission,
-    submitWish,
-    clearWishError
-  };
+  const outletContext: InviteOutletContext | null = loadedGuest
+    ? {
+        guest: loadedGuest,
+        token,
+        hideHeroLogo: isSplashActive,
+        updateGuest,
+        rsvpSubmission,
+        submitRsvp,
+        clearRsvpError,
+        wishSubmission,
+        submitWish,
+        clearWishError
+      }
+    : null;
 
   return (
     <>
       <meta name="robots" content="noindex, nofollow" />
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-surface"
-      >
-        {t("skipToContent")}
-      </a>
-      <div className="flex min-h-dvh flex-col">
-        <NavigationBar homeTo={homeTo} />
-        <main
-          ref={mainRef}
-          id="main-content"
-          tabIndex={-1}
-          className="flex flex-1 flex-col focus:outline-none"
+      {outletContext && (
+        <div
+          inert={isSplashActive}
+          aria-hidden={isSplashActive || undefined}
+          className={isSplashActive ? "h-dvh overflow-hidden" : undefined}
         >
-          <Outlet context={outletContext} />
-        </main>
-      </div>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-surface"
+          >
+            {t("skipToContent")}
+          </a>
+          <div className="flex min-h-dvh flex-col">
+            <NavigationBar homeTo={homeTo} />
+            <main
+              ref={mainRef}
+              id="main-content"
+              tabIndex={-1}
+              className="flex flex-1 flex-col focus:outline-none"
+            >
+              <Outlet context={outletContext} />
+            </main>
+          </div>
+        </div>
+      )}
+      {/* isLoading -> data still loading (handle slow network), while isSplashActive -> until the intro reveal animation is complete (will be set false by LoadingScreen's onRevealComplete by setting intro done key === request key) */}
+      {(isLoading || isSplashActive) && (
+        <LoadingScreen
+          key={requestKey}
+          // don't use isLoading since if the loading is done but the hold timer is still running, we don't want to start the intro animation
+          mode={isRevealingIntro ? "revealing" : "loading"}
+          onRevealComplete={handleIntroRevealComplete}
+        />
+      )}
     </>
   );
 };

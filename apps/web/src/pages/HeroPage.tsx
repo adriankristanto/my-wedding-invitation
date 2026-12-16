@@ -9,7 +9,7 @@ import { useInviteContext } from "../hooks/useInviteContext";
 
 const HeroPage = () => {
   const { t } = useTranslation();
-  const { guest } = useInviteContext();
+  const { guest, hideHeroLogo } = useInviteContext();
   const hasRsvp = guest.rsvp !== null;
 
   return (
@@ -23,7 +23,10 @@ const HeroPage = () => {
         />
         <WeddingLogo
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-4 left-1/2 h-auto w-24 -translate-x-1/2 [&_path]:fill-white"
+          data-hero-logo=""
+          className={`pointer-events-none absolute bottom-4 left-1/2 h-auto w-24 -translate-x-1/2 [&_path]:fill-white ${
+            hideHeroLogo ? "opacity-0" : "opacity-100"
+          }`}
         />
       </div>
 
