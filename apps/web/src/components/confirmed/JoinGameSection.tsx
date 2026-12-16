@@ -1,18 +1,37 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import avatarParadeUrl from "../../assets/avatar-parade.webp";
 import { useInviteContext } from "../../hooks/useInviteContext";
+import {
+  generateRandomAvatarConfig,
+  parseAvatarConfig,
+  type AvatarConfig
+} from "../avatar/avatarConfig";
+import { AvatarRenderer } from "../avatar/AvatarRenderer";
+
+const SHELF_COUNT = 8;
 
 const JoinGameSection = () => {
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
+  const [randomAvatars] = useState<AvatarConfig[]>(() =>
+    Array.from({ length: SHELF_COUNT }, () => generateRandomAvatarConfig())
+  );
 
   const hasAvatar = guest.character !== null;
+  const shelfAvatars: AvatarConfig[] = guest.character
+    ? [
+        parseAvatarConfig(guest.character.customisations),
+        ...randomAvatars.slice(1)
+      ]
+    : randomAvatars;
 
   return (
     <section
+      id="avatar"
+      tabIndex={-1}
       aria-labelledby="join-game-heading"
-      className="bg-ink py-14 text-center text-surface"
+      className="scroll-mt-14 bg-ink py-14 text-center text-surface focus:outline-none"
     >
       <div className="px-8">
         <p className="text-xs font-medium tracking-[0.28em] text-surface/85 uppercase">
@@ -27,12 +46,33 @@ const JoinGameSection = () => {
         </h2>
       </div>
 
-      <img
-        src={avatarParadeUrl}
-        alt="Preview of customizable guest avatars alongside Adrian and Josephine"
-        loading="lazy"
-        className="mt-7 w-full object-cover"
-      />
+      {/* Auto-rotating seamless SVG avatar shelf moving to the right */}
+      <div
+        role="img"
+        aria-label={t("confirmed.avatarShelfLabel")}
+        className="relative mt-7 overflow-hidden py-2"
+      >
+        <div
+          aria-hidden="true"
+          className="animate-avatar-shelf flex w-max will-change-transform"
+        >
+          {[0, 1].map((copyIndex) => (
+            <div key={copyIndex} className="flex shrink-0 items-end gap-5 pr-5">
+              {shelfAvatars.map((avatarConfig, avatarIndex) => (
+                <div
+                  key={`${copyIndex}-${avatarIndex}`}
+                  className="flex shrink-0 items-end justify-center"
+                >
+                  <AvatarRenderer
+                    config={avatarConfig}
+                    className="h-32 w-auto"
+                  />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
 
       <div className="px-8">
         <p className="mx-auto mt-7 max-w-xs font-accent text-base leading-relaxed text-surface/90 italic">

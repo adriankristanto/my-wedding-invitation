@@ -3,10 +3,17 @@ import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
   GuestDto,
+  UpsertCharacterRequest,
   UpsertRsvpRequest,
   UpsertWishRequest
 } from "@my-wedding-invitation/shared";
-import { ApiError, getInvite, upsertRsvp, upsertWish } from "../api/client";
+import {
+  ApiError,
+  getInvite,
+  upsertCharacter,
+  upsertRsvp,
+  upsertWish
+} from "../api/client";
 import heroMainUrl from "../assets/hero-main.webp";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
@@ -105,6 +112,10 @@ const InviteLayout = () => {
     requestKey: string;
     state: SubmissionState<UpsertWishRequest>;
   } | null>(null);
+  const [characterSubmissionEntry, setCharacterSubmissionEntry] = useState<{
+    requestKey: string;
+    state: SubmissionState<UpsertCharacterRequest>;
+  } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
   const pathnameRef = useRef(pathname);
@@ -141,6 +152,10 @@ const InviteLayout = () => {
   const wishSubmission: SubmissionState<UpsertWishRequest> =
     wishSubmissionEntry?.requestKey === requestKey
       ? wishSubmissionEntry.state
+      : { status: "idle" };
+  const characterSubmission: SubmissionState<UpsertCharacterRequest> =
+    characterSubmissionEntry?.requestKey === requestKey
+      ? characterSubmissionEntry.state
       : { status: "idle" };
 
   useEffect(() => {
@@ -318,6 +333,43 @@ const InviteLayout = () => {
     [token, requestKey, updateGuest]
   );
 
+  const clearCharacterError = useCallback(() => {
+    setCharacterSubmissionEntry((current) =>
+      current?.requestKey === requestKey && current.state.status === "error"
+        ? null
+        : current
+    );
+  }, [requestKey]);
+
+  const submitCharacter = useCallback(
+    async (payload: UpsertCharacterRequest): Promise<boolean> => {
+      if (!token) return false;
+      setCharacterSubmissionEntry({
+        requestKey,
+        state: { status: "submitting", payload }
+      });
+      try {
+        const savedCharacter = await upsertCharacter(token, payload);
+        updateGuest((prev) => ({
+          ...prev,
+          character: savedCharacter
+        }));
+        setCharacterSubmissionEntry((current) =>
+          current?.requestKey === requestKey ? null : current
+        );
+        return true;
+      } catch {
+        setCharacterSubmissionEntry((current) =>
+          current?.requestKey === requestKey
+            ? { requestKey, state: { status: "error", payload } }
+            : current
+        );
+        return false;
+      }
+    },
+    [token, requestKey, updateGuest]
+  );
+
   if (!token) {
     return (
       <>
@@ -360,7 +412,10 @@ const InviteLayout = () => {
         clearRsvpError,
         wishSubmission,
         submitWish,
-        clearWishError
+        clearWishError,
+        characterSubmission,
+        submitCharacter,
+        clearCharacterError
       }
     : null;
 

@@ -1,5 +1,6 @@
 import type {
   GuestDto,
+  UpsertCharacterRequest,
   UpsertRsvpRequest,
   UpsertWishRequest
 } from "@my-wedding-invitation/shared";
@@ -21,6 +22,9 @@ export type InviteOutletContext = {
   wishSubmission: SubmissionState<UpsertWishRequest>;
   submitWish: (payload: UpsertWishRequest) => Promise<boolean>;
   clearWishError: () => void;
+  characterSubmission: SubmissionState<UpsertCharacterRequest>;
+  submitCharacter: (payload: UpsertCharacterRequest) => Promise<boolean>;
+  clearCharacterError: () => void;
 };
 
 export const useInviteContext = () => useOutletContext<InviteOutletContext>();
