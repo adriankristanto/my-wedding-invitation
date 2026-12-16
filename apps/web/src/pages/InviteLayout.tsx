@@ -447,6 +447,7 @@ const InviteLayout = () => {
               {/* require pathname to reset the error boundary. without it, clicking "back to home" button will just change the outlet, but never unmount the error boundary since the error boundary is the parent of the outlet */}
               <RouteErrorBoundary homeTo={homeTo} resetKey={pathname}>
                 <Suspense
+                  key={pathname}
                   fallback={
                     <div
                       role="status"
