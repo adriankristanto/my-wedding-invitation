@@ -5,6 +5,7 @@ import {
   type PaletteColorId
 } from "./avatarConfig";
 import ColorSwatchGrid from "./ColorSwatchGrid";
+import OptionPillButton from "./OptionPillButton";
 
 type OutfitTabProps = {
   hidden: boolean;
@@ -63,27 +64,18 @@ const OutfitTab = ({
         aria-label={t("avatar.bottomTypeGroupLabel")}
         className="mx-auto mt-4 grid max-w-65 grid-cols-2 gap-3"
       >
-        {BOTTOM_TYPES.map((typeOption) => {
-          const isSelected = bottomType === typeOption;
-          return (
-            <button
-              key={typeOption}
-              type="button"
-              disabled={disabled}
-              aria-pressed={isSelected}
-              onClick={() => onSelectBottomType(typeOption)}
-              className={`cursor-pointer rounded-full border-2 px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
-                isSelected
-                  ? "border-surface bg-surface text-[#353548]"
-                  : "border-surface/55 bg-transparent text-surface hover:border-surface/85"
-              }`}
-            >
-              {typeOption === "trousers"
-                ? t("avatar.bottomTrousers")
-                : t("avatar.bottomSkirt")}
-            </button>
-          );
-        })}
+        {BOTTOM_TYPES.map((typeOption) => (
+          <OptionPillButton
+            key={typeOption}
+            selected={bottomType === typeOption}
+            disabled={disabled}
+            onClick={() => onSelectBottomType(typeOption)}
+          >
+            {typeOption === "trousers"
+              ? t("avatar.bottomTrousers")
+              : t("avatar.bottomSkirt")}
+          </OptionPillButton>
+        ))}
       </div>
 
       <div className="mt-5">

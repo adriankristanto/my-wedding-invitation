@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ACCESSORIES, type AccessoryId } from "./avatarConfig";
+import OptionPillButton from "./OptionPillButton";
 
 type AccessoriesTabProps = {
   hidden: boolean;
@@ -39,25 +40,16 @@ const AccessoriesTab = ({
         aria-label={t("avatar.accessoriesHeading")}
         className="mx-auto mt-4 grid max-w-65 grid-cols-2 gap-3"
       >
-        {ACCESSORIES.map((accessory) => {
-          const isSelected = selectedAccessories.includes(accessory.id);
-          return (
-            <button
-              key={accessory.id}
-              type="button"
-              disabled={isSubmitting}
-              aria-pressed={isSelected}
-              onClick={() => onToggleAccessory(accessory.id)}
-              className={`cursor-pointer rounded-full border-2 px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
-                isSelected
-                  ? "border-surface bg-surface text-[#353548]"
-                  : "border-surface/55 bg-transparent text-surface hover:border-surface/85"
-              }`}
-            >
-              {accessory.label}
-            </button>
-          );
-        })}
+        {ACCESSORIES.map((accessory) => (
+          <OptionPillButton
+            key={accessory.id}
+            selected={selectedAccessories.includes(accessory.id)}
+            disabled={isSubmitting}
+            onClick={() => onToggleAccessory(accessory.id)}
+          >
+            {accessory.label}
+          </OptionPillButton>
+        ))}
       </div>
 
       <button
