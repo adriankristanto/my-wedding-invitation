@@ -35,6 +35,7 @@ const AvatarPage = () => {
   const [draft, setDraft] = useState<AvatarConfig | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const isMountedRef = useRef(true);
+  const cardRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<CustomizerTab, HTMLButtonElement | null>>({
     "skin-hair": null,
     outfit: null,
@@ -81,6 +82,18 @@ const AvatarPage = () => {
 
   const handleRandomize = () => {
     updateConfig(() => generateRandomAvatarConfig());
+  };
+
+  const advanceToTab = (nextTab: CustomizerTab) => {
+    setActiveTab(nextTab);
+    tabRefs.current[nextTab]?.focus({ preventScroll: true });
+    const prefersReducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    cardRef.current?.scrollIntoView?.({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      // Aligns the top edge of the card with the top of the viewport
+      block: "start"
+    });
   };
 
   const handleTabKeyDown = (
@@ -140,7 +153,11 @@ const AvatarPage = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col bg-ink px-4 pt-6 pb-12">
-      <div className="relative w-full rounded-3xl bg-[#353548] shadow-2xl">
+      <div
+        ref={cardRef}
+        // scroll-mt-20 to clear both the h-14 navbar and the floating close button
+        className="relative w-full scroll-mt-20 rounded-3xl bg-[#353548] shadow-2xl"
+      >
         {/* Floating Close Button */}
         <Link
           to={confirmedTo}
@@ -235,7 +252,7 @@ const AvatarPage = () => {
             onSelectHairColor={(hairColor) =>
               updateConfig((prev) => ({ ...prev, hairColor }))
             }
-            onNext={() => setActiveTab("outfit")}
+            onNext={() => advanceToTab("outfit")}
           />
 
           <OutfitTab
@@ -257,7 +274,7 @@ const AvatarPage = () => {
             onSelectShoeColor={(shoeColor) =>
               updateConfig((prev) => ({ ...prev, shoeColor }))
             }
-            onNext={() => setActiveTab("accessories")}
+            onNext={() => advanceToTab("accessories")}
           />
 
           <AccessoriesTab

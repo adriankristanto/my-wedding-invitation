@@ -541,6 +541,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Medium brown" }));
     await user.click(screen.getByRole("button", { name: "Curly afro" }));
     await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("tab", { name: "Outfit" })).toHaveFocus();
 
     // Tab 2: Outfit
     await user.click(screen.getByRole("button", { name: "Trousers" }));
@@ -551,6 +552,7 @@ describe("App", () => {
       )
     );
     await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("tab", { name: "Accessories" })).toHaveFocus();
 
     // Tab 3: Accessories (multi-select: default scarf + glasses + mustache)
     await user.click(screen.getByRole("button", { name: "Glasses" }));
