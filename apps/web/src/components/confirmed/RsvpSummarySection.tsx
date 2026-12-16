@@ -5,14 +5,31 @@ import { useInviteContext } from "../../hooks/useInviteContext";
 
 const RsvpSummarySection = () => {
   const { t } = useTranslation();
-  const { guest, token } = useInviteContext();
+  const { guest, token, rsvpSubmission } = useInviteContext();
 
   const hasRsvp = guest.rsvp !== null;
+  const isUpdatingRsvp = rsvpSubmission.status === "submitting";
+  const hasRsvpError = rsvpSubmission.status === "error";
+
+  const heading = isUpdatingRsvp
+    ? t("confirmed.updatingTitle")
+    : hasRsvpError
+      ? t("confirmed.errorTitle")
+      : hasRsvp
+        ? t("confirmed.title")
+        : t("confirmed.unconfirmedTitle");
+
   const responseLabel = !hasRsvp
     ? t("confirmed.notConfirmedYet")
     : guest.rsvp?.isAttending
       ? t("confirmed.attendingYes")
       : t("confirmed.attendingNo");
+
+  const ctaLabel = hasRsvpError
+    ? t("confirmed.retryRsvpCta")
+    : hasRsvp
+      ? t("confirmed.changeCta")
+      : t("confirmed.rsvpNowCta");
 
   return (
     <section
@@ -27,8 +44,26 @@ const RsvpSummarySection = () => {
         id="rsvp-confirmed-heading"
         className="mx-auto mt-2 max-w-xs font-display text-3xl leading-snug text-surface"
       >
-        {hasRsvp ? t("confirmed.title") : t("confirmed.unconfirmedTitle")}
+        {heading}
       </h1>
+
+      {isUpdatingRsvp && (
+        <p
+          role="status"
+          className="mx-auto mt-4 max-w-xs rounded-xl border border-surface/25 bg-surface/10 px-4 py-2.5 text-xs font-medium text-surface/90"
+        >
+          {t("confirmed.rsvpPendingNotice")}
+        </p>
+      )}
+
+      {hasRsvpError && (
+        <p
+          role="alert"
+          className="mx-auto mt-4 max-w-xs rounded-xl border border-rosegold/60 bg-rosegold/15 px-4 py-2.5 text-xs font-medium text-rosegold"
+        >
+          {t("confirmed.rsvpErrorNotice")}
+        </p>
+      )}
 
       <p className="mt-6 text-base text-surface/90">
         <span>{t("confirmed.responsePrefix")} </span>
@@ -62,7 +97,7 @@ const RsvpSummarySection = () => {
         to={`/i/${encodeURIComponent(token)}/details#rsvp`}
         className="mt-4 inline-block w-full max-w-xs rounded-2xl border-2 border-surface/80 bg-transparent px-6 py-3.5 text-center text-sm font-bold tracking-wide text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
       >
-        {hasRsvp ? t("confirmed.changeCta") : t("confirmed.rsvpNowCta")}
+        {ctaLabel}
       </Link>
     </section>
   );

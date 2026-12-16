@@ -104,7 +104,13 @@ export const en = {
   confirmed: {
     eyebrow: "RSVP",
     title: "Thank You for Confirming Your RSVP",
+    updatingTitle: "Updating Your RSVP",
+    errorTitle: "RSVP Update Not Saved",
     unconfirmedTitle: "We’d Love to Hear From You",
+    rsvpPendingNotice: "Saving your latest RSVP update...",
+    rsvpErrorNotice:
+      "Your latest RSVP update couldn't be saved. Please review and try again.",
+    retryRsvpCta: "Review & retry RSVP",
     responsePrefix: "Your response is:",
     attendingYes: "Yes to come",
     attendingNo: "Unable to attend",

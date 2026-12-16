@@ -13,7 +13,13 @@ const DetailsPage = () => {
     if (!hash) return;
     const target = document.getElementById(hash.slice(1));
     if (!target) return;
-    target.scrollIntoView?.({ behavior: "smooth" });
+    // in jsdom, window.matchMedia is not implemented, so we need to check if it exists before using it
+    const prefersReducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // if we only have "auto", this will override the @layer base @media (prefers-reduced-motion: reduce) settings since it will be applied after the base layer. So we need to check if we have "smooth" before using it.
+    target.scrollIntoView?.({
+      behavior: prefersReducedMotion ? "auto" : "smooth"
+    });
     target.focus({ preventScroll: true });
   }, [hash]);
 
