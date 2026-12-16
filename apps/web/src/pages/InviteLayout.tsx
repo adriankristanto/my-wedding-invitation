@@ -286,7 +286,7 @@ const InviteLayout = () => {
     ? {
         guest: loadedGuest,
         token,
-        hideHeroLogo: isSplashActive,
+        isIntroActive: isSplashActive,
         updateGuest,
         rsvpSubmission,
         submitRsvp,

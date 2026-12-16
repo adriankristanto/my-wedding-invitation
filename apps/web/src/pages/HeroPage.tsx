@@ -9,7 +9,7 @@ import { useInviteContext } from "../hooks/useInviteContext";
 
 const HeroPage = () => {
   const { t } = useTranslation();
-  const { guest, hideHeroLogo } = useInviteContext();
+  const { guest, isIntroActive } = useInviteContext();
   const hasRsvp = guest.rsvp !== null;
 
   return (
@@ -19,13 +19,16 @@ const HeroPage = () => {
         <img
           src={heroMainUrl}
           alt="Adrian and Josephine embracing on the beach at sunset"
-          className="size-full object-cover"
+          data-hero-image=""
+          className={`size-full object-cover ${
+            isIntroActive ? "opacity-0" : "opacity-100"
+          }`}
         />
         <WeddingLogo
           aria-hidden="true"
           data-hero-logo=""
           className={`pointer-events-none absolute bottom-4 left-1/2 h-auto w-24 -translate-x-1/2 [&_path]:fill-white ${
-            hideHeroLogo ? "opacity-0" : "opacity-100"
+            isIntroActive ? "opacity-0" : "opacity-100"
           }`}
         />
       </div>
