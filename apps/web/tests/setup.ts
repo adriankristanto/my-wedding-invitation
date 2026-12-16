@@ -1,15 +1,36 @@
-import { afterEach } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import "./a11y";
 import i18n from "../src/i18n";
 import { useAudioStore } from "../src/stores/useAudioStore";
 
-// jsdom does not implement window.scrollTo
-window.scrollTo = () => {};
+const originalImageDecode = HTMLImageElement.prototype.decode;
+
+const createDefaultMatchMedia = () =>
+  vi.fn((query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)",
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false)
+  }));
+
+beforeEach(() => {
+  // jsdom does not implement window.scrollTo, window.matchMedia, or HTMLImageElement.decode
+  vi.stubGlobal("scrollTo", vi.fn());
+  vi.stubGlobal("matchMedia", createDefaultMatchMedia());
+  // Previously we only called vi.spyOn on functions that already exist (like apiClient.getInvite, upsertRsvp, getWishes, upsertWish). Because jsdom leaves HTMLImageElement.prototype.decode undefined, defining it in setup.ts first is what makes vi.spyOn work on it.
+  HTMLImageElement.prototype.decode = vi.fn(() => Promise.resolve());
+});
 
 afterEach(async () => {
   cleanup();
+  vi.unstubAllGlobals();
+  HTMLImageElement.prototype.decode = originalImageDecode;
   useAudioStore.getState().reset();
   await i18n.changeLanguage("en");
 });

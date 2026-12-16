@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { ArrowRight } from "lucide-react";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
+import PillLink from "../PillLink";
 import { useInviteContext } from "../../hooks/useInviteContext";
 import {
   upsertRsvpRequestSchema,
@@ -22,6 +24,7 @@ const RsvpSection = () => {
     useInviteContext();
 
   const isSubmitting = rsvpSubmission.status === "submitting";
+  const hasRsvp = guest.rsvp !== null;
   const [draft, setDraft] = useState<RsvpDraft | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const isMountedRef = useRef(true);
@@ -87,7 +90,7 @@ const RsvpSection = () => {
       id="rsvp"
       tabIndex={-1}
       aria-labelledby="rsvp-heading"
-      className="bg-ink px-6 pt-12 pb-16 text-center text-surface focus:outline-none"
+      className="scroll-mt-14 bg-ink px-6 pt-12 pb-16 text-center text-surface focus:outline-none"
     >
       <p className="text-xs font-medium tracking-[0.28em] text-surface/80 uppercase">
         {t("rsvp.eyebrow")}
@@ -97,8 +100,14 @@ const RsvpSection = () => {
         id="rsvp-heading"
         className="mx-auto mt-2 max-w-xs font-display text-3xl leading-snug text-surface"
       >
-        {t("rsvp.title")}
+        {hasRsvp ? t("rsvp.confirmedTitle") : t("rsvp.title")}
       </h2>
+
+      {hasRsvp && (
+        <p className="mx-auto mt-2 max-w-xs font-accent text-sm text-surface/80 italic">
+          {t("rsvp.confirmedSubtitle")}
+        </p>
+      )}
 
       <WeddingLogo aria-hidden="true" className="mx-auto my-6 h-auto w-14" />
 
@@ -221,10 +230,25 @@ const RsvpSection = () => {
             disabled={isSubmitting}
             className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
-            {isSubmitting ? t("rsvp.submitting") : t("rsvp.submit")}
+            {isSubmitting
+              ? t("rsvp.submitting")
+              : hasRsvp
+                ? t("rsvp.updateSubmit")
+                : t("rsvp.submit")}
           </button>
         )}
       </form>
+
+      {hasRsvp && (
+        <PillLink
+          to={`/i/${encodeURIComponent(token)}/confirmed`}
+          variant="dark"
+          className="mt-6 uppercase"
+        >
+          <span>{t("rsvp.viewConfirmedLink")}</span>
+          <ArrowRight aria-hidden="true" className="size-3.5" />
+        </PillLink>
+      )}
     </section>
   );
 };

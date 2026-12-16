@@ -14,8 +14,9 @@ const VenueScheduleSection = () => {
       {/* Celebrate With Us + Venue Location */}
       <section
         id="venue"
+        tabIndex={-1}
         aria-labelledby="wedding-day-heading"
-        className="relative overflow-hidden px-8 py-14 text-center"
+        className="relative scroll-mt-14 overflow-hidden px-8 py-14 text-center focus:outline-none"
       >
         <img
           src={venueBgUrl}

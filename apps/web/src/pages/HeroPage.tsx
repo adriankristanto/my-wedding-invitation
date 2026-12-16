@@ -1,13 +1,16 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { ArrowRight } from "lucide-react";
 import heroMainUrl from "../assets/hero-main.webp";
 import heroBgUrl from "../assets/hero-bg.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
+import PillLink from "../components/PillLink";
 import { useInviteContext } from "../hooks/useInviteContext";
 
 const HeroPage = () => {
   const { t } = useTranslation();
-  const { guest } = useInviteContext();
+  const { guest, isIntroActive } = useInviteContext();
+  const hasRsvp = guest.rsvp !== null;
 
   return (
     <div className="mx-auto flex flex-1 w-full max-w-md flex-col bg-surface">
@@ -16,11 +19,17 @@ const HeroPage = () => {
         <img
           src={heroMainUrl}
           alt="Adrian and Josephine embracing on the beach at sunset"
-          className="size-full object-cover"
+          data-hero-image=""
+          className={`size-full object-cover ${
+            isIntroActive ? "opacity-0" : "opacity-100"
+          }`}
         />
         <WeddingLogo
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-4 left-1/2 h-auto w-24 -translate-x-1/2 [&_path]:fill-white"
+          data-hero-logo=""
+          className={`pointer-events-none absolute bottom-4 left-1/2 h-auto w-24 -translate-x-1/2 [&_path]:fill-white ${
+            isIntroActive ? "opacity-0" : "opacity-100"
+          }`}
         />
       </div>
 
@@ -62,12 +71,28 @@ const HeroPage = () => {
             </Link>
 
             <Link
-              to="details"
+              to={hasRsvp ? "confirmed" : "details"}
               className="block w-full rounded-2xl border-2 border-ink bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              {t("hero.rsvpCta")}
+              {hasRsvp ? t("hero.myRsvpCta") : t("hero.rsvpCta")}
             </Link>
           </div>
+
+          {hasRsvp && (
+            <nav
+              aria-label="Invitation shortcuts"
+              className="mt-4 grid w-full grid-cols-2 gap-3"
+            >
+              <PillLink to="details#gallery">
+                <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{t("hero.galleryLink")}</span>
+              </PillLink>
+              <PillLink to="details#venue">
+                <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{t("hero.weddingDetailsLink")}</span>
+              </PillLink>
+            </nav>
+          )}
         </div>
       </section>
     </div>

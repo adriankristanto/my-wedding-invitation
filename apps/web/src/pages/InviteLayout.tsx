@@ -7,6 +7,7 @@ import type {
   UpsertWishRequest
 } from "@my-wedding-invitation/shared";
 import { ApiError, getInvite, upsertRsvp, upsertWish } from "../api/client";
+import heroMainUrl from "../assets/hero-main.webp";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
@@ -16,9 +17,73 @@ import type {
 } from "../hooks/useInviteContext";
 
 type FetchResult =
-  | { requestKey: string; status: "loaded"; guest: GuestDto }
+  | {
+      requestKey: string;
+      status: "loaded";
+      guest: GuestDto;
+      playIntro: boolean;
+    }
   | { requestKey: string; status: "not-found" }
   | { requestKey: string; status: "error" };
+
+type ImageResult = "ready" | "error" | "timeout";
+
+const INTRO_HOLD_MS = 1500;
+const HERO_IMAGE_MAX_WAIT_MS = 4000;
+
+const waitForImageReady = (
+  src: string,
+  maxWaitMs: number,
+  onResult: (result: ImageResult) => void
+): (() => void) => {
+  let settled = false;
+  const finish = (outcome: ImageResult) => {
+    if (settled) return;
+    settled = true;
+    window.clearTimeout(timeoutId);
+    onResult(outcome);
+  };
+
+  const timeoutId = window.setTimeout(() => finish("timeout"), maxWaitMs);
+
+  const img = new Image();
+  img.onerror = () => finish("error");
+  img.src = src;
+
+  if (typeof img.decode === "function") {
+    img.decode().then(
+      () => finish("ready"),
+      () => finish("error")
+    );
+  } else if (img.complete) {
+    // if the image is already cached, wait for one microtask to make the function consistently asynchronous instead of sometimes synchronous and sometimes asynchronous
+    // also, if we don't wait by one microtask, finish will call onResult, which calls setState synchronously, triggering React 19's set-state-in-effect error
+    void Promise.resolve().then(() =>
+      finish(img.naturalWidth > 0 ? "ready" : "error")
+    );
+  } else {
+    img.onload = () => finish("ready");
+  }
+
+  return () => {
+    settled = true;
+    window.clearTimeout(timeoutId);
+    img.onload = null;
+    img.onerror = null;
+  };
+};
+
+const isHeroPath = (pathname: string, token: string): boolean => {
+  // strips trailing slashes, e.g., `/i/token/` → `/i/token`
+  const normalized = pathname.replace(/\/+$/, "");
+  return (
+    normalized === `/i/${encodeURIComponent(token)}` ||
+    normalized === `/i/${token}`
+  );
+};
+
+const prefersReducedMotion = (): boolean =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 const InviteLayout = () => {
   const { token } = useParams();
@@ -26,6 +91,12 @@ const InviteLayout = () => {
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
+  const [holdCompleteKey, setHoldCompleteKey] = useState<string | null>(null);
+  const [heroImageEntry, setHeroImageEntry] = useState<{
+    requestKey: string;
+    status: ImageResult;
+  } | null>(null);
+  const [introDoneKey, setIntroDoneKey] = useState<string | null>(null);
   const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
     requestKey: string;
     state: SubmissionState<UpsertRsvpRequest>;
@@ -36,10 +107,33 @@ const InviteLayout = () => {
   } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
+  const pathnameRef = useRef(pathname);
 
   const requestKey = `${token ?? ""}:${retryCount}`;
-  const isLoaded =
-    result?.requestKey === requestKey && result.status === "loaded";
+  const activeResult = result?.requestKey === requestKey ? result : null;
+  const isLoading = activeResult === null;
+  const loadedGuest =
+    activeResult?.status === "loaded" ? activeResult.guest : null;
+  const isLoaded = loadedGuest !== null;
+  const isOnHero = Boolean(token && isHeroPath(pathname, token));
+  const heroImageStatus =
+    heroImageEntry?.requestKey === requestKey ? heroImageEntry.status : null;
+  const isHeroImageUnavailable =
+    heroImageStatus === "error" || heroImageStatus === "timeout";
+  // the guest data has already loaded, AND the intro splash overlay is still covering the Hero page
+  // skip the photo reveal immediately if the hero image failed or timed out
+  const isSplashActive = Boolean(
+    activeResult?.status === "loaded" &&
+    activeResult.playIntro &&
+    introDoneKey !== requestKey &&
+    !isHeroImageUnavailable &&
+    isOnHero
+  );
+  // we only play the intro (start the reveal) when data has loaded, the splash is still active, the hold timer is done, and the hero image decoded cleanly
+  const isRevealingIntro =
+    isSplashActive &&
+    holdCompleteKey === requestKey &&
+    heroImageStatus === "ready";
   const rsvpSubmission: SubmissionState<UpsertRsvpRequest> =
     rsvpSubmissionEntry?.requestKey === requestKey
       ? rsvpSubmissionEntry.state
@@ -48,6 +142,11 @@ const InviteLayout = () => {
     wishSubmissionEntry?.requestKey === requestKey
       ? wishSubmissionEntry.state
       : { status: "idle" };
+
+  useEffect(() => {
+    // pathname change should not re-trigger getInvite useEffect, so we store it in useRef
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     // handles switching to a different token (/i/tokenA → /i/tokenB): pathname changes while tokenB is still loading
@@ -66,11 +165,34 @@ const InviteLayout = () => {
     if (!token) return;
 
     let isCancelled = false;
+    const shouldPlayIntro =
+      isHeroPath(pathnameRef.current, token) && !prefersReducedMotion();
+
+    const holdTimer = shouldPlayIntro
+      ? window.setTimeout(() => {
+          if (!isCancelled) {
+            setHoldCompleteKey(requestKey);
+          }
+        }, INTRO_HOLD_MS)
+      : undefined;
+
+    const cancelImageWait = shouldPlayIntro
+      ? waitForImageReady(heroMainUrl, HERO_IMAGE_MAX_WAIT_MS, (status) => {
+          if (!isCancelled) {
+            setHeroImageEntry({ requestKey, status });
+          }
+        })
+      : undefined;
 
     getInvite(token)
       .then((guest) => {
         if (!isCancelled) {
-          setResult({ requestKey, status: "loaded", guest });
+          setResult({
+            requestKey,
+            status: "loaded",
+            guest,
+            playIntro: shouldPlayIntro
+          });
         }
       })
       .catch((error: unknown) => {
@@ -84,8 +206,16 @@ const InviteLayout = () => {
 
     return () => {
       isCancelled = true;
+      if (holdTimer !== undefined) {
+        window.clearTimeout(holdTimer);
+      }
+      cancelImageWait?.();
     };
   }, [token, requestKey]);
+
+  const handleIntroRevealComplete = useCallback(() => {
+    setIntroDoneKey(requestKey);
+  }, [requestKey]);
 
   const updateGuest = useCallback(
     (updater: (prev: GuestDto) => GuestDto) => {
@@ -197,16 +327,7 @@ const InviteLayout = () => {
     );
   }
 
-  if (result?.requestKey !== requestKey) {
-    return (
-      <>
-        <meta name="robots" content="noindex, nofollow" />
-        <LoadingScreen />
-      </>
-    );
-  }
-
-  if (result.status === "not-found") {
+  if (activeResult?.status === "not-found") {
     return (
       <>
         <meta name="robots" content="noindex, nofollow" />
@@ -215,7 +336,7 @@ const InviteLayout = () => {
     );
   }
 
-  if (result.status === "error") {
+  if (activeResult?.status === "error") {
     return (
       <>
         <meta name="robots" content="noindex, nofollow" />
@@ -228,38 +349,58 @@ const InviteLayout = () => {
   }
 
   const homeTo = `/i/${encodeURIComponent(token)}`;
-  const outletContext: InviteOutletContext = {
-    guest: result.guest,
-    token,
-    updateGuest,
-    rsvpSubmission,
-    submitRsvp,
-    clearRsvpError,
-    wishSubmission,
-    submitWish,
-    clearWishError
-  };
+  const outletContext: InviteOutletContext | null = loadedGuest
+    ? {
+        guest: loadedGuest,
+        token,
+        isIntroActive: isSplashActive,
+        updateGuest,
+        rsvpSubmission,
+        submitRsvp,
+        clearRsvpError,
+        wishSubmission,
+        submitWish,
+        clearWishError
+      }
+    : null;
 
   return (
     <>
       <meta name="robots" content="noindex, nofollow" />
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-surface"
-      >
-        {t("skipToContent")}
-      </a>
-      <div className="flex min-h-dvh flex-col">
-        <NavigationBar homeTo={homeTo} />
-        <main
-          ref={mainRef}
-          id="main-content"
-          tabIndex={-1}
-          className="flex flex-1 flex-col focus:outline-none"
+      {outletContext && (
+        <div
+          inert={isSplashActive}
+          aria-hidden={isSplashActive || undefined}
+          className={isSplashActive ? "h-dvh overflow-hidden" : undefined}
         >
-          <Outlet context={outletContext} />
-        </main>
-      </div>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-surface"
+          >
+            {t("skipToContent")}
+          </a>
+          <div className="flex min-h-dvh flex-col">
+            <NavigationBar homeTo={homeTo} />
+            <main
+              ref={mainRef}
+              id="main-content"
+              tabIndex={-1}
+              className="flex flex-1 flex-col focus:outline-none"
+            >
+              <Outlet context={outletContext} />
+            </main>
+          </div>
+        </div>
+      )}
+      {/* isLoading -> data still loading (handle slow network), while isSplashActive -> until the intro reveal animation is complete (will be set false by LoadingScreen's onRevealComplete by setting intro done key === request key) */}
+      {(isLoading || isSplashActive) && (
+        <LoadingScreen
+          key={requestKey}
+          // don't use isLoading since if the loading is done but the hold timer is still running, we don't want to start the intro animation
+          mode={isRevealingIntro ? "revealing" : "loading"}
+          onRevealComplete={handleIntroRevealComplete}
+        />
+      )}
     </>
   );
 };

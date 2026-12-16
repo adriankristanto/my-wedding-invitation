@@ -35,7 +35,12 @@ const StoryGallerySection = () => {
   ];
 
   return (
-    <section id="gallery" aria-label="Engagement photo gallery">
+    <section
+      id="gallery"
+      tabIndex={-1}
+      aria-label="Engagement photo gallery"
+      className="scroll-mt-14 focus:outline-none"
+    >
       <div className="flex flex-col">
         {storyPhotos.map((photo) => (
           <figure

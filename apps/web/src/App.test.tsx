@@ -1,9 +1,25 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as apiClient from "./api/client";
+
+const mockReducedMotion = (prefersReduced: boolean) => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: prefersReduced && query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false)
+    }))
+  );
+};
 
 describe("App", () => {
   afterEach(() => {
@@ -47,6 +63,271 @@ describe("App", () => {
     expect(screen.getByRole("link", { name: /rsvp/i })).toHaveAttribute(
       "href",
       "/i/valid-token/details"
+    );
+    await expect(container).toHaveNoAccessibilityViolations();
+  });
+
+  it("holds the intro splash for 1.5s and reveals the hero when reduced motion is off", async () => {
+    mockReducedMotion(false);
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        rsvp: null,
+        wish: null,
+        character: null
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      // Flush resolved getInvite promise; splash should still hold for 1.5s
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.getByRole("status")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Alice & Bob" })
+      ).not.toBeInTheDocument();
+
+      // Advance past the 1.5s hold + 1.25s reveal transition
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1300);
+      });
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Alice & Bob" })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits for the hero image to decode before starting the intro reveal", async () => {
+    mockReducedMotion(false);
+
+    let resolveDecode: (() => void) | undefined;
+    vi.spyOn(HTMLImageElement.prototype, "decode").mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDecode = resolve;
+        })
+    );
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        rsvp: null,
+        wish: null,
+        character: null
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      // Even after the 1.5s hold timer finishes, splash stays in loading state until decode() settles
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(screen.getByRole("status")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Alice & Bob" })
+      ).not.toBeInTheDocument();
+
+      // Resolving decode() triggers the reveal transition
+      await act(async () => {
+        resolveDecode?.();
+        await Promise.resolve();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1300);
+      });
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Alice & Bob" })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips the photo reveal immediately when hero image decoding times out", async () => {
+    mockReducedMotion(false);
+
+    vi.spyOn(HTMLImageElement.prototype, "decode").mockImplementation(
+      () => new Promise<void>(() => {})
+    );
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        rsvp: null,
+        wish: null,
+        character: null
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(screen.getByRole("status")).toBeInTheDocument();
+
+      // Reaching the 4s image timeout dismisses the splash immediately without waiting for the 1.25s reveal
+      await act(async () => {
+        vi.advanceTimersByTime(2500);
+      });
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Alice & Bob" })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips the photo reveal when hero image decoding rejects", async () => {
+    mockReducedMotion(false);
+
+    vi.spyOn(HTMLImageElement.prototype, "decode").mockRejectedValue(
+      new Error("Decode failed")
+    );
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        rsvp: null,
+        wish: null,
+        character: null
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Alice & Bob" })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("finishes the reveal immediately when the viewport resizes mid-animation", async () => {
+    mockReducedMotion(false);
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        rsvp: null,
+        wish: null,
+        character: null
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      // Enter revealing mode after the 1.5s hold
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(
+        screen.queryByRole("heading", { name: "Alice & Bob" })
+      ).not.toBeInTheDocument();
+
+      // Resizing mid-reveal finishes immediately without waiting for the 1.25s reveal timer
+      await act(async () => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      expect(
+        screen.getByRole("heading", { name: "Alice & Bob" })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("renders post-RSVP home shortcuts when the guest has already confirmed", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/i/valid-token"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Alice & Bob" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /my rsvp & wishes/i })
+    ).toHaveAttribute("href", "/i/valid-token/confirmed");
+    expect(
+      screen.getByRole("link", { name: /wedding details/i })
+    ).toHaveAttribute("href", "/i/valid-token/details#venue");
+    expect(screen.getByRole("link", { name: /gallery/i })).toHaveAttribute(
+      "href",
+      "/i/valid-token/details#gallery"
     );
     await expect(container).toHaveNoAccessibilityViolations();
   });
