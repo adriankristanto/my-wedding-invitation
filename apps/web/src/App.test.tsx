@@ -109,6 +109,76 @@ describe("App", () => {
     }
   });
 
+  it("waits for the hero image to decode before starting the intro reveal", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(() => false)
+      }))
+    );
+
+    let resolveDecode: (() => void) | undefined;
+    vi.spyOn(HTMLImageElement.prototype, "decode").mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDecode = resolve;
+        })
+    );
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        rsvp: null,
+        wish: null,
+        character: null
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      // Even after the 1.5s hold timer finishes, splash stays in loading state until decode() settles
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(screen.getByRole("status")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Alice & Bob" })
+      ).not.toBeInTheDocument();
+
+      // Resolving decode() triggers the reveal transition
+      await act(async () => {
+        resolveDecode?.();
+        await Promise.resolve();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1300);
+      });
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Alice & Bob" })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("renders post-RSVP home shortcuts when the guest has already confirmed", async () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",

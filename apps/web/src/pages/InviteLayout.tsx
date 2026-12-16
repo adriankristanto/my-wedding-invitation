@@ -7,6 +7,7 @@ import type {
   UpsertWishRequest
 } from "@my-wedding-invitation/shared";
 import { ApiError, getInvite, upsertRsvp, upsertWish } from "../api/client";
+import heroMainUrl from "../assets/hero-main.webp";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
@@ -26,6 +27,44 @@ type FetchResult =
   | { requestKey: string; status: "error" };
 
 const INTRO_HOLD_MS = 1500;
+const HERO_IMAGE_MAX_WAIT_MS = 4000;
+
+const waitForImageReady = (
+  src: string,
+  maxWaitMs: number,
+  onReady: () => void
+): (() => void) => {
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    window.clearTimeout(timeoutId);
+    onReady();
+  };
+
+  const timeoutId = window.setTimeout(finish, maxWaitMs);
+
+  const img = new Image();
+  img.onerror = finish;
+  img.src = src;
+
+  if (typeof img.decode === "function") {
+    img.decode().then(finish, finish);
+  } else if (img.complete) {
+    // if the image is already cached, wait for one microtask to make the function consistently asychronous instead of some time synchronous while some time asynchronous
+    // also, if we don't wait by one microtask, finish will call onReady, which will call setState function synchronously, which will result in an error since react 19 doesn't allow setState synchronous call in useEffect (which is where waitForImageReady is called from)
+    void Promise.resolve().then(finish);
+  } else {
+    img.onload = finish;
+  }
+
+  return () => {
+    settled = true;
+    window.clearTimeout(timeoutId);
+    img.onload = null;
+    img.onerror = null;
+  };
+};
 
 const isHeroPath = (pathname: string, token: string): boolean => {
   // strips trailing slashes, e.g., `/i/token/` → `/i/token`
@@ -46,6 +85,9 @@ const InviteLayout = () => {
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
   const [holdCompleteKey, setHoldCompleteKey] = useState<string | null>(null);
+  const [heroImageReadyKey, setHeroImageReadyKey] = useState<string | null>(
+    null
+  );
   const [introDoneKey, setIntroDoneKey] = useState<string | null>(null);
   const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
     requestKey: string;
@@ -75,7 +117,10 @@ const InviteLayout = () => {
   );
   // we only play the intro (start the reveal) only when the the data has loaded, the intro is still covering the hero page (two conditions for isSplashActive), and the hold timer is done
   // on fast network, hold timer is the one holding up the reveal, while on slow network, the data loading is the one holding up the reveal
-  const isRevealingIntro = isSplashActive && holdCompleteKey === requestKey;
+  const isRevealingIntro =
+    isSplashActive &&
+    holdCompleteKey === requestKey &&
+    heroImageReadyKey === requestKey;
   const rsvpSubmission: SubmissionState<UpsertRsvpRequest> =
     rsvpSubmissionEntry?.requestKey === requestKey
       ? rsvpSubmissionEntry.state
@@ -118,6 +163,14 @@ const InviteLayout = () => {
         }, INTRO_HOLD_MS)
       : undefined;
 
+    const cancelImageWait = shouldPlayIntro
+      ? waitForImageReady(heroMainUrl, HERO_IMAGE_MAX_WAIT_MS, () => {
+          if (!isCancelled) {
+            setHeroImageReadyKey(requestKey);
+          }
+        })
+      : undefined;
+
     getInvite(token)
       .then((guest) => {
         if (!isCancelled) {
@@ -143,6 +196,7 @@ const InviteLayout = () => {
       if (holdTimer !== undefined) {
         window.clearTimeout(holdTimer);
       }
+      cancelImageWait?.();
     };
   }, [token, requestKey]);
 

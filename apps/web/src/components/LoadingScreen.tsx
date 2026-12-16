@@ -30,7 +30,7 @@ const LoadingScreen = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
-  // we use ref here to avoid re-rendering the component when onRevealComplete changes, which would reset the reveal animation timer
+  // we use ref here to avoid useEffect being run on every re-render when onRevealComplete changes, which would reset the reveal animation timer
   const onRevealCompleteRef = useRef(onRevealComplete);
   const [revealState, setRevealState] = useState<RevealState>({
     started: false,
@@ -127,9 +127,21 @@ const LoadingScreen = ({
       onRevealCompleteRef.current?.();
     }, REVEAL_DURATION_MS);
 
+    // Finish immediately if the viewport resizes/rotates mid-reveal so stale coordinates never misplace the photo or logo
+    const handleViewportChange = () => {
+      window.cancelAnimationFrame(frameId);
+      window.clearTimeout(timeoutId);
+      // immediately call onRevealCompleteRef.current() to set the intro done key, making isSplashActive false, unmounting the LoadingScreen component, and revealing the hero page
+      onRevealCompleteRef.current?.();
+    };
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("orientationchange", handleViewportChange);
+
     return () => {
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(timeoutId);
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("orientationchange", handleViewportChange);
     };
   }, [mode]);
 
