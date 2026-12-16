@@ -579,4 +579,149 @@ describe("App", () => {
       screen.getByRole("link", { name: /edit my avatar/i })
     ).toHaveAttribute("href", "/i/valid-token/avatar");
   });
+
+  it("waits for wishes to settle before scrolling to #avatar on both success and failure", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+
+    let resolveWishes:
+      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
+      | undefined;
+    vi.spyOn(apiClient, "getWishes").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveWishes = resolve;
+        })
+    );
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const avatarHeading = await screen.findByRole("heading", {
+      name: "Join Us in The Game"
+    });
+    const avatarSection = avatarHeading.closest("section");
+    if (!avatarSection) throw new Error("Expected #avatar section");
+    const scrollIntoViewMock = vi.fn();
+    avatarSection.scrollIntoView = scrollIntoViewMock;
+
+    // Still loading wishes -> should not scroll yet
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveWishes?.({
+        wishes: [
+          {
+            name: "Charlie",
+            message: "Long wish message",
+            updatedAt: "2026-12-15T00:00:00.000Z"
+          }
+        ],
+        total: 1,
+        limit: 3,
+        offset: 0
+      });
+      await Promise.resolve();
+    });
+
+    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+    expect(avatarSection).toHaveFocus();
+    unmount();
+
+    // Now verify failed wishes request also scrolls to #avatar once settled
+    let rejectWishes: ((reason?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, "getWishes").mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectWishes = reject;
+        })
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const errorAvatarHeading = await screen.findByRole("heading", {
+      name: "Join Us in The Game"
+    });
+    const errorAvatarSection = errorAvatarHeading.closest("section");
+    if (!errorAvatarSection) throw new Error("Expected #avatar section");
+    const errorScrollMock = vi.fn();
+    errorAvatarSection.scrollIntoView = errorScrollMock;
+
+    await act(async () => {
+      rejectWishes?.(new Error("Network error"));
+      await Promise.resolve();
+    });
+
+    expect(errorScrollMock).toHaveBeenCalledTimes(1);
+    expect(errorAvatarSection).toHaveFocus();
+  });
+
+  it("does not override intentional user scrolling while wishes are loading for #avatar", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+
+    let resolveWishes:
+      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
+      | undefined;
+    vi.spyOn(apiClient, "getWishes").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveWishes = resolve;
+        })
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const avatarHeading = await screen.findByRole("heading", {
+      name: "Join Us in The Game"
+    });
+    const avatarSection = avatarHeading.closest("section");
+    if (!avatarSection) throw new Error("Expected #avatar section");
+    const scrollIntoViewMock = vi.fn();
+    avatarSection.scrollIntoView = scrollIntoViewMock;
+
+    // Simulate the guest scrolling intentionally before wishes finish loading
+    window.dispatchEvent(new Event("wheel"));
+
+    await act(async () => {
+      resolveWishes?.({
+        wishes: [],
+        total: 0,
+        limit: 3,
+        offset: 0
+      });
+      await Promise.resolve();
+    });
+
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+  });
 });

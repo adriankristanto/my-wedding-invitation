@@ -57,13 +57,15 @@ type WishesFeedProps = {
   refreshVersion: number;
   onPageChange: (page: number) => void;
   onRetry: () => void;
+  onInitialSettle?: () => void;
 };
 
 const WishesFeed = ({
   page,
   refreshVersion,
   onPageChange,
-  onRetry
+  onRetry,
+  onInitialSettle
 }: WishesFeedProps) => {
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
@@ -73,6 +75,14 @@ const WishesFeed = ({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shouldFocusRetryRef = useRef(false);
   const shouldFocusHeadingOnSuccessRef = useRef(false);
+  const settledTokenRef = useRef<string | null>(null);
+  const onInitialSettleRef = useRef(onInitialSettle);
+
+  useEffect(() => {
+    // initialSettleRef so that the useEffect below that calls onInitialSettleRef.current() doesn't have to depend on onInitialSettle, which would cause it to run again if the parent re-renders and passes a new function reference.
+    // although it already has a guard to only run once per token, so this is much less critical when compared to the loading screen ref trick (to avoid resetting the loading timer)
+    onInitialSettleRef.current = onInitialSettle;
+  }, [onInitialSettle]);
 
   const feedRequestKey = `${token}:${page}:${refreshVersion}:${guest.wish?.updatedAt ?? ""}`;
   const isLoadingFeed = feedResult?.requestKey !== feedRequestKey;
@@ -112,6 +122,14 @@ const WishesFeed = ({
   const hasFeedError = !isLoadingFeed && feedResult?.status === "error";
   const isFirstPage = page <= 1;
   const isLastPage = page >= totalPages;
+
+  useEffect(() => {
+    if (isLoadingFeed || settledTokenRef.current === token) return;
+    // settled here means when we go to the character customisation page, wishes feed and confirmed page will be unmounted (wiping settledToken and settledTokenRef)
+    // when we go back after saving our character, the wishes feed will remount, and initial settle will be called again.
+    settledTokenRef.current = token;
+    onInitialSettleRef.current?.();
+  }, [isLoadingFeed, token]);
 
   useEffect(() => {
     const activeEl = document.activeElement;
