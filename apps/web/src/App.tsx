@@ -4,10 +4,10 @@ import InviteFallback from "./components/InviteFallback";
 import InviteLayout from "./pages/InviteLayout";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import HeroPage from "./pages/HeroPage";
-import DetailsPage from "./pages/DetailsPage";
 
 const ConfirmedPage = lazy(() => import("./pages/ConfirmedPage"));
 const AvatarPage = lazy(() => import("./pages/AvatarPage"));
+const DetailsPage = lazy(() => import("./pages/DetailsPage"));
 
 const App = () => {
   return (
