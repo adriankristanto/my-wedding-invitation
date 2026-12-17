@@ -196,9 +196,9 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
       {loadErrorReason !== null && (
         <div
           role="alert"
-          className="relative z-10 flex flex-1 flex-col items-center justify-center bg-night px-6 text-center"
+          className="relative z-10 flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-night px-6 py-4 text-center"
         >
-          <div className="w-full max-w-xs rounded-3xl border border-surface/20 bg-ink p-6 shadow-xl">
+          <div className="my-auto w-full max-w-xs shrink-0 rounded-3xl border border-surface/20 bg-ink p-6 shadow-xl">
             <h1 className="font-display text-xl text-surface">
               {loadErrorReason === "unsupported"
                 ? t("game.unsupportedTitle")
