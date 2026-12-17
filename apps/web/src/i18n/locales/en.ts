@@ -201,9 +201,23 @@ export const en = {
     playCta: "Play this story",
     chapterLabel: "Chapter {{number}}",
     loadingWorld: "Preparing the story...",
-    stagePreviewTitle: "{{pov}} Ready",
-    stagePreviewBody:
-      "The playable 2D world mounts here in Slice 4.2. {{count}} guest companion(s) loaded.",
-    switchPovCta: "Switch POV"
+    loadErrorTitle: "Unable to load the story",
+    loadErrorMessage:
+      "Some game assets couldn't be downloaded. Please check your connection and try again.",
+    engineErrorMessage:
+      "The game engine couldn't be loaded. Please reload the page to try again.",
+    unsupportedTitle: "Browser not supported",
+    unsupportedMessage:
+      "Your browser doesn't support the graphics needed for the story game. You can still view the wedding details and RSVP.",
+    retryCta: "Try again",
+    reloadCta: "Reload page",
+    goToRsvpCta: "Go to RSVP",
+    stageHeading: "{{pov}} — Chapter {{number}}",
+    switchPovCta: "Switch POV",
+    ourMemories: "Our Memories",
+    rsvp: "RSVP",
+    interact: "Interact",
+    noInteraction: "No Interaction",
+    dpadLabel: "Movement controls"
   }
 } as const;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
@@ -6,7 +6,14 @@ import { getCharacters } from "../../api/client";
 import { useInviteContext } from "../../hooks/useInviteContext";
 import { useAudioStore } from "../../stores/useAudioStore";
 import { mountGame } from "../../game/mountGame";
-import type { GameInstance, StoryPov } from "../../game/types";
+import type {
+  GameInstance,
+  GameLoadError,
+  InteractionTarget,
+  MoveVector,
+  StoryPov
+} from "../../game/types";
+import GameHud from "./GameHud";
 
 const MAX_GAME_GUESTS = 25;
 const NPC_FETCH_TIMEOUT_MS = 5000;
@@ -15,6 +22,7 @@ type GameStageProps = {
   pov: StoryPov;
   homeTo: string;
   onSwitchPov: () => void;
+  onReload?: () => void;
 };
 
 type NpcsFetchState = {
@@ -22,12 +30,20 @@ type NpcsFetchState = {
   guests: PublicCharacterDto[];
 };
 
-const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
+type EngineLoadState =
+  | { key: string; status: "ready" }
+  | { key: string; status: "error"; reason: GameLoadError };
+
+const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
   const isMuted = useAudioStore((state) => state.isMuted);
   const [npcsState, setNpcsState] = useState<NpcsFetchState | null>(null);
+  const [mountAttempt, setMountAttempt] = useState(0);
+  const [engineState, setEngineState] = useState<EngineLoadState | null>(null);
   const [chapter, setChapter] = useState(1);
+  const [activeInteraction, setActiveInteraction] =
+    useState<InteractionTarget | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -37,6 +53,16 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
   const isLoadingNpcs = npcsState?.token !== token;
   const guestNpcs = npcsState?.token === token ? npcsState.guests : null;
 
+  const mountKey = `${token}:${pov}:${mountAttempt}`;
+  const isEngineReady =
+    engineState?.key === mountKey && engineState.status === "ready";
+  const loadErrorReason: GameLoadError | null =
+    engineState?.key === mountKey && engineState.status === "error"
+      ? engineState.reason
+      : null;
+  const hasEngineError = loadErrorReason !== null;
+  const isPreparing = isLoadingNpcs || (!isEngineReady && !hasEngineError);
+
   useEffect(() => {
     isMutedRef.current = isMuted;
     gameRef.current?.setMuted(isMuted);
@@ -44,9 +70,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
 
   useEffect(() => {
     const controller = new AbortController();
-    // this is needed to handle the result; AbortController can cancel the fetch, but it doesn't cancel successful response during cleanup
     let isCancelled = false;
-    // without hasSettled, it is possible for the fetch to error out (calling settle once), then the timeout will also fire and call settle (second time) -> this results in a state update for the guest npc twice -> destroying the game and mounting it twice
     let hasSettled = false;
 
     const settle = (guests: PublicCharacterDto[]) => {
@@ -81,29 +105,43 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
     const container = containerRef.current;
     if (!container || guestNpcs === null) return;
 
+    let isActive = true;
+    const currentMountKey = `${token}:${pov}:${mountAttempt}`;
+
     const instance = mountGame(container, {
       pov,
       guestName: guest.name,
       guestNpcs,
       isMuted: isMutedRef.current,
       callbacks: {
-        onChapterChanged: (nextChapter) => setChapter(nextChapter)
+        onReady: () => {
+          if (isActive) {
+            setEngineState({ key: currentMountKey, status: "ready" });
+          }
+        },
+        onLoadFailed: (reason) => {
+          if (isActive) {
+            setEngineState({ key: currentMountKey, status: "error", reason });
+          }
+        },
+        onChapterChanged: (nextChapter) => setChapter(nextChapter),
+        onInteractionChanged: (target) => setActiveInteraction(target)
       }
     });
     gameRef.current = instance;
 
     return () => {
+      isActive = false;
       instance.destroy();
       if (gameRef.current === instance) {
         gameRef.current = null;
       }
     };
-  }, [pov, guest.name, guestNpcs]);
+  }, [token, pov, guest.name, guestNpcs, mountAttempt]);
 
   useEffect(() => {
-    if (isLoadingNpcs) return;
+    if (!isEngineReady) return;
 
-    // if the guest is active on something else, e.g., the volume menu, we don't want to steal focus from them; only focus the heading if the guest is already on the page and not on some other element
     const active = document.activeElement;
     const main = containerRef.current?.closest("main");
     if (
@@ -113,59 +151,132 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
     ) {
       stageHeadingRef.current?.focus();
     }
-  }, [isLoadingNpcs]);
+  }, [isEngineReady]);
+
+  const handleMoveVectorChange = useCallback((vector: MoveVector) => {
+    gameRef.current?.setMoveVector(vector);
+  }, []);
+
+  const handleInteract = useCallback(() => {
+    gameRef.current?.triggerInteract();
+  }, []);
+
+  const handleRetryLoad = useCallback(() => {
+    setMountAttempt((attempt) => attempt + 1);
+  }, []);
+
+  const handleReloadPage = useCallback(() => {
+    if (onReload) {
+      onReload();
+    } else {
+      window.location.reload();
+    }
+  }, [onReload]);
 
   const povLabel =
     pov === "adrian" ? t("game.adrianPov") : t("game.josephinePov");
+  const rsvpTo = guest.rsvp ? `${homeTo}/confirmed` : `${homeTo}/details#rsvp`;
 
   return (
-    <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col bg-night text-surface">
-      {/* Top Chapter Banner */}
-      <div className="flex justify-center">
-        <div className="rounded-b-xl bg-ink px-6 py-1.5 text-[11px] font-extrabold tracking-[0.2em] text-surface uppercase shadow-md">
-          {t("game.chapterLabel", { number: chapter })}
-        </div>
-      </div>
-
-      {/* Dedicated Canvas Mount Container (ADR 0003) */}
+    <div className="relative mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-md flex-col overflow-hidden bg-night text-surface">
+      {/* Dedicated Canvas Mount Container (ADR 0003) — Phaser owns its children */}
       <div
         ref={containerRef}
-        className="relative flex flex-1 flex-col items-center justify-center px-6 py-10 text-center"
-      >
-        {isLoadingNpcs ? (
+        className={`absolute inset-0 size-full ${hasEngineError ? "invisible" : ""}`}
+      />
+
+      {isPreparing && (
+        <div className="relative z-10 flex flex-1 items-center justify-center bg-night/90 px-6 text-center">
           <p role="status" className="text-sm text-surface/80">
             {t("game.loadingWorld")}
           </p>
-        ) : (
-          <div className="w-full max-w-xs rounded-3xl border border-surface/20 bg-ink/85 p-6 shadow-xl">
-            <h1
-              ref={stageHeadingRef}
-              tabIndex={-1}
-              className="font-display text-2xl text-surface focus:outline-none"
-            >
-              {t("game.stagePreviewTitle", { pov: povLabel })}
+        </div>
+      )}
+
+      {loadErrorReason !== null && (
+        <div
+          role="alert"
+          className="relative z-10 flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-night px-6 py-4 text-center"
+        >
+          <div className="my-auto w-full max-w-xs shrink-0 rounded-3xl border border-surface/20 bg-ink p-6 shadow-xl">
+            <h1 className="font-display text-xl text-surface">
+              {loadErrorReason === "unsupported"
+                ? t("game.unsupportedTitle")
+                : t("game.loadErrorTitle")}
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-surface/80">
-              {t("game.stagePreviewBody", { count: guestNpcs?.length ?? 0 })}
+              {loadErrorReason === "unsupported"
+                ? t("game.unsupportedMessage")
+                : loadErrorReason === "engine"
+                  ? t("game.engineErrorMessage")
+                  : t("game.loadErrorMessage")}
             </p>
             <div className="mt-6 flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={onSwitchPov}
-                className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
-              >
-                {t("game.switchPovCta")}
-              </button>
+              {loadErrorReason === "assets" && (
+                <button
+                  type="button"
+                  onClick={handleRetryLoad}
+                  className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.retryCta")}
+                </button>
+              )}
+              {loadErrorReason === "engine" && (
+                <button
+                  type="button"
+                  onClick={handleReloadPage}
+                  className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.reloadCta")}
+                </button>
+              )}
+              {loadErrorReason === "unsupported" ? (
+                <Link
+                  to={rsvpTo}
+                  className="block w-full rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-center text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.goToRsvpCta")}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onSwitchPov}
+                  className="w-full cursor-pointer rounded-2xl border-2 border-surface/70 px-5 py-3 text-xs font-bold tracking-wider text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.switchPovCta")}
+                </button>
+              )}
               <Link
                 to={homeTo}
-                className="block w-full rounded-2xl border-2 border-surface/70 px-5 py-3 text-center text-xs font-bold tracking-wider text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                className="mt-1 text-xs font-bold tracking-wider text-surface/75 underline underline-offset-4 transition-colors hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
               >
                 {t("errors.backHome")}
               </Link>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {isEngineReady && (
+        <>
+          <h1
+            ref={stageHeadingRef}
+            tabIndex={-1}
+            className="sr-only focus:outline-none"
+          >
+            {t("game.stageHeading", { pov: povLabel, number: chapter })}
+          </h1>
+
+          <GameHud
+            chapter={chapter}
+            activeInteraction={activeInteraction}
+            rsvpTo={rsvpTo}
+            onMoveVectorChange={handleMoveVectorChange}
+            onInteract={handleInteract}
+            onSwitchPov={onSwitchPov}
+          />
+        </>
+      )}
     </div>
   );
 };
