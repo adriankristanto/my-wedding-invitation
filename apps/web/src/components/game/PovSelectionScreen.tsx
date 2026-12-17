@@ -178,7 +178,7 @@ const PovSelectionScreen = ({
               tabIndex={isSelected ? 0 : -1}
               onClick={() => onSelectPov(option.id)}
               onKeyDown={(event) => handleRadioKeyDown(event, index)}
-              className={`group relative flex aspect-200/${CHARACTER_HEIGHTS.SHORT} w-full cursor-pointer flex-col items-center rounded-3xl transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rosegold tall:aspect-200/${CHARACTER_HEIGHTS.TALL}`}
+              className={`group relative flex aspect-200/260 w-full cursor-pointer flex-col items-center rounded-3xl transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rosegold tall:aspect-200/392`}
             >
               {/* Unified arched card shell + crest medallion (compact portrait vs full-body on tall screens) */}
               <PovCardShell
