@@ -251,7 +251,13 @@ describe("Helper functions", () => {
         characters: [
           {
             name: "Alice",
-            customisations: { hair: "long", outfit: "dress" }
+            customisations: { hair: "long", outfit: "dress" },
+            wishMessage: "Congrats!"
+          },
+          {
+            name: "Bob",
+            customisations: null,
+            wishMessage: "Best wishes!"
           }
         ]
       };

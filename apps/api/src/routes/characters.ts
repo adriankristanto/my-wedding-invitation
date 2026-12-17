@@ -5,7 +5,8 @@ import {
   upsertCharacterRequestSchema,
   type CharacterCustomisation,
   type CharacterDto,
-  type CharactersResponse
+  type CharactersResponse,
+  type PublicCharacterDto
 } from "@my-wedding-invitation/shared";
 
 const createCharactersRouter = (pool: Pool) => {
@@ -24,16 +25,22 @@ const createCharactersRouter = (pool: Pool) => {
       });
     }
     try {
-      const result = await pool.query<{
-        name: string;
-        customisations: CharacterCustomisation;
-      }>(
+      const result = await pool.query<PublicCharacterDto>(
         `
-          select wedding.guests.name, wedding.characters.customisations
+          select
+            wedding.guests.name,
+            wedding.characters.customisations,
+            wedding.wishes.message as "wishMessage"
           from wedding.guests
-          inner join wedding.characters
-          on wedding.guests.id = wedding.characters.guest_id
+          left join wedding.characters
+            on wedding.guests.id = wedding.characters.guest_id
+          left join wedding.wishes
+            on wedding.guests.id = wedding.wishes.guest_id
           where wedding.guests.id != $1
+            and (
+              wedding.characters.guest_id is not null
+              or wedding.wishes.guest_id is not null
+            )
           order by random() limit $2;
         `,
         [guest.id, limit]

@@ -46,7 +46,11 @@ type CharacterQuery = z.infer<typeof characterQuerySchema>;
 
 type CharacterDto = UpsertCharacterRequest;
 
-type PublicCharacterDto = { name: string } & CharacterDto;
+type PublicCharacterDto = {
+  name: string;
+  customisations: CharacterCustomisation | null;
+  wishMessage: string | null;
+};
 
 type CharactersResponse = {
   characters: PublicCharacterDto[];
