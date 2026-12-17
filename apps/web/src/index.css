@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant tall (@media (min-height: 740px));
+
 @theme {
   --color-night: #10111d;
   --color-ink: #232330;

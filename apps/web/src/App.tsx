@@ -2,12 +2,12 @@ import { lazy } from "react";
 import { Route, Routes } from "react-router";
 import InviteFallback from "./components/InviteFallback";
 import InviteLayout from "./pages/InviteLayout";
-import PlaceholderPage from "./pages/PlaceholderPage";
 import HeroPage from "./pages/HeroPage";
 
 const ConfirmedPage = lazy(() => import("./pages/ConfirmedPage"));
 const AvatarPage = lazy(() => import("./pages/AvatarPage"));
 const DetailsPage = lazy(() => import("./pages/DetailsPage"));
+const PlayPage = lazy(() => import("./pages/PlayPage"));
 
 const App = () => {
   return (
@@ -18,7 +18,7 @@ const App = () => {
         <Route path="details" element={<DetailsPage />} />
         <Route path="confirmed" element={<ConfirmedPage />} />
         <Route path="avatar" element={<AvatarPage />} />
-        <Route path="play" element={<PlaceholderPage variant="play" />} />
+        <Route path="play" element={<PlayPage />} />
       </Route>
       <Route path="*" element={<InviteFallback variant="not-found" />} />
     </Routes>

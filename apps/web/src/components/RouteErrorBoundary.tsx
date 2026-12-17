@@ -33,7 +33,7 @@ const RouteErrorFallback = ({ homeTo, onReload }: RouteErrorFallbackProps) => {
           to={homeTo}
           className="block w-full rounded-2xl border-2 border-ink bg-surface px-6 py-3.5 text-center text-xs font-extrabold tracking-[0.15em] text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-          {t("placeholders.backHome")}
+          {t("errors.backHome")}
         </Link>
       </div>
     </section>
