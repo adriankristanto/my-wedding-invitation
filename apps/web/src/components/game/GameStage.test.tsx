@@ -179,4 +179,53 @@ describe("GameStage lifecycle (ADR 0003)", () => {
 
     expect(mountSpy).not.toHaveBeenCalled();
   });
+
+  it("does not steal keyboard focus if the guest interacted with another control while NPCs were loading", async () => {
+    let resolveCharacters: ((value: CharactersResponse) => void) | undefined;
+    vi.spyOn(apiClient, "getCharacters").mockImplementation(
+      () =>
+        new Promise<CharactersResponse>((resolve) => {
+          resolveCharacters = resolve;
+        })
+    );
+
+    const context = makeInviteContext();
+    render(
+      <>
+        <button type="button">Language menu</button>
+        <MemoryRouter initialEntries={["/"]}>
+          <Routes>
+            <Route element={<Outlet context={context} />}>
+              <Route
+                path="/"
+                element={
+                  <GameStage
+                    pov="adrian"
+                    homeTo="/i/valid-token"
+                    onSwitchPov={vi.fn()}
+                  />
+                }
+              />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </>
+    );
+
+    const externalButton = screen.getByRole("button", {
+      name: /language menu/i
+    });
+    externalButton.focus();
+    expect(externalButton).toHaveFocus();
+
+    await act(async () => {
+      resolveCharacters?.({ characters: [] });
+      await Promise.resolve();
+    });
+
+    expect(
+      screen.getByRole("heading", { name: /adrian’s pov ready/i })
+    ).toBeInTheDocument();
+    expect(externalButton).toHaveFocus();
+  });
 });

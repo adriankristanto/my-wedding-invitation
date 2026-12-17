@@ -101,7 +101,16 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
   }, [pov, guest.name, guestNpcs]);
 
   useEffect(() => {
-    if (!isLoadingNpcs) {
+    if (isLoadingNpcs) return;
+
+    // if the guest is active on something else, e.g., the volume menu, we don't want to steal focus from them; only focus the heading if the guest is already on the page and not on some other element
+    const active = document.activeElement;
+    const main = containerRef.current?.closest("main");
+    if (
+      active === null ||
+      active === document.body ||
+      (main !== null && active === main)
+    ) {
       stageHeadingRef.current?.focus();
     }
   }, [isLoadingNpcs]);
