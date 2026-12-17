@@ -223,7 +223,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     });
 
     expect(
-      screen.getByRole("heading", { name: /adrian’s pov — chapter 1/i })
+      await screen.findByRole("heading", { name: /adrian’s pov — chapter 1/i })
     ).toBeInTheDocument();
     expect(externalButton).toHaveFocus();
   });
@@ -306,5 +306,58 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(activeInteractButton).toBeEnabled();
     fireEvent.click(activeInteractButton);
     expect(triggerInteractSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the HUD and shows a retry alert when game assets fail to load, then recovers on retry", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+
+    const destroySpy = vi.fn();
+    let attempt = 0;
+
+    const mountSpy = vi
+      .spyOn(mountGameModule, "mountGame")
+      .mockImplementation((container, config) => {
+        attempt += 1;
+        const currentAttempt = attempt;
+        container.dataset.gameMounted = "true";
+        container.dataset.gamePov = config.pov;
+
+        void Promise.resolve().then(() => {
+          if (currentAttempt === 1) {
+            config.callbacks.onLoadFailed?.();
+          } else {
+            config.callbacks.onReady?.();
+          }
+        });
+
+        return {
+          pause() {},
+          resume() {},
+          setMoveVector() {},
+          triggerInteract() {},
+          setMuted() {},
+          destroy: destroySpy
+        };
+      });
+
+    renderGameStage("adrian");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/unable to load the story/i);
+    expect(
+      screen.queryByRole("group", { name: /movement controls/i })
+    ).not.toBeInTheDocument();
+    expect(mountSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+    expect(destroySpy).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByRole("heading", { name: /adrian’s pov — chapter 1/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: /movement controls/i })
+    ).toBeInTheDocument();
+    expect(mountSpy).toHaveBeenCalledTimes(2);
   });
 });

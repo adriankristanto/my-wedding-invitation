@@ -38,6 +38,8 @@ export type GameInstance = {
  * Lets the game communicate with React, e.g., telling React when the chapter has changed.
  */
 export type GameCallbacks = {
+  onReady?: () => void;
+  onLoadFailed?: () => void;
   onChapterChanged?: (chapter: number) => void;
   onLoreUnlocked?: (loreId: string) => void;
   onInteractionChanged?: (target: InteractionTarget | null) => void;

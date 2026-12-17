@@ -201,6 +201,10 @@ export const en = {
     playCta: "Play this story",
     chapterLabel: "Chapter {{number}}",
     loadingWorld: "Preparing the story...",
+    loadErrorTitle: "Unable to load the story",
+    loadErrorMessage:
+      "Some game assets couldn't be downloaded. Please check your connection and try again.",
+    retryCta: "Try again",
     stageHeading: "{{pov}} — Chapter {{number}}",
     switchPovCta: "Switch POV",
     ourMemories: "Our Memories",

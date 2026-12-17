@@ -127,6 +127,7 @@ export class WorldScene extends Phaser.Scene {
   private currentChapter: ZoneId = 1;
   private isPaused = false;
   private isMuted: boolean;
+  private hasLoadError = false;
 
   constructor(config: GameMountConfig) {
     super(WORLD_SCENE_KEY);
@@ -135,6 +136,13 @@ export class WorldScene extends Phaser.Scene {
   }
 
   public preload(): void {
+    this.hasLoadError = false;
+    this.load.on(
+      Phaser.Loader.Events.FILE_LOAD_ERROR,
+      this.handleFileLoadError,
+      this
+    );
+
     for (const floor of FLOOR_ASSETS) {
       this.load.image(floor.key, floor.url);
     }
@@ -154,6 +162,17 @@ export class WorldScene extends Phaser.Scene {
   }
 
   public create(): void {
+    this.load.off(
+      Phaser.Loader.Events.FILE_LOAD_ERROR,
+      this.handleFileLoadError,
+      this
+    );
+
+    if (this.hasLoadError || !this.areRequiredTexturesLoaded()) {
+      this.mountConfig.callbacks.onLoadFailed?.();
+      return;
+    }
+
     // Camera shows full floor down to WORLD_HEIGHT, while physics bounds keep
     // the player's feet above the bottom HUD controls
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_PLAYABLE_BOTTOM);
@@ -270,8 +289,15 @@ export class WorldScene extends Phaser.Scene {
     this.sound.mute = this.isMuted;
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.load.off(
+        Phaser.Loader.Events.FILE_LOAD_ERROR,
+        this.handleFileLoadError,
+        this
+      );
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
     });
+
+    this.mountConfig.callbacks.onReady?.();
   }
 
   public update(): void {
@@ -365,6 +391,24 @@ export class WorldScene extends Phaser.Scene {
         repeat: -1
       });
     }
+  }
+
+  private handleFileLoadError(): void {
+    this.hasLoadError = true;
+  }
+
+  private areRequiredTexturesLoaded(): boolean {
+    const requiredKeys = [
+      ...FLOOR_ASSETS.map((asset) => asset.key),
+      ...PROP_ASSETS.map((asset) => asset.key),
+      ...DOORWAY_WALLS.map((asset) => asset.key),
+      "player"
+    ];
+
+    return requiredKeys.every(
+      (key) =>
+        this.textures.exists(key) && this.textures.get(key).key !== "__MISSING"
+    );
   }
 
   private handleResize(gameSize: Phaser.Structs.Size): void {

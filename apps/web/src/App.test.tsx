@@ -974,6 +974,7 @@ describe("App", () => {
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
+        await Promise.resolve();
       });
 
       expect(capturedSignal?.aborted).toBe(true);

@@ -51,8 +51,16 @@ export const mountGame = (
         }
       })
       .catch(() => {
-        // Keep the stage mounted without crashing if the engine chunk fails to load
+        if (!isDestroyed) {
+          config.callbacks.onLoadFailed?.();
+        }
       });
+  } else {
+    void Promise.resolve().then(() => {
+      if (!isDestroyed) {
+        config.callbacks.onReady?.();
+      }
+    });
   }
 
   return {
