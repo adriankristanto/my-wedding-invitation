@@ -155,7 +155,7 @@ const PovSelectionScreen = ({
         id="pov-selection-heading"
         className="text-sm leading-snug font-extrabold tracking-[0.26em] text-surface uppercase"
       >
-        <span className="block">{t("game.selectEyebrow")}</span>
+        <span className="block">{t("game.selectEyebrow")}</span>{" "}
         <span className="block">{t("game.selectTitle")}</span>
       </h1>
 
