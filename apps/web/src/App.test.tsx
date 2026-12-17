@@ -860,9 +860,11 @@ describe("App", () => {
       25,
       expect.any(AbortSignal)
     );
-    expect(
-      await screen.findByRole("heading", { name: /josephine’s pov ready/i })
-    ).toBeInTheDocument();
+    const stageHeading = await screen.findByRole("heading", {
+      name: /josephine’s pov ready/i
+    });
+    expect(stageHeading).toBeInTheDocument();
+    expect(stageHeading).toHaveFocus();
     expect(
       screen.getByText(/2 guest companion\(s\) loaded/i)
     ).toBeInTheDocument();
@@ -872,6 +874,7 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: /choose your character storyline/i })
     ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /josephine/i })).toHaveFocus();
   });
 
   it("restores the active POV directly from the ?pov query parameter on reload", async () => {

@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import adrianPovUrl from "../../assets/game/adrian-pov.svg";
 import josephinePovUrl from "../../assets/game/josephine-pov.svg";
@@ -8,6 +8,7 @@ import PillLink from "../PillLink";
 type PovSelectionScreenProps = {
   selectedPov: StoryPov;
   homeTo: string;
+  autoFocusSelected?: boolean;
   onSelectPov: (pov: StoryPov) => void;
   onStart: () => void;
 };
@@ -115,6 +116,7 @@ const POV_OPTIONS: readonly PovOption[] = [
 const PovSelectionScreen = ({
   selectedPov,
   homeTo,
+  autoFocusSelected = false,
   onSelectPov,
   onStart
 }: PovSelectionScreenProps) => {
@@ -123,6 +125,14 @@ const PovSelectionScreen = ({
     adrian: null,
     josephine: null
   });
+  const hasAutoFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (autoFocusSelected && !hasAutoFocusedRef.current) {
+      hasAutoFocusedRef.current = true;
+      radioRefs.current[selectedPov]?.focus();
+    }
+  }, [autoFocusSelected, selectedPov]);
 
   const handleRadioKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,

@@ -19,10 +19,12 @@ const PlayPage = () => {
   const [selectedPov, setSelectedPov] = useState<StoryPov>(
     () => activePov ?? "adrian"
   );
+  const [restoreSelectionFocus, setRestoreSelectionFocus] = useState(false);
 
   const homeTo = `/i/${encodeURIComponent(token)}`;
 
   const handleStart = () => {
+    setRestoreSelectionFocus(true);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("pov", selectedPov);
@@ -34,6 +36,7 @@ const PlayPage = () => {
     if (activePov) {
       setSelectedPov(activePov);
     }
+    setRestoreSelectionFocus(true);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete("pov");
@@ -55,6 +58,7 @@ const PlayPage = () => {
     <PovSelectionScreen
       selectedPov={selectedPov}
       homeTo={homeTo}
+      autoFocusSelected={restoreSelectionFocus}
       onSelectPov={setSelectedPov}
       onStart={handleStart}
     />

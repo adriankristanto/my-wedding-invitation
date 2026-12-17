@@ -30,6 +30,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
   const [chapter, setChapter] = useState(1);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const stageHeadingRef = useRef<HTMLHeadingElement>(null);
   const gameRef = useRef<GameInstance | null>(null);
   const isMutedRef = useRef(isMuted);
 
@@ -99,6 +100,12 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
     };
   }, [pov, guest.name, guestNpcs]);
 
+  useEffect(() => {
+    if (!isLoadingNpcs) {
+      stageHeadingRef.current?.focus();
+    }
+  }, [isLoadingNpcs]);
+
   const povLabel =
     pov === "adrian" ? t("game.adrianPov") : t("game.josephinePov");
 
@@ -122,7 +129,11 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
           </p>
         ) : (
           <div className="w-full max-w-xs rounded-3xl border border-surface/20 bg-ink/85 p-6 shadow-xl">
-            <h1 className="font-display text-2xl text-surface">
+            <h1
+              ref={stageHeadingRef}
+              tabIndex={-1}
+              className="font-display text-2xl text-surface focus:outline-none"
+            >
               {t("game.stagePreviewTitle", { pov: povLabel })}
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-surface/80">
