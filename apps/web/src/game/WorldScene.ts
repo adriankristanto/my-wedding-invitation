@@ -1,7 +1,27 @@
+import { RedThreadEffect } from "./redThread/RedThreadEffect";
+import speechUrl from "../assets/game/story/speech.webp?no-inline";
+import { mapArtwork } from "./memoryArt";
+import promptUrl from "../assets/game/story/prompt.webp?no-inline";
+import adrianUrl from "../assets/game/story/portrait.webp";
+import josephineUrl from "../assets/game/story/partner-josephine.webp";
+import {
+  callY,
+  chooseGuestSpots,
+  guestFootprint,
+  getLandmarks,
+  landmarkDepth,
+  nearestEncounter,
+  partner,
+  getStoryTriggers,
+  type Encounter
+} from "./story";
 import Phaser from "phaser";
 import zone1ArchUrl from "../assets/game/maps/zone-1-arch.webp";
 import zone1FloorUrl from "../assets/game/maps/zone-1-floor.webp";
 import zone1PropsUrl from "../assets/game/maps/zone-1-props.webp";
+import officeArchUrl from "../assets/game/maps/zone-2-adrian-arch.webp?no-inline";
+import officeFloorUrl from "../assets/game/maps/zone-2-adrian-floor.webp?no-inline";
+import officePropsUrl from "../assets/game/maps/zone-2-adrian-props.webp";
 import zone2ArchUrl from "../assets/game/maps/zone-2-arch.webp";
 import zone2FloorUrl from "../assets/game/maps/zone-2-floor.webp";
 import zone2PropsUrl from "../assets/game/maps/zone-2-props.webp";
@@ -14,7 +34,7 @@ import zone5FloorUrl from "../assets/game/maps/zone-5-floor.webp";
 import zone5PropsUrl from "../assets/game/maps/zone-5-props.webp";
 import adrianWalkUrl from "../assets/game/sprites/adrian-walk.webp";
 import josephineWalkUrl from "../assets/game/sprites/josephine-walk.webp";
-import type { Direction, GameMountConfig, MoveVector } from "./types";
+import type { Direction, GameMountConfig, MoveVector, StoryPov } from "./types";
 import {
   getChapterForY,
   getPlayerFrameHitbox,
@@ -27,63 +47,78 @@ import {
   PLAYER_SPAWN,
   PLAYER_SPEED,
   resolveMovementVector,
-  WORLD_COLLIDERS,
+  getWorldLayout,
   WORLD_HEIGHT,
   WORLD_PLAYABLE_BOTTOM,
-  WORLD_PROPS,
   WORLD_WIDTH,
+  type WorldRect,
   ZONE_HEIGHT,
   type ZoneId
 } from "./worldConfig";
 
 export const WORLD_SCENE_KEY = "world";
 
-const FLOOR_ASSETS: readonly { zone: ZoneId; key: string; url: string }[] = [
-  { zone: 1, key: "zone-1-floor", url: zone1FloorUrl },
-  { zone: 2, key: "zone-2-floor", url: zone2FloorUrl },
-  { zone: 3, key: "zone-3-floor", url: zone3FloorUrl },
-  { zone: 4, key: "zone-4-floor", url: zone4FloorUrl },
-  { zone: 5, key: "zone-5-floor", url: zone5FloorUrl }
-];
+function getMap(pov: StoryPov) {
+  const layout = getWorldLayout(pov);
+  const office =
+    pov === "adrian"
+      ? { floor: officeFloorUrl, props: officePropsUrl, arch: officeArchUrl }
+      : { floor: zone2FloorUrl, props: zone2PropsUrl, arch: zone2ArchUrl };
+  const floors: readonly { zone: ZoneId; key: string; url: string }[] = [
+    { zone: 1, key: "zone-1-floor", url: zone1FloorUrl },
+    { zone: 2, key: "zone-2-floor", url: office.floor },
+    { zone: 3, key: "zone-3-floor", url: zone3FloorUrl },
+    { zone: 4, key: "zone-4-floor", url: zone4FloorUrl },
+    { zone: 5, key: "zone-5-floor", url: zone5FloorUrl }
+  ];
 
-const PROP_ASSETS: readonly { zone: ZoneId; key: string; url: string }[] = [
-  { zone: 1, key: "zone-1-props", url: zone1PropsUrl },
-  { zone: 2, key: "zone-2-props", url: zone2PropsUrl },
-  { zone: 3, key: "zone-3-props", url: zone3PropsUrl },
-  { zone: 4, key: "zone-4-props", url: zone4PropsUrl },
-  { zone: 5, key: "zone-5-props", url: zone5PropsUrl }
-];
+  const sheets: readonly { zone: ZoneId; key: string; url: string }[] = [
+    { zone: 1, key: "zone-1-props", url: zone1PropsUrl },
+    { zone: 2, key: "zone-2-props", url: office.props },
+    { zone: 3, key: "zone-3-props", url: zone3PropsUrl },
+    { zone: 4, key: "zone-4-props", url: zone4PropsUrl },
+    { zone: 5, key: "zone-5-props", url: zone5PropsUrl }
+  ];
 
-const DOORWAY_WALLS: readonly {
-  zone: ZoneId;
-  key: string;
-  url: string;
-  worldHeight: number;
-  /** Local Y threshold: player stands in front when shoes are below this, and passes underneath when stepping into the doorway */
-  depthOffsetY: number;
-}[] = [
-  {
-    zone: 1,
-    key: "zone-1-arch",
-    url: zone1ArchUrl,
-    worldHeight: 306.28,
-    depthOffsetY: 285
-  },
-  {
-    zone: 2,
-    key: "zone-2-arch",
-    url: zone2ArchUrl,
-    worldHeight: 539.72,
-    depthOffsetY: 510
-  },
-  {
-    zone: 4,
-    key: "zone-4-arch",
-    url: zone4ArchUrl,
-    worldHeight: 392.51,
-    depthOffsetY: 380
-  }
-];
+  const walls: readonly {
+    zone: ZoneId;
+    key: string;
+    url: string;
+    worldHeight: number;
+    /** Local Y threshold: player stands in front when shoes are below this, and passes underneath when stepping into the doorway */
+    depthOffsetY: number;
+  }[] = [
+    {
+      zone: 1,
+      key: "zone-1-arch",
+      url: zone1ArchUrl,
+      worldHeight: 306.28,
+      // The classroom opening is shorter than the sprite. Draw the lintel
+      // over the player until their head clears its lower edge (texture row 44).
+      depthOffsetY: 44 * MAP_WORLD_PER_TEX + PLAYER_DISPLAY_HEIGHT
+    },
+    {
+      zone: 2,
+      key: "zone-2-arch",
+      url: office.arch,
+      ...layout.officeWall
+    },
+    {
+      zone: 4,
+      key: "zone-4-arch",
+      url: zone4ArchUrl,
+      worldHeight: 392.51,
+      depthOffsetY: 380
+    }
+  ];
+
+  return {
+    ...layout,
+    floors,
+    walls,
+    textures: [...floors, ...sheets, ...walls]
+  };
+}
 
 const IDLE_FRAME: Record<Direction, number> = {
   down: 0,
@@ -116,6 +151,8 @@ const isInteractiveUiFocused = (): boolean => {
 };
 
 export class WorldScene extends Phaser.Scene {
+  private readonly map: ReturnType<typeof getMap>;
+  private readonly landmarks: ReturnType<typeof getLandmarks>;
   private readonly mountConfig: GameMountConfig;
   private player: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody | null =
     null;
@@ -124,13 +161,21 @@ export class WorldScene extends Phaser.Scene {
   private analogVector: MoveVector = { x: 0, y: 0 };
   private facing: Direction = "up";
   private currentChapter: ZoneId = 1;
+  private thread?: RedThreadEffect;
   private isPaused = false;
   private isMuted: boolean;
+  private readonly encounters = new Map<Encounter, Phaser.GameObjects.Image>();
+  private nearby: Encounter | null = null;
+  private readonly pendingNotes: ReturnType<typeof getStoryTriggers>;
+  private hasCalled = false;
   private hasLoadError = false;
 
   constructor(config: GameMountConfig) {
     super(WORLD_SCENE_KEY);
     this.mountConfig = config;
+    this.map = getMap(config.pov);
+    this.pendingNotes = getStoryTriggers(config.pov, this.map.props);
+    this.landmarks = getLandmarks(config.pov);
     this.isMuted = config.isMuted;
   }
 
@@ -142,15 +187,19 @@ export class WorldScene extends Phaser.Scene {
       this
     );
 
-    for (const floor of FLOOR_ASSETS) {
-      this.load.image(floor.key, floor.url);
+    for (const { key, url } of this.map.textures) {
+      this.load.image(key, url);
     }
-    for (const propSheet of PROP_ASSETS) {
-      this.load.image(propSheet.key, propSheet.url);
+
+    for (const { id } of this.landmarks) {
+      this.load.image(id, mapArtwork(id, this.mountConfig.pov));
     }
-    for (const wall of DOORWAY_WALLS) {
-      this.load.image(wall.key, wall.url);
-    }
+    this.load.image("prompt", promptUrl);
+    if (this.mountConfig.guestNpcs.length) this.load.image("speech", speechUrl);
+    this.load.image(
+      "partner",
+      this.mountConfig.pov === "adrian" ? josephineUrl : adrianUrl
+    );
 
     const spriteUrl =
       this.mountConfig.pov === "adrian" ? adrianWalkUrl : josephineWalkUrl;
@@ -177,7 +226,7 @@ export class WorldScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_PLAYABLE_BOTTOM);
 
     // 1. Floor + wall base layer (depth 0)
-    for (const floor of FLOOR_ASSETS) {
+    for (const floor of this.map.floors) {
       this.add
         .image(0, getZoneTopY(floor.zone), floor.key)
         .setOrigin(0, 0)
@@ -186,7 +235,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     // 2. Y-sorted 2.5D furniture props (sliced from the 5 zone prop sheets)
-    for (const prop of WORLD_PROPS) {
+    for (const prop of this.map.props) {
       const sheetKey = `zone-${prop.zone}-props`;
       const texture = this.textures.get(sheetKey);
       if (!texture.has(prop.id)) {
@@ -214,7 +263,7 @@ export class WorldScene extends Phaser.Scene {
 
     // 3. Doorway wall layers — player stands in front of walls in the room,
     //    then smoothly passes underneath the doorframe once stepping into the opening
-    for (const wall of DOORWAY_WALLS) {
+    for (const wall of this.map.walls) {
       const topY = getZoneTopY(wall.zone);
       this.add
         .image(0, topY, wall.key)
@@ -225,15 +274,8 @@ export class WorldScene extends Phaser.Scene {
 
     // 4. Static Arcade Physics obstacle boxes
     const obstacles = this.physics.add.staticGroup();
-    for (const rect of WORLD_COLLIDERS) {
-      const zone = this.add.zone(
-        rect.x + rect.width / 2,
-        rect.y + rect.height / 2,
-        rect.width,
-        rect.height
-      );
-      this.physics.add.existing(zone, true);
-      obstacles.add(zone);
+    for (const rect of this.map.colliders) {
+      this.addObstacle(obstacles, rect);
     }
 
     // 5. Player sprite with tight shoe-level hitbox for 2.5D depth
@@ -255,6 +297,9 @@ export class WorldScene extends Phaser.Scene {
     this.player.setDepth(this.player.body.bottom);
 
     this.physics.add.collider(this.player, obstacles);
+
+    this.addStory(this.player, obstacles);
+    this.thread = new RedThreadEffect(this);
 
     // 6. Keyboard controls (Arrows + WASD; enableCapture=false so UI navigation stays intact)
     if (this.input.keyboard) {
@@ -293,7 +338,7 @@ export class WorldScene extends Phaser.Scene {
     this.mountConfig.callbacks.onReady?.();
   }
 
-  public update(): void {
+  public update(_time: number, delta: number): void {
     if (!this.player) return;
 
     if (this.isPaused) {
@@ -344,14 +389,160 @@ export class WorldScene extends Phaser.Scene {
       this.currentChapter = nextChapter;
       this.mountConfig.callbacks.onChapterChanged?.(nextChapter);
     }
+    this.checkStory(this.player.body.center.x, this.player.body.bottom);
+    this.thread?.update(
+      delta,
+      { x: this.player.x, y: this.player.y },
+      nextChapter,
+      this.nearby?.target.kind === "proposal"
+    );
+  }
+
+  private addObstacle(
+    obstacles: Phaser.Physics.Arcade.StaticGroup,
+    rect: WorldRect
+  ): void {
+    const zone = this.add.zone(
+      rect.x + rect.width / 2,
+      rect.y + rect.height / 2,
+      rect.width,
+      rect.height
+    );
+    this.physics.add.existing(zone, true);
+    obstacles.add(zone);
+  }
+
+  private addStory(
+    player: Phaser.Physics.Arcade.Sprite,
+    obstacles: Phaser.Physics.Arcade.StaticGroup
+  ): void {
+    for (const landmark of this.landmarks) {
+      const { id, zone, x, y, width } = landmark;
+      const worldY = getZoneTopY(zone) + y;
+      const item = this.add.image(x, worldY, id);
+      item.setScale(width / item.width);
+      item.setDepth(
+        landmarkDepth(landmark, item.displayHeight, this.map.props)
+      );
+      if (this.mountConfig.collected.includes(id)) continue;
+      this.float(item);
+      this.encounters.set(
+        { x, y: worldY, radius: 240, target: { kind: "collectible", id } },
+        item
+      );
+    }
+
+    const { x, y } = partner;
+    const partnerSprite = this.add
+      .image(x, y, "partner")
+      .setOrigin(0.5, 1)
+      .setDepth(y);
+    partnerSprite.setScale(300 / partnerSprite.height);
+    // Leave space between the sprites for the wedding mark.
+    const meetingPoint = this.add.zone(x, y + 135, 130, 400);
+    this.physics.add.existing(meetingPoint, true);
+    this.physics.add.collider(player, meetingPoint);
+    const prompt = this.add.image(x, y - 350, "prompt").setDepth(y + 1);
+    this.float(prompt);
+    this.encounters.set(
+      { x, y, radius: 255, target: { kind: "proposal" } },
+      partnerSprite
+    );
+
+    // Preserve side approaches while making the central stopping point interactive.
+    this.encounters.set(
+      { x, y: y + 310, radius: 120, target: { kind: "proposal" } },
+      partnerSprite
+    );
+
+    // Optional avatars decode independently. One broken image cannot delay
+    // the map or cause a load error. Detach listeners on scene shutdown.
+    const guestSpots = chooseGuestSpots();
+    this.mountConfig.guestNpcs.forEach((src, index) => {
+      const spot = guestSpots[index];
+      if (!spot) return;
+      const image = new Image(142, 384);
+      image.onload = () => {
+        const key = "guest-" + index;
+        if (!this.textures.addImage(key, image)) return;
+        this.addObstacle(obstacles, guestFootprint(spot));
+        const avatar = this.add
+          .image(spot.x, spot.y, key)
+          .setOrigin(0.5, 1)
+          .setDisplaySize(100, 270)
+          .setDepth(spot.y);
+        this.add.image(spot.x, spot.y - 300, "speech").setDepth(spot.y + 1);
+        this.encounters.set(
+          { ...spot, radius: 164, target: { kind: "npc", index } },
+          avatar
+        );
+      };
+      const detach = () => {
+        image.onload = null;
+      };
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, detach);
+      this.events.once(Phaser.Scenes.Events.DESTROY, detach);
+      image.src = src;
+    });
+  }
+
+  private float(image: Phaser.GameObjects.Image): void {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    this.tweens.add({
+      targets: image,
+      y: image.y - 18,
+      duration: 950,
+      ease: "Sine.easeInOut",
+      yoyo: true,
+      repeat: -1
+    });
+  }
+
+  private checkStory(x: number, y: number): void {
+    for (let i = this.pendingNotes.length - 1; i >= 0; i--) {
+      const trigger = this.pendingNotes[i];
+      if (!trigger || y > trigger.y) continue;
+      this.pendingNotes.splice(i, 1);
+      for (const id of trigger.ids)
+        this.mountConfig.callbacks.onLoreUnlocked?.(id);
+    }
+    if (!this.hasCalled && y <= callY) {
+      this.hasCalled = true;
+      this.mountConfig.callbacks.onInteract?.({ kind: "video-call" });
+      return;
+    }
+    const nearest = nearestEncounter(this.encounters.keys(), x, y);
+    if (nearest !== this.nearby) {
+      this.nearby = nearest;
+      this.mountConfig.callbacks.onInteractionChanged?.(
+        nearest?.target ?? null
+      );
+    }
+  }
+
+  public triggerInteract(): void {
+    if (this.isPaused || !this.nearby) return;
+    const encounter = this.nearby;
+    if (encounter.target.kind === "collectible") {
+      const item = this.encounters.get(encounter);
+      if (item) {
+        this.tweens.killTweensOf(item);
+        item.setY(encounter.y);
+      }
+      this.encounters.delete(encounter);
+      this.nearby = null;
+      this.mountConfig.callbacks.onInteractionChanged?.(null);
+    }
+    this.mountConfig.callbacks.onInteract?.(encounter.target);
   }
 
   public setMoveVector(vector: MoveVector): void {
-    this.analogVector = vector;
+    if (!this.isPaused) this.analogVector = vector;
   }
 
   public setPaused(paused: boolean): void {
     this.isPaused = paused;
+    this.input?.keyboard?.resetKeys();
     if (paused) {
       this.analogVector = { x: 0, y: 0 };
       this.stopPlayerMotion();
@@ -392,9 +583,10 @@ export class WorldScene extends Phaser.Scene {
 
   private areRequiredTexturesLoaded(): boolean {
     const requiredKeys = [
-      ...FLOOR_ASSETS.map((asset) => asset.key),
-      ...PROP_ASSETS.map((asset) => asset.key),
-      ...DOORWAY_WALLS.map((asset) => asset.key),
+      ...this.map.textures.map((asset) => asset.key),
+      "partner",
+      "prompt",
+      ...this.landmarks.map(({ id }) => id),
       "player"
     ];
 

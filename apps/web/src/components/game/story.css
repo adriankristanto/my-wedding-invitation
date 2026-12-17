@@ -1,0 +1,77 @@
+@reference "../../index.css";
+
+.call-messages {
+  @apply absolute right-[4%] bottom-[7%] flex max-w-[57%] flex-col items-end text-[clamp(9px,2.6vw,12px)] font-semibold text-ink;
+}
+/* Grow each row from zero so a delayed reply reserves no space.
+   The bottom anchor pushes older bubbles up, including wrapped lines. */
+.call-messages li {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.call-messages li > div {
+  min-height: 0;
+}
+.call-messages span {
+  @apply mt-2 block rounded-lg px-2 py-1 shadow-md;
+}
+
+.ending-heart {
+  filter: drop-shadow(0 0 10px #ffffff55);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .receive-call {
+    animation: call-glow 1.6s ease-in-out infinite;
+  }
+  .ending-heart {
+    animation: heartbeat 2s ease-in-out infinite;
+  }
+  .call-messages li {
+    animation: message-in 0.35s ease-out backwards;
+  }
+  .story-wave {
+    animation: wave 0.85s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes message-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(var(--entrance, -70%));
+  }
+}
+@keyframes wave {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+@keyframes call-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 4px 1px #50ca4033;
+  }
+  50% {
+    box-shadow: 0 0 14px 5px #50ca4099;
+  }
+}
+@keyframes heartbeat {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px #ffffff22);
+  }
+  50% {
+    transform: scale(1.04);
+    filter: drop-shadow(0 0 14px #ffffff99);
+  }
+}

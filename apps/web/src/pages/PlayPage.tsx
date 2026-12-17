@@ -48,6 +48,7 @@ const PlayPage = () => {
   if (activePov !== null) {
     return (
       <GameStage
+        key={JSON.stringify([token, activePov])}
         pov={activePov}
         homeTo={homeTo}
         onSwitchPov={handleSwitchPov}

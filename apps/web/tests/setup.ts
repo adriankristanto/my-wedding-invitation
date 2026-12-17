@@ -55,3 +55,12 @@ afterEach(async () => {
   useAudioStore.getState().reset();
   await i18n.changeLanguage("en");
 });
+
+// jsdom does not implement the native top layer. Keep dialog visibility
+// observable by role here and exercise focus trapping in real browsers.
+HTMLDialogElement.prototype.showModal ??= function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function () {
+  this.open = false;
+};

@@ -1,3 +1,4 @@
+import { useMemories } from "../../stores/useMemories";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -63,8 +64,182 @@ describe("GameStage lifecycle (ADR 0003)", () => {
   });
 
   afterEach(() => {
+    useMemories.setState({ found: [], read: [] });
+    localStorage.removeItem("wedding.discoveries.v1");
+    localStorage.removeItem("wedding.readNotes.v1");
     useAudioStore.getState().reset();
     vi.restoreAllMocks();
+  });
+
+  it("pauses for encounters, resumes on close and carries anonymous discoveries between POVs", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({
+      characters: [
+        {
+          name: "Guest One",
+          customisations: null,
+          wishMessage: "Congratulations!"
+        }
+      ]
+    });
+    const pause = vi.fn(),
+      resume = vi.fn();
+    const original = mountGameModule.mountGame;
+    const mount = vi
+      .spyOn(mountGameModule, "mountGame")
+      .mockImplementation((container, config) => ({
+        ...original(container, config),
+        pause,
+        resume
+      }));
+    const first = renderGameStage("adrian");
+    await screen.findByRole("heading", { name: /adrian’s pov/i });
+    const config = mount.mock.calls[0]?.[1];
+    expect(config?.guestNpcs[0]).toMatch(/^data:image\/svg/);
+    expect(JSON.stringify(config)).not.toMatch(
+      /Guest One|valid-token|Congratulations/
+    );
+    act(() => {
+      config?.callbacks.onLoreUnlocked?.("littleMemories");
+      config?.callbacks.onInteract?.({ kind: "collectible", id: "camera" });
+    });
+    expect(screen.getByText(/found 01\/06/i)).toBeVisible();
+    expect(pause).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText(/click anywhere/i));
+    expect(resume).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /our memories/i }));
+    expect(screen.getAllByText("Memory to Unlock")).toHaveLength(4);
+    expect(screen.getByText("Secret")).toBeVisible();
+    expect(screen.queryByRole("img", { name: /laptop/i })).toBeNull();
+    expect(screen.getByRole("img", { name: /camera/i })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /camera/i }));
+    expect(screen.getByText("First Encounter")).toBeVisible();
+    expect(
+      screen.getByText(/It all began with an ordinary encounter/)
+    ).toBeVisible();
+    fireEvent.click(screen.getByText("Story notes"));
+    expect(screen.getByText("1/10")).toBeVisible();
+    expect(screen.queryByText("Grade X")).toBeNull();
+    expect(screen.getByText("New")).toBeVisible();
+    fireEvent.click(screen.getByText("Little Memories"));
+    expect(screen.getByText(/Josephine remembers/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Josephine" }));
+    expect(screen.getByText(/I'd hurt my leg/)).toBeVisible();
+    fireEvent.click(screen.getByText("Back"));
+    expect(screen.queryByText("New")).toBeNull();
+    expect(localStorage.getItem("wedding.readNotes.v1")).toBe(
+      JSON.stringify(["littleMemories"])
+    );
+    fireEvent.click(screen.getByText("Little Memories"));
+    expect(screen.getByText(/Josephine remembers/)).toBeVisible();
+    fireEvent.click(screen.getByText("Wishes"));
+    fireEvent.click(screen.getByText("Guest One"));
+    expect(screen.getByText("Congratulations!")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(
+      JSON.parse(localStorage.getItem("wedding.discoveries.v1") ?? "null")
+    ).toEqual(["littleMemories", "camera"]);
+    first.unmount();
+    act(() =>
+      config?.callbacks.onInteract?.({ kind: "collectible", id: "car" })
+    );
+    renderGameStage("josephine");
+    await screen.findByRole("heading", { name: /josephine’s pov/i });
+    const second = mount.mock.calls[1]?.[1];
+    expect(second?.collected).toEqual(["camera"]);
+    expect(second?.guestNpcs).toEqual(config?.guestNpcs);
+    act(() => second?.callbacks.onInteract?.({ kind: "npc", index: 0 }));
+    expect(screen.getByRole("dialog", { name: "Guest One" })).toHaveTextContent(
+      "Congratulations!"
+    );
+    fireEvent.click(screen.getByText("Click to continue", { exact: false }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("counts discoveries separately from story notes and permanent card numbers", async () => {
+    useMemories.setState({ found: ["kiss", "gradeX"] });
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("button", { name: "Our Memories" });
+    const config = mount.mock.calls[0]?.[1];
+    act(() =>
+      config?.callbacks.onInteract?.({ kind: "collectible", id: "car" })
+    );
+    expect(screen.getByText("Found 02/06")).toBeVisible();
+    fireEvent.click(screen.getByText(/click anywhere/i));
+    fireEvent.click(screen.getByRole("button", { name: "Our Memories" }));
+    fireEvent.click(screen.getByRole("button", { name: /red car/i }));
+    expect(screen.getByText("03/06")).toBeVisible();
+    expect(screen.getByText(/car park of the hotel/)).toBeVisible();
+  });
+
+  it("uses a greeting only in dialogue when an avatar has no wish", async () => {
+    const guest = {
+      name: "Guest One",
+      customisations: { skinTone: "peach" },
+      wishMessage: null
+    };
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({
+      characters: [guest]
+    });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("button", { name: "Our Memories" });
+    act(() =>
+      mount.mock.calls[0]?.[1].callbacks.onInteract?.({ kind: "npc", index: 0 })
+    );
+    expect(screen.getByText("Congratulations!")).toBeVisible();
+    fireEvent.click(screen.getByText(/click to continue/i));
+    fireEvent.click(screen.getByRole("button", { name: "Our Memories" }));
+    fireEvent.click(screen.getByText("Wishes"));
+    expect(screen.queryByText("Guest One")).toBeNull();
+    expect(guest.wishMessage).toBeNull();
+  });
+
+  it("confirms leaving for RSVP and lets guests resume the same game", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    const rsvp = await screen.findByRole("button", { name: "RSVP" });
+    fireEvent.click(rsvp);
+    expect(screen.getByText(/wish to leave the game/i)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Go to RSVP page" })
+    ).toHaveAttribute("href", "/i/valid-token/details#rsvp");
+    fireEvent.click(screen.getByRole("button", { name: "Back to the game" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(rsvp).toBeVisible();
+    expect(mount).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows an empty collection to finish the call, see the proposal and reach RSVP", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("heading", { name: /josephine’s pov/i });
+    const config = mount.mock.calls[0]?.[1];
+    expect(config?.collected).toEqual([]);
+    act(() => config?.callbacks.onInteract?.({ kind: "video-call" }));
+    expect(useMemories.getState().found).not.toContain("twoNewYears");
+    fireEvent.click(screen.getByText("Receive"));
+    expect(useMemories.getState().found).toContain("twoNewYears");
+    const messages = screen.getAllByRole("listitem");
+    expect(messages.map((message) => message.textContent)).toEqual([
+      "Swiss is so beautiful!",
+      "Wish you were here too! 🇨🇭",
+      "Hi, how is Swiss?",
+      "So jealous! Take me there!"
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "End call" }));
+    act(() => config?.callbacks.onInteract?.({ kind: "proposal" }));
+    fireEvent.click(screen.getByText(/will you marry me/i));
+    expect(screen.getByRole("link", { name: /RSVP now/i })).toHaveAttribute(
+      "href",
+      "/i/valid-token/details#rsvp"
+    );
+    fireEvent.click(screen.getByText("Back to the game"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("mounts the game, syncs mute changes without remounting, and calls destroy on unmount", async () => {
@@ -142,7 +317,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       expect.any(HTMLElement),
       expect.objectContaining({
         pov: "adrian",
-        guestName: "Alice & Bob",
+        collected: expect.any(Array),
         guestNpcs: []
       })
     );
@@ -300,8 +475,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     act(() => {
       capturedCallbacks?.onInteractionChanged?.({
         id: "camera",
-        kind: "collectible",
-        label: "Camera"
+        kind: "collectible"
       });
     });
     const activeInteractButton = screen.getByRole("button", {

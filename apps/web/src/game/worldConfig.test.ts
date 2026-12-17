@@ -6,15 +6,18 @@ import {
   isDatingChapter,
   MAP_TEX_HEIGHT,
   MAP_TEX_WIDTH,
+  MAP_WORLD_PER_TEX,
+  PLAYER_DISPLAY_WIDTH,
+  PLAYER_DISPLAY_HEIGHT,
+  PLAYER_HITBOX_BOTTOM_INSET,
   PLAYER_HITBOX_HEIGHT,
   PLAYER_HITBOX_WIDTH,
   PLAYER_SPAWN,
   PLAYER_SPEED,
   resolveMovementVector,
-  WORLD_COLLIDERS,
+  getWorldLayout,
   WORLD_HEIGHT,
   WORLD_PLAYABLE_BOTTOM,
-  WORLD_PROPS,
   WORLD_WIDTH,
   ZONE_HEIGHT,
   type WorldRect
@@ -110,7 +113,9 @@ describe("worldConfig", () => {
     );
     expect(fullUpLeft.facing).toBe("up");
   });
-
+});
+describe.each(["adrian", "josephine"] as const)("%s world layout", (pov) => {
+  const { colliders, props } = getWorldLayout(pov);
   it("places the player spawn shoe footprint inside playable bounds and clear of all colliders", () => {
     const playerFootBox = getPlayerWorldFootprint(
       PLAYER_SPAWN.x,
@@ -125,7 +130,7 @@ describe("worldConfig", () => {
     expect(playerFootBox.width).toBe(PLAYER_HITBOX_WIDTH);
     expect(playerFootBox.height).toBe(PLAYER_HITBOX_HEIGHT);
 
-    for (const collider of WORLD_COLLIDERS) {
+    for (const collider of colliders) {
       expect(rectsOverlap(playerFootBox, collider)).toBe(false);
     }
   });
@@ -139,13 +144,36 @@ describe("worldConfig", () => {
       height: WORLD_HEIGHT - 600
     };
 
-    for (const collider of WORLD_COLLIDERS) {
+    for (const collider of colliders) {
       expect(rectsOverlap(centralCorridor, collider)).toBe(false);
     }
   });
 
+  it.each([
+    { zone: 1, left: 442.5, right: 637.5, height: 306 },
+    { zone: 2, left: 444, right: 636, height: 461 }
+  ] as const)(
+    "keeps the whole sprite inside both edges of the chapter $zone doorway",
+    ({ zone, left, right, height }) => {
+      // Test the actual shoe footprint one unit beyond either legal edge.
+      const y = getZoneTopY(zone);
+      for (const center of [
+        left + PLAYER_DISPLAY_WIDTH / 2 - 1,
+        right - PLAYER_DISPLAY_WIDTH / 2 + 1
+      ]) {
+        for (const bottom of [PLAYER_HITBOX_HEIGHT, height]) {
+          const feet = getPlayerWorldFootprint(
+            center,
+            y + bottom - PLAYER_DISPLAY_HEIGHT / 2 + PLAYER_HITBOX_BOTTOM_INSET
+          );
+          expect(colliders.some((rect) => rectsOverlap(feet, rect))).toBe(true);
+        }
+      }
+    }
+  );
+
   it("keeps every prop slice within its 720x1280 texture bounds and world height", () => {
-    for (const prop of WORLD_PROPS) {
+    for (const prop of props) {
       expect(prop.tex.x).toBeGreaterThanOrEqual(0);
       expect(prop.tex.y).toBeGreaterThanOrEqual(0);
       expect(prop.tex.x + prop.tex.width).toBeLessThanOrEqual(MAP_TEX_WIDTH);
@@ -156,4 +184,37 @@ describe("worldConfig", () => {
       );
     }
   });
+});
+
+describe("table clearance", () => {
+  it.each([
+    { pov: "adrian", id: "z1-desk-l1", side: "right", feetY: 990 },
+    { pov: "adrian", id: "z2-office-r2", side: "left", feetY: 1240 },
+    { pov: "josephine", id: "z2-drafting-table", side: "left", feetY: 960 },
+    { pov: "josephine", id: "z2-big-desk", side: "right", feetY: 1590 },
+    { pov: "josephine", id: "z2-coding-desk", side: "left", feetY: 1690 },
+    { pov: "josephine", id: "z5-table-left-long", side: "right", feetY: 1020 }
+  ] as const)(
+    "stops the sprite at the aisle edge of $id",
+    ({ pov, id, side, feetY }) => {
+      const { props, colliders } = getWorldLayout(pov);
+      const table = props.find((prop) => prop.id === id);
+      if (!table) throw new Error("Missing table " + id);
+      const { x, width } = table.tex;
+      const direction = side === "left" ? 1 : -1;
+      const edge = (side === "left" ? x : x + width) * MAP_WORLD_PER_TEX;
+      const center = edge - (direction * PLAYER_DISPLAY_WIDTH) / 2;
+      const y =
+        getZoneTopY(table.zone) +
+        feetY -
+        PLAYER_DISPLAY_HEIGHT / 2 +
+        PLAYER_HITBOX_BOTTOM_INSET;
+      const blocked = (playerX: number) =>
+        colliders.some((rect) =>
+          rectsOverlap(getPlayerWorldFootprint(playerX, y), rect)
+        );
+      expect(blocked(center - direction)).toBe(false);
+      expect(blocked(center + direction)).toBe(true);
+    }
+  );
 });

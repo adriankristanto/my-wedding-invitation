@@ -50,7 +50,7 @@ export const bootPhaserGame = (
       getScene()?.setMoveVector(vector);
     },
     triggerInteract() {
-      // Wired to nearby collectibles / NPCs / partner in Slice 4.3
+      getScene()?.triggerInteract();
     },
     setMuted(isMuted: boolean) {
       getScene()?.setMuted(isMuted);

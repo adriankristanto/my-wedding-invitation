@@ -868,10 +868,11 @@ describe("App", () => {
     const gameContainer = container.querySelector('[data-game-mounted="true"]');
     expect(gameContainer).toBeInTheDocument();
     expect(gameContainer).toHaveAttribute("data-game-pov", "josephine");
-    expect(screen.getByRole("link", { name: /^rsvp$/i })).toHaveAttribute(
-      "href",
-      "/i/valid-token/details#rsvp"
-    );
+    await user.click(screen.getByRole("button", { name: /^rsvp$/i }));
+    expect(
+      screen.getByRole("link", { name: /go to rsvp page/i })
+    ).toHaveAttribute("href", "/i/valid-token/details#rsvp");
+    await user.click(screen.getByRole("button", { name: /back to the game/i }));
     expect(
       screen.getByRole("button", { name: /no interaction/i })
     ).toBeDisabled();

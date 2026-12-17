@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { useMemories } from "../../stores/useMemories";
+import { FoundMemory } from "../game/StoryDialog";
+import kiss from "../../assets/game/story/kiss.webp";
 import { useTranslation } from "react-i18next";
 import saveTheDateUrl from "../../assets/details/save-the-date.webp";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
@@ -7,6 +11,8 @@ import CountdownTimer from "./CountdownTimer";
 const SaveTheDateSection = () => {
   const { t } = useTranslation();
 
+  const found = useMemories((state) => state.found.includes("kiss"));
+  const [showSecret, setShowSecret] = useState(false);
   return (
     <section
       aria-labelledby="save-the-date-heading"
@@ -52,7 +58,30 @@ const SaveTheDateSection = () => {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-ink to-transparent"
         />
+
+        <button
+          type="button"
+          disabled={found}
+          className="absolute top-[12%] right-[8%] min-h-11 w-[23%] rounded-full enabled:cursor-pointer"
+          onClick={() => {
+            useMemories.getState().unlock("kiss");
+            setShowSecret(true);
+          }}
+        >
+          <img
+            className={
+              found
+                ? undefined
+                : "motion-safe:animate-[memory-float_950ms_ease-in-out_infinite_alternate]"
+            }
+            src={kiss}
+            alt={t("game.kiss")}
+          />
+        </button>
       </div>
+      {showSecret && (
+        <FoundMemory id="kiss" onClose={() => setShowSecret(false)} />
+      )}
     </section>
   );
 };

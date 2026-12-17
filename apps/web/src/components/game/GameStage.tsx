@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
@@ -13,9 +19,16 @@ import type {
   MoveVector,
   StoryPov
 } from "../../game/types";
+import { memories, MAX_GAME_GUESTS } from "../../game/story";
+import { useMemories } from "../../stores/useMemories";
+import { GuestAvatar } from "./GuestAvatar";
+import { avatarImageUrls } from "./avatarImageUrls";
+import { FoundMemory } from "./StoryDialog";
+import { MemoriesDialog } from "./MemoriesDialog";
+import { GuestDialog, VideoCall, Proposal, QuitDialog } from "./StoryScenes";
 import GameHud from "./GameHud";
 
-const MAX_GAME_GUESTS = 25;
+type Overlay = InteractionTarget | { kind: "memories" } | { kind: "quit" };
 const NPC_FETCH_TIMEOUT_MS = 5000;
 
 type GameStageProps = {
@@ -45,6 +58,8 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
   const [activeInteraction, setActiveInteraction] =
     useState<InteractionTarget | null>(null);
 
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const avatarsRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
   const gameRef = useRef<GameInstance | null>(null);
@@ -103,15 +118,17 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || guestNpcs === null) return;
+    if (!container || guestNpcs === null || !avatarsRef.current) return;
 
     let isActive = true;
     const currentMountKey = `${token}:${pov}:${mountAttempt}`;
 
     const instance = mountGame(container, {
       pov,
-      guestName: guest.name,
-      guestNpcs,
+      guestNpcs: avatarImageUrls(avatarsRef.current),
+      collected: memories.filter((id) =>
+        useMemories.getState().found.includes(id)
+      ),
       isMuted: isMutedRef.current,
       callbacks: {
         onReady: () => {
@@ -124,8 +141,21 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
             setEngineState({ key: currentMountKey, status: "error", reason });
           }
         },
-        onChapterChanged: (nextChapter) => setChapter(nextChapter),
-        onInteractionChanged: (target) => setActiveInteraction(target)
+        onChapterChanged: (nextChapter) => {
+          if (isActive) setChapter(nextChapter);
+        },
+        onInteractionChanged: (target) => {
+          if (isActive) setActiveInteraction(target);
+        },
+        onLoreUnlocked: (id) => {
+          if (isActive) useMemories.getState().unlock(id);
+        },
+        onInteract: (target) => {
+          if (!isActive) return;
+          if (target.kind === "collectible")
+            useMemories.getState().unlock(target.id);
+          setOverlay(target);
+        }
       }
     });
     gameRef.current = instance;
@@ -137,7 +167,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
         gameRef.current = null;
       }
     };
-  }, [token, pov, guest.name, guestNpcs, mountAttempt]);
+  }, [token, pov, guestNpcs, mountAttempt]);
 
   useEffect(() => {
     if (!isEngineReady) return;
@@ -153,6 +183,40 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
     }
   }, [isEngineReady]);
 
+  useLayoutEffect(() => {
+    if (!isEngineReady || !overlay) return;
+    const instance = gameRef.current;
+    instance?.pause();
+    return () => instance?.resume();
+  }, [overlay, isEngineReady]);
+
+  useEffect(() => {
+    if (!isEngineReady || overlay) return;
+    const interact = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.defaultPrevented
+      )
+        return;
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest(
+          "input,textarea,select,[contenteditable],dialog,[role=menu]"
+        )
+      )
+        return;
+      if (event.code === "KeyE") gameRef.current?.triggerInteract();
+    };
+    window.addEventListener("keydown", interact);
+    return () => window.removeEventListener("keydown", interact);
+  }, [isEngineReady, overlay]);
+
+  const close = () => setOverlay(null);
+  const speaker =
+    overlay?.kind === "npc" ? guestNpcs?.[overlay.index] : undefined;
   const handleMoveVectorChange = useCallback((vector: MoveVector) => {
     gameRef.current?.setMoveVector(vector);
   }, []);
@@ -179,6 +243,11 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
 
   return (
     <div className="relative mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-md flex-col overflow-hidden bg-night text-surface">
+      <div hidden ref={avatarsRef}>
+        {guestNpcs?.map((npc, index) => (
+          <GuestAvatar key={index} guest={npc} />
+        ))}
+      </div>
       {/* Dedicated Canvas Mount Container (ADR 0003) — Phaser owns its children */}
       <div
         ref={containerRef}
@@ -270,11 +339,36 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
           <GameHud
             chapter={chapter}
             activeInteraction={activeInteraction}
-            rsvpTo={rsvpTo}
+            paused={overlay !== null}
+            onMemories={() => setOverlay({ kind: "memories" })}
+            onQuit={() => setOverlay({ kind: "quit" })}
             onMoveVectorChange={handleMoveVectorChange}
             onInteract={handleInteract}
             onSwitchPov={onSwitchPov}
           />
+          {overlay?.kind === "collectible" && (
+            <FoundMemory id={overlay.id} onClose={close} />
+          )}
+          {overlay?.kind === "memories" && (
+            <MemoriesDialog
+              pov={pov}
+              guests={guestNpcs ?? []}
+              onClose={close}
+            />
+          )}
+          {overlay?.kind === "quit" && (
+            <QuitDialog rsvpTo={rsvpTo} onClose={close} />
+          )}
+          {overlay?.kind === "video-call" && (
+            <VideoCall
+              onReceive={() => useMemories.getState().unlock("twoNewYears")}
+              onClose={close}
+            />
+          )}
+          {overlay?.kind === "proposal" && (
+            <Proposal rsvpTo={rsvpTo} onClose={close} />
+          )}
+          {speaker && <GuestDialog guest={speaker} onClose={close} />}
         </>
       )}
     </div>

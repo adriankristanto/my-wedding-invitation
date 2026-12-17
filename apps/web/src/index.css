@@ -46,3 +46,9 @@
 .animate-avatar-shelf {
   animation: avatar-shelf-scroll 26s linear infinite;
 }
+
+@keyframes memory-float {
+  to {
+    transform: translateY(-0.4375rem);
+  }
+}
