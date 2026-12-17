@@ -254,7 +254,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       await screen.findByRole("heading", { name: /adrian’s pov — chapter 1/i })
     ).toBeInTheDocument();
 
-    const chapterBanner = screen.getByText(/chapter 1/i);
+    const chapterBanner = screen.getByText(/^chapter 1$/i);
     expect(chapterBanner).toHaveAttribute("data-dating", "false");
 
     // Dragging the analog joystick upward and releasing emits normalized vectors
@@ -282,7 +282,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     act(() => {
       capturedCallbacks?.onChapterChanged?.(3);
     });
-    expect(screen.getByText(/chapter 3/i)).toHaveAttribute(
+    expect(screen.getByText(/^chapter 3$/i)).toHaveAttribute(
       "data-dating",
       "true"
     );
