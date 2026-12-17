@@ -421,4 +421,56 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       screen.getByRole("link", { name: /back to invitation/i })
     ).toHaveAttribute("href", "/i/valid-token");
   });
+
+  it("times out a hanging asset load and ignores late onReady callbacks", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+
+    const bootModule = await import("../../game/bootPhaserGame");
+    const destroySpy = vi.fn();
+    let lateOnReady: (() => void) | undefined;
+
+    vi.spyOn(bootModule, "bootPhaserGame").mockImplementation(
+      (_container, config) => {
+        lateOnReady = config.callbacks.onReady;
+        return {
+          pause() {},
+          resume() {},
+          setMoveVector() {},
+          triggerInteract() {},
+          setMuted() {},
+          destroy: destroySpy
+        };
+      }
+    );
+
+    vi.useFakeTimers();
+    try {
+      renderGameStage("adrian");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText(/preparing the story/i)).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+
+      expect(destroySpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /some game assets couldn't be downloaded/i
+      );
+
+      // A late onReady firing after the timeout must never override the error state
+      act(() => {
+        lateOnReady?.();
+      });
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("group", { name: /movement controls/i })
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -34,12 +34,7 @@ type EngineLoadState =
   | { key: string; status: "ready" }
   | { key: string; status: "error"; reason: GameLoadError };
 
-const GameStage = ({
-  pov,
-  homeTo,
-  onSwitchPov,
-  onReload
-}: GameStageProps) => {
+const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
   const isMuted = useAudioStore((state) => state.isMuted);

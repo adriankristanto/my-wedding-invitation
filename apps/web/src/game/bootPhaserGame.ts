@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import type { GameInstance, GameMountConfig, MoveVector } from "./types";
 import { WORLD_SCENE_KEY, WorldScene } from "./WorldScene";
 
+const ASSET_LOAD_TIMEOUT_MS = 15_000;
+
 export const bootPhaserGame = (
   container: HTMLElement,
   config: GameMountConfig
@@ -13,6 +15,9 @@ export const bootPhaserGame = (
     type: Phaser.AUTO,
     parent: container,
     backgroundColor: "#10111d",
+    loader: {
+      timeout: ASSET_LOAD_TIMEOUT_MS
+    },
     scale: {
       mode: Phaser.Scale.RESIZE,
       width: "100%",

@@ -43,8 +43,8 @@ beforeEach(() => {
   // Previously we only called vi.spyOn on functions that already exist (like apiClient.getInvite, upsertRsvp, getWishes, upsertWish). Because jsdom leaves HTMLImageElement.prototype.decode undefined, defining it in setup.ts first is what makes vi.spyOn work on it.
   HTMLImageElement.prototype.decode = vi.fn(() => Promise.resolve());
   HTMLCanvasElement.prototype.getContext = vi.fn(
-    () => ({}) as CanvasRenderingContext2D
-  );
+    () => ({})
+  ) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 });
 
 afterEach(async () => {
