@@ -855,7 +855,11 @@ describe("App", () => {
 
     await user.click(screen.getByRole("button", { name: /play this story/i }));
 
-    expect(getCharactersSpy).toHaveBeenCalledWith("valid-token", 25);
+    expect(getCharactersSpy).toHaveBeenCalledWith(
+      "valid-token",
+      25,
+      expect.any(AbortSignal)
+    );
     expect(
       await screen.findByRole("heading", { name: /josephine’s pov ready/i })
     ).toBeInTheDocument();
@@ -891,5 +895,60 @@ describe("App", () => {
     expect(
       await screen.findByRole("heading", { name: /josephine’s pov ready/i })
     ).toBeInTheDocument();
+  });
+
+  it("aborts a hanging NPC request after the timeout and still starts the game", async () => {
+    // Pre-warm lazy PlayPage chunk before enabling fake timers
+    await import("./pages/PlayPage");
+
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+
+    let capturedSignal: AbortSignal | undefined;
+    vi.spyOn(apiClient, "getCharacters").mockImplementation(
+      (_token, _limit, signal) => {
+        capturedSignal = signal;
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => {
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        });
+      }
+    );
+
+    vi.useFakeTimers();
+    try {
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token/play?pov=adrian"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(screen.getByText(/preparing the story/i)).toBeInTheDocument();
+      expect(capturedSignal?.aborted).toBe(false);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+
+      expect(capturedSignal?.aborted).toBe(true);
+      expect(
+        screen.getByRole("heading", { name: /adrian’s pov ready/i })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/0 guest companion\(s\) loaded/i)
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

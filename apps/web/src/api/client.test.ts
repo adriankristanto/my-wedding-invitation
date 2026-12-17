@@ -288,6 +288,25 @@ describe("Helper functions", () => {
         undefined
       );
     });
+
+    it("forwards an optional AbortSignal to fetch", async () => {
+      const mockCharacters = { characters: [] };
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify(mockCharacters), { status: 200 })
+        );
+      vi.stubGlobal("fetch", mockFetch);
+
+      const controller = new AbortController();
+      const res = await getCharacters("test-token", 25, controller.signal);
+
+      expect(res).toEqual(mockCharacters);
+      expect(mockFetch).toHaveBeenCalledWith(
+        "/api/invites/test-token/characters?limit=25",
+        { signal: controller.signal }
+      );
+    });
   });
 
   describe("upsertCharacter", () => {

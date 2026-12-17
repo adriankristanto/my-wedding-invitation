@@ -100,13 +100,20 @@ export const upsertWish = async (token: string, wish: UpsertWishRequest) => {
   });
 };
 
-export const getCharacters = async (token: string, limit: number = 5) => {
+export const getCharacters = async (
+  token: string,
+  limit: number = 5,
+  signal?: AbortSignal
+) => {
   const url = makeInviteRequestUrl(token, "characters");
   const searchParams = new URLSearchParams({
     limit: limit.toString()
   });
   const urlWithQueryParams = `${url}?${searchParams.toString()}`;
-  return await makeRequest<CharactersResponse>(urlWithQueryParams);
+  return await makeRequest<CharactersResponse>(
+    urlWithQueryParams,
+    signal ? { signal } : undefined
+  );
 };
 
 export const upsertCharacter = async (

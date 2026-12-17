@@ -9,6 +9,7 @@ import { mountGame } from "../../game/mountGame";
 import type { GameInstance, StoryPov } from "../../game/types";
 
 const MAX_GAME_GUESTS = 25;
+const NPC_FETCH_TIMEOUT_MS = 5000;
 
 type GameStageProps = {
   pov: StoryPov;
@@ -41,23 +42,37 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
   }, [isMuted]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    // this is needed to handle the result; AbortController can cancel the fetch, but it doesn't cancel successful response during cleanup
     let isCancelled = false;
+    // without hasSettled, it is possible for the fetch to error out (calling settle once), then the timeout will also fire and call settle (second time) -> this results in a state update for the guest npc twice -> destroying the game and mounting it twice
+    let hasSettled = false;
 
-    getCharacters(token, MAX_GAME_GUESTS)
+    const settle = (guests: PublicCharacterDto[]) => {
+      if (isCancelled || hasSettled) return;
+      hasSettled = true;
+      window.clearTimeout(timeoutId);
+      setNpcsState({ token, guests });
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      controller.abort();
+      settle([]);
+    }, NPC_FETCH_TIMEOUT_MS);
+
+    getCharacters(token, MAX_GAME_GUESTS, controller.signal)
       .then((res) => {
-        if (!isCancelled) {
-          setNpcsState({ token, guests: res.characters });
-        }
+        settle(res.characters);
       })
       .catch(() => {
-        // Degrade gracefully so a failed NPC fetch never prevents playing the story
-        if (!isCancelled) {
-          setNpcsState({ token, guests: [] });
-        }
+        // Degrade gracefully so a failed or timed-out NPC fetch never prevents playing the story
+        settle([]);
       });
 
     return () => {
       isCancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [token]);
 
