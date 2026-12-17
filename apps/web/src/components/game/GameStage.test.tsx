@@ -1,10 +1,10 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CharactersResponse } from "@my-wedding-invitation/shared";
 import * as apiClient from "../../api/client";
 import * as mountGameModule from "../../game/mountGame";
-import type { GameInstance, StoryPov } from "../../game/types";
+import type { GameCallbacks, GameInstance, StoryPov } from "../../game/types";
 import type { InviteOutletContext } from "../../hooks/useInviteContext";
 import { useAudioStore } from "../../stores/useAudioStore";
 import GameStage from "./GameStage";
@@ -99,7 +99,9 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     const { container, unmount } = renderGameStage("josephine");
 
     expect(
-      await screen.findByRole("heading", { name: /josephine’s pov ready/i })
+      await screen.findByRole("heading", {
+        name: /josephine’s pov — chapter 1/i
+      })
     ).toBeInTheDocument();
 
     expect(mountSpy).toHaveBeenCalledTimes(1);
@@ -129,10 +131,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     renderGameStage("adrian");
 
     expect(
-      await screen.findByRole("heading", { name: /adrian’s pov ready/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/0 guest companion\(s\) loaded/i)
+      await screen.findByRole("heading", { name: /adrian’s pov — chapter 1/i })
     ).toBeInTheDocument();
     expect(mountSpy).toHaveBeenCalledTimes(1);
     expect(mountSpy).toHaveBeenCalledWith(
@@ -224,8 +223,88 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     });
 
     expect(
-      screen.getByRole("heading", { name: /adrian’s pov ready/i })
+      screen.getByRole("heading", { name: /adrian’s pov — chapter 1/i })
     ).toBeInTheDocument();
     expect(externalButton).toHaveFocus();
+  });
+
+  it("wires analog joystick movement, chapter dating gradient transitions, and interact button to GameInstance", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+
+    const setMoveVectorSpy = vi.fn();
+    const triggerInteractSpy = vi.fn();
+    let capturedCallbacks: GameCallbacks | undefined;
+
+    const originalMountGame = mountGameModule.mountGame;
+    vi.spyOn(mountGameModule, "mountGame").mockImplementation(
+      (container, config) => {
+        capturedCallbacks = config.callbacks;
+        const real = originalMountGame(container, config);
+        return {
+          ...real,
+          setMoveVector: setMoveVectorSpy,
+          triggerInteract: triggerInteractSpy
+        };
+      }
+    );
+
+    renderGameStage("adrian");
+
+    expect(
+      await screen.findByRole("heading", { name: /adrian’s pov — chapter 1/i })
+    ).toBeInTheDocument();
+
+    const chapterBanner = screen.getByText(/chapter 1/i);
+    expect(chapterBanner).toHaveAttribute("data-dating", "false");
+
+    // Dragging the analog joystick upward and releasing emits normalized vectors
+    const joystick = screen.getByRole("group", { name: /movement controls/i });
+    vi.spyOn(joystick, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 104,
+      bottom: 104,
+      width: 104,
+      height: 104,
+      toJSON: () => {}
+    });
+
+    fireEvent.pointerDown(joystick, { pointerId: 1, clientX: 52, clientY: 24 });
+    expect(setMoveVectorSpy).toHaveBeenCalledWith({ x: 0, y: -1 });
+    fireEvent.pointerMove(joystick, { pointerId: 1, clientX: 80, clientY: 52 });
+    expect(setMoveVectorSpy).toHaveBeenCalledWith({ x: 1, y: 0 });
+    fireEvent.pointerUp(joystick, { pointerId: 1, clientX: 80, clientY: 52 });
+    expect(setMoveVectorSpy).toHaveBeenLastCalledWith({ x: 0, y: 0 });
+
+    // Crossing into Chapter 3 turns the chapter island into the dating gradient
+    act(() => {
+      capturedCallbacks?.onChapterChanged?.(3);
+    });
+    expect(screen.getByText(/chapter 3/i)).toHaveAttribute(
+      "data-dating",
+      "true"
+    );
+
+    // Becoming near an interactable activates the Interact button
+    const interactButton = screen.getByRole("button", {
+      name: /no interaction/i
+    });
+    expect(interactButton).toBeDisabled();
+
+    act(() => {
+      capturedCallbacks?.onInteractionChanged?.({
+        id: "camera",
+        kind: "collectible",
+        label: "Camera"
+      });
+    });
+    const activeInteractButton = screen.getByRole("button", {
+      name: /^interact$/i
+    });
+    expect(activeInteractButton).toBeEnabled();
+    fireEvent.click(activeInteractButton);
+    expect(triggerInteractSpy).toHaveBeenCalledTimes(1);
   });
 });

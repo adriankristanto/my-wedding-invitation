@@ -4,6 +4,11 @@ export type StoryPov = "adrian" | "josephine";
 
 export type Direction = "up" | "down" | "left" | "right";
 
+export type MoveVector = {
+  x: number;
+  y: number;
+};
+
 export type InteractionKind = "collectible" | "npc" | "video-call" | "proposal";
 
 export type InteractionTarget = {
@@ -21,7 +26,7 @@ export type InteractionTarget = {
 export type GameInstance = {
   pause(): void;
   resume(): void;
-  setDirection(direction: Direction | null): void;
+  setMoveVector(vector: MoveVector): void;
   triggerInteract(): void;
   setMuted(isMuted: boolean): void;
   destroy(): void;

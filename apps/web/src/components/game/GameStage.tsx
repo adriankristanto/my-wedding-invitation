@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
 import { getCharacters } from "../../api/client";
 import { useInviteContext } from "../../hooks/useInviteContext";
 import { useAudioStore } from "../../stores/useAudioStore";
 import { mountGame } from "../../game/mountGame";
-import type { GameInstance, StoryPov } from "../../game/types";
+import type {
+  GameInstance,
+  InteractionTarget,
+  MoveVector,
+  StoryPov
+} from "../../game/types";
+import GameHud from "./GameHud";
 
 const MAX_GAME_GUESTS = 25;
 const NPC_FETCH_TIMEOUT_MS = 5000;
@@ -28,6 +33,8 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
   const isMuted = useAudioStore((state) => state.isMuted);
   const [npcsState, setNpcsState] = useState<NpcsFetchState | null>(null);
   const [chapter, setChapter] = useState(1);
+  const [activeInteraction, setActiveInteraction] =
+    useState<InteractionTarget | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -44,9 +51,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
 
   useEffect(() => {
     const controller = new AbortController();
-    // this is needed to handle the result; AbortController can cancel the fetch, but it doesn't cancel successful response during cleanup
     let isCancelled = false;
-    // without hasSettled, it is possible for the fetch to error out (calling settle once), then the timeout will also fire and call settle (second time) -> this results in a state update for the guest npc twice -> destroying the game and mounting it twice
     let hasSettled = false;
 
     const settle = (guests: PublicCharacterDto[]) => {
@@ -87,7 +92,8 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
       guestNpcs,
       isMuted: isMutedRef.current,
       callbacks: {
-        onChapterChanged: (nextChapter) => setChapter(nextChapter)
+        onChapterChanged: (nextChapter) => setChapter(nextChapter),
+        onInteractionChanged: (target) => setActiveInteraction(target)
       }
     });
     gameRef.current = instance;
@@ -103,7 +109,6 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
   useEffect(() => {
     if (isLoadingNpcs) return;
 
-    // if the guest is active on something else, e.g., the volume menu, we don't want to steal focus from them; only focus the heading if the guest is already on the page and not on some other element
     const active = document.activeElement;
     const main = containerRef.current?.closest("main");
     if (
@@ -115,57 +120,49 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
     }
   }, [isLoadingNpcs]);
 
+  const handleMoveVectorChange = useCallback((vector: MoveVector) => {
+    gameRef.current?.setMoveVector(vector);
+  }, []);
+
+  const handleInteract = useCallback(() => {
+    gameRef.current?.triggerInteract();
+  }, []);
+
   const povLabel =
     pov === "adrian" ? t("game.adrianPov") : t("game.josephinePov");
+  const rsvpTo = guest.rsvp ? `${homeTo}/confirmed` : `${homeTo}/details#rsvp`;
 
   return (
-    <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col bg-night text-surface">
-      {/* Top Chapter Banner */}
-      <div className="flex justify-center">
-        <div className="rounded-b-xl bg-ink px-6 py-1.5 text-[11px] font-extrabold tracking-[0.2em] text-surface uppercase shadow-md">
-          {t("game.chapterLabel", { number: chapter })}
-        </div>
-      </div>
+    <div className="relative mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-md flex-col overflow-hidden bg-night text-surface">
+      {/* Dedicated Canvas Mount Container (ADR 0003) — Phaser owns its children */}
+      <div ref={containerRef} className="absolute inset-0 size-full" />
 
-      {/* Dedicated Canvas Mount Container (ADR 0003) */}
-      <div
-        ref={containerRef}
-        className="relative flex flex-1 flex-col items-center justify-center px-6 py-10 text-center"
-      >
-        {isLoadingNpcs ? (
+      {isLoadingNpcs ? (
+        <div className="relative z-10 flex flex-1 items-center justify-center px-6 text-center">
           <p role="status" className="text-sm text-surface/80">
             {t("game.loadingWorld")}
           </p>
-        ) : (
-          <div className="w-full max-w-xs rounded-3xl border border-surface/20 bg-ink/85 p-6 shadow-xl">
-            <h1
-              ref={stageHeadingRef}
-              tabIndex={-1}
-              className="font-display text-2xl text-surface focus:outline-none"
-            >
-              {t("game.stagePreviewTitle", { pov: povLabel })}
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-surface/80">
-              {t("game.stagePreviewBody", { count: guestNpcs?.length ?? 0 })}
-            </p>
-            <div className="mt-6 flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={onSwitchPov}
-                className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
-              >
-                {t("game.switchPovCta")}
-              </button>
-              <Link
-                to={homeTo}
-                className="block w-full rounded-2xl border-2 border-surface/70 px-5 py-3 text-center text-xs font-bold tracking-wider text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
-              >
-                {t("errors.backHome")}
-              </Link>
-            </div>
-          </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          <h1
+            ref={stageHeadingRef}
+            tabIndex={-1}
+            className="sr-only focus:outline-none"
+          >
+            {t("game.stageHeading", { pov: povLabel, number: chapter })}
+          </h1>
+
+          <GameHud
+            chapter={chapter}
+            activeInteraction={activeInteraction}
+            rsvpTo={rsvpTo}
+            onMoveVectorChange={handleMoveVectorChange}
+            onInteract={handleInteract}
+            onSwitchPov={onSwitchPov}
+          />
+        </>
+      )}
     </div>
   );
 };

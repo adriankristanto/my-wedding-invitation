@@ -201,9 +201,12 @@ export const en = {
     playCta: "Play this story",
     chapterLabel: "Chapter {{number}}",
     loadingWorld: "Preparing the story...",
-    stagePreviewTitle: "{{pov}} Ready",
-    stagePreviewBody:
-      "The playable 2D world mounts here in Slice 4.2. {{count}} guest companion(s) loaded.",
-    switchPovCta: "Switch POV"
+    stageHeading: "{{pov}} — Chapter {{number}}",
+    switchPovCta: "Switch POV",
+    ourMemories: "Our Memories",
+    rsvp: "RSVP",
+    interact: "Interact",
+    noInteraction: "No Interaction",
+    dpadLabel: "Movement controls"
   }
 } as const;

@@ -861,16 +861,20 @@ describe("App", () => {
       expect.any(AbortSignal)
     );
     const stageHeading = await screen.findByRole("heading", {
-      name: /josephine’s pov ready/i
+      name: /josephine’s pov — chapter 1/i
     });
     expect(stageHeading).toBeInTheDocument();
     expect(stageHeading).toHaveFocus();
     const gameContainer = container.querySelector('[data-game-mounted="true"]');
     expect(gameContainer).toBeInTheDocument();
     expect(gameContainer).toHaveAttribute("data-game-pov", "josephine");
+    expect(screen.getByRole("link", { name: /^rsvp$/i })).toHaveAttribute(
+      "href",
+      "/i/valid-token/details#rsvp"
+    );
     expect(
-      screen.getByText(/2 guest companion\(s\) loaded/i)
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: /no interaction/i })
+    ).toBeDisabled();
     await expect(container).toHaveNoAccessibilityViolations();
 
     await user.click(screen.getByRole("button", { name: /switch pov/i }));
@@ -899,7 +903,9 @@ describe("App", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: /josephine’s pov ready/i })
+      await screen.findByRole("heading", {
+        name: /josephine’s pov — chapter 1/i
+      })
     ).toBeInTheDocument();
   });
 
@@ -972,10 +978,10 @@ describe("App", () => {
 
       expect(capturedSignal?.aborted).toBe(true);
       expect(
-        screen.getByRole("heading", { name: /adrian’s pov ready/i })
+        screen.getByRole("heading", { name: /adrian’s pov — chapter 1/i })
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/0 guest companion\(s\) loaded/i)
+        screen.getByRole("group", { name: /movement controls/i })
       ).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
