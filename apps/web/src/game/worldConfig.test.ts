@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getChapterForY,
+  getPlayerWorldFootprint,
   getZoneTopY,
   isDatingChapter,
   MAP_TEX_HEIGHT,
@@ -12,6 +13,7 @@ import {
   resolveMovementVector,
   WORLD_COLLIDERS,
   WORLD_HEIGHT,
+  WORLD_PLAYABLE_BOTTOM,
   WORLD_PROPS,
   WORLD_WIDTH,
   ZONE_HEIGHT,
@@ -109,13 +111,19 @@ describe("worldConfig", () => {
     expect(fullUpLeft.facing).toBe("up");
   });
 
-  it("places the player spawn clear of all colliders", () => {
-    const playerFootBox: WorldRect = {
-      x: PLAYER_SPAWN.x - PLAYER_HITBOX_WIDTH / 2,
-      y: PLAYER_SPAWN.y - PLAYER_HITBOX_HEIGHT,
-      width: PLAYER_HITBOX_WIDTH,
-      height: PLAYER_HITBOX_HEIGHT
-    };
+  it("places the player spawn shoe footprint inside playable bounds and clear of all colliders", () => {
+    const playerFootBox = getPlayerWorldFootprint(
+      PLAYER_SPAWN.x,
+      PLAYER_SPAWN.y
+    );
+
+    // Footprint sits below the sprite's center (origin 0.5, 0.5) and above the bottom HUD bound
+    expect(playerFootBox.y).toBeGreaterThan(PLAYER_SPAWN.y);
+    expect(playerFootBox.y + playerFootBox.height).toBeLessThanOrEqual(
+      WORLD_PLAYABLE_BOTTOM
+    );
+    expect(playerFootBox.width).toBe(PLAYER_HITBOX_WIDTH);
+    expect(playerFootBox.height).toBe(PLAYER_HITBOX_HEIGHT);
 
     for (const collider of WORLD_COLLIDERS) {
       expect(rectsOverlap(playerFootBox, collider)).toBe(false);

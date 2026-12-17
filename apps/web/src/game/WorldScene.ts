@@ -17,14 +17,13 @@ import josephineWalkUrl from "../assets/game/sprites/josephine-walk.webp";
 import type { Direction, GameMountConfig, MoveVector } from "./types";
 import {
   getChapterForY,
+  getPlayerFrameHitbox,
   getZoneTopY,
   MAP_WORLD_PER_TEX,
   PLAYER_DISPLAY_HEIGHT,
   PLAYER_DISPLAY_WIDTH,
   PLAYER_FRAME_HEIGHT,
   PLAYER_FRAME_WIDTH,
-  PLAYER_HITBOX_HEIGHT,
-  PLAYER_HITBOX_WIDTH,
   PLAYER_SPAWN,
   PLAYER_SPEED,
   resolveMovementVector,
@@ -169,7 +168,7 @@ export class WorldScene extends Phaser.Scene {
     );
 
     if (this.hasLoadError || !this.areRequiredTexturesLoaded()) {
-      this.mountConfig.callbacks.onLoadFailed?.();
+      this.mountConfig.callbacks.onLoadFailed?.("assets");
       return;
     }
 
@@ -250,15 +249,9 @@ export class WorldScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true);
 
     // Body size/offset are in unscaled source frame coordinates (128x256)
-    const scaleX = PLAYER_DISPLAY_WIDTH / PLAYER_FRAME_WIDTH;
-    const scaleY = PLAYER_DISPLAY_HEIGHT / PLAYER_FRAME_HEIGHT;
-    const bodyW = PLAYER_HITBOX_WIDTH / scaleX;
-    const bodyH = PLAYER_HITBOX_HEIGHT / scaleY;
-    this.player.body.setSize(bodyW, bodyH);
-    this.player.body.setOffset(
-      (PLAYER_FRAME_WIDTH - bodyW) / 2,
-      PLAYER_FRAME_HEIGHT - bodyH - 4
-    );
+    const frameHitbox = getPlayerFrameHitbox();
+    this.player.body.setSize(frameHitbox.width, frameHitbox.height);
+    this.player.body.setOffset(frameHitbox.offsetX, frameHitbox.offsetY);
     this.player.setDepth(this.player.body.bottom);
 
     this.physics.add.collider(this.player, obstacles);

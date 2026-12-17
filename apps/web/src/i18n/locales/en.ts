@@ -204,7 +204,14 @@ export const en = {
     loadErrorTitle: "Unable to load the story",
     loadErrorMessage:
       "Some game assets couldn't be downloaded. Please check your connection and try again.",
+    engineErrorMessage:
+      "The game engine couldn't be loaded. Please reload the page to try again.",
+    unsupportedTitle: "Browser not supported",
+    unsupportedMessage:
+      "Your browser doesn't support the graphics needed for the story game. You can still view the wedding details and RSVP.",
     retryCta: "Try again",
+    reloadCta: "Reload page",
+    goToRsvpCta: "Go to RSVP",
     stageHeading: "{{pov}} — Chapter {{number}}",
     switchPovCta: "Switch POV",
     ourMemories: "Our Memories",

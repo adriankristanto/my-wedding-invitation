@@ -16,6 +16,7 @@ export const PLAYER_DISPLAY_WIDTH = 132;
 export const PLAYER_DISPLAY_HEIGHT = 264;
 export const PLAYER_HITBOX_WIDTH = 64;
 export const PLAYER_HITBOX_HEIGHT = 40;
+export const PLAYER_HITBOX_BOTTOM_INSET = 4;
 export const PLAYER_SPEED = 300;
 export const ANALOG_DEADZONE = 0.15;
 
@@ -61,6 +62,46 @@ export type MovementVector = {
 
 /** Top Y coordinate in world space for a given chapter zone (5 at top, 1 at bottom). */
 export const getZoneTopY = (zone: ZoneId): number => (5 - zone) * ZONE_HEIGHT;
+
+/**
+ * Shoe-level Arcade Physics body in unscaled source frame coordinates (128x256).
+ * Shared by WorldScene and getPlayerWorldFootprint so runtime and tests stay identical.
+ */
+export const getPlayerFrameHitbox = () => {
+  const scaleX = PLAYER_DISPLAY_WIDTH / PLAYER_FRAME_WIDTH;
+  const scaleY = PLAYER_DISPLAY_HEIGHT / PLAYER_FRAME_HEIGHT;
+  const width = PLAYER_HITBOX_WIDTH / scaleX;
+  const height = PLAYER_HITBOX_HEIGHT / scaleY;
+  return {
+    width,
+    height,
+    offsetX: (PLAYER_FRAME_WIDTH - width) / 2,
+    offsetY: PLAYER_FRAME_HEIGHT - height - PLAYER_HITBOX_BOTTOM_INSET
+  };
+};
+
+/**
+ * Player shoe-level collision footprint in world coordinates from the sprite's
+ * center position (Phaser's default 0.5, 0.5 origin).
+ */
+export const getPlayerWorldFootprint = (
+  spriteCenterX: number,
+  spriteCenterY: number
+): WorldRect => {
+  const scaleX = PLAYER_DISPLAY_WIDTH / PLAYER_FRAME_WIDTH;
+  const scaleY = PLAYER_DISPLAY_HEIGHT / PLAYER_FRAME_HEIGHT;
+  const frameBox = getPlayerFrameHitbox();
+
+  const spriteLeft = spriteCenterX - PLAYER_DISPLAY_WIDTH / 2;
+  const spriteTop = spriteCenterY - PLAYER_DISPLAY_HEIGHT / 2;
+
+  return {
+    x: spriteLeft + frameBox.offsetX * scaleX,
+    y: spriteTop + frameBox.offsetY * scaleY,
+    width: PLAYER_HITBOX_WIDTH,
+    height: PLAYER_HITBOX_HEIGHT
+  };
+};
 
 /** Maps a world Y position to its chapter number (1 at bottom .. 5 at top). */
 export const getChapterForY = (y: number): ZoneId => {

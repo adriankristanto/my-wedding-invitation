@@ -8,6 +8,7 @@ import { useAudioStore } from "../../stores/useAudioStore";
 import { mountGame } from "../../game/mountGame";
 import type {
   GameInstance,
+  GameLoadError,
   InteractionTarget,
   MoveVector,
   StoryPov
@@ -21,6 +22,7 @@ type GameStageProps = {
   pov: StoryPov;
   homeTo: string;
   onSwitchPov: () => void;
+  onReload?: () => void;
 };
 
 type NpcsFetchState = {
@@ -28,12 +30,16 @@ type NpcsFetchState = {
   guests: PublicCharacterDto[];
 };
 
-type EngineLoadState = {
-  key: string;
-  status: "ready" | "error";
-};
+type EngineLoadState =
+  | { key: string; status: "ready" }
+  | { key: string; status: "error"; reason: GameLoadError };
 
-const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
+const GameStage = ({
+  pov,
+  homeTo,
+  onSwitchPov,
+  onReload
+}: GameStageProps) => {
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
   const isMuted = useAudioStore((state) => state.isMuted);
@@ -55,8 +61,11 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
   const mountKey = `${token}:${pov}:${mountAttempt}`;
   const isEngineReady =
     engineState?.key === mountKey && engineState.status === "ready";
-  const hasEngineError =
-    engineState?.key === mountKey && engineState.status === "error";
+  const loadErrorReason: GameLoadError | null =
+    engineState?.key === mountKey && engineState.status === "error"
+      ? engineState.reason
+      : null;
+  const hasEngineError = loadErrorReason !== null;
   const isPreparing = isLoadingNpcs || (!isEngineReady && !hasEngineError);
 
   useEffect(() => {
@@ -115,9 +124,9 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
             setEngineState({ key: currentMountKey, status: "ready" });
           }
         },
-        onLoadFailed: () => {
+        onLoadFailed: (reason) => {
           if (isActive) {
-            setEngineState({ key: currentMountKey, status: "error" });
+            setEngineState({ key: currentMountKey, status: "error", reason });
           }
         },
         onChapterChanged: (nextChapter) => setChapter(nextChapter),
@@ -161,6 +170,14 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
     setMountAttempt((attempt) => attempt + 1);
   }, []);
 
+  const handleReloadPage = useCallback(() => {
+    if (onReload) {
+      onReload();
+    } else {
+      window.location.reload();
+    }
+  }, [onReload]);
+
   const povLabel =
     pov === "adrian" ? t("game.adrianPov") : t("game.josephinePov");
   const rsvpTo = guest.rsvp ? `${homeTo}/confirmed` : `${homeTo}/details#rsvp`;
@@ -181,33 +198,59 @@ const GameStage = ({ pov, homeTo, onSwitchPov }: GameStageProps) => {
         </div>
       )}
 
-      {hasEngineError && (
+      {loadErrorReason !== null && (
         <div
           role="alert"
           className="relative z-10 flex flex-1 flex-col items-center justify-center bg-night px-6 text-center"
         >
           <div className="w-full max-w-xs rounded-3xl border border-surface/20 bg-ink p-6 shadow-xl">
             <h1 className="font-display text-xl text-surface">
-              {t("game.loadErrorTitle")}
+              {loadErrorReason === "unsupported"
+                ? t("game.unsupportedTitle")
+                : t("game.loadErrorTitle")}
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-surface/80">
-              {t("game.loadErrorMessage")}
+              {loadErrorReason === "unsupported"
+                ? t("game.unsupportedMessage")
+                : loadErrorReason === "engine"
+                  ? t("game.engineErrorMessage")
+                  : t("game.loadErrorMessage")}
             </p>
             <div className="mt-6 flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={handleRetryLoad}
-                className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
-              >
-                {t("game.retryCta")}
-              </button>
-              <button
-                type="button"
-                onClick={onSwitchPov}
-                className="w-full cursor-pointer rounded-2xl border-2 border-surface/70 px-5 py-3 text-xs font-bold tracking-wider text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
-              >
-                {t("game.switchPovCta")}
-              </button>
+              {loadErrorReason === "assets" && (
+                <button
+                  type="button"
+                  onClick={handleRetryLoad}
+                  className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.retryCta")}
+                </button>
+              )}
+              {loadErrorReason === "engine" && (
+                <button
+                  type="button"
+                  onClick={handleReloadPage}
+                  className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.reloadCta")}
+                </button>
+              )}
+              {loadErrorReason === "unsupported" ? (
+                <Link
+                  to={rsvpTo}
+                  className="block w-full rounded-2xl border-2 border-surface bg-surface px-5 py-3 text-center text-xs font-extrabold tracking-[0.14em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.goToRsvpCta")}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onSwitchPov}
+                  className="w-full cursor-pointer rounded-2xl border-2 border-surface/70 px-5 py-3 text-xs font-bold tracking-wider text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+                >
+                  {t("game.switchPovCta")}
+                </button>
+              )}
               <Link
                 to={homeTo}
                 className="mt-1 text-xs font-bold tracking-wider text-surface/75 underline underline-offset-4 transition-colors hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"

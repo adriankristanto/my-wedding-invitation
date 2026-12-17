@@ -2,6 +2,8 @@ import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
 
 export type StoryPov = "adrian" | "josephine";
 
+export type GameLoadError = "engine" | "assets" | "unsupported";
+
 export type Direction = "up" | "down" | "left" | "right";
 
 export type MoveVector = {
@@ -39,7 +41,7 @@ export type GameInstance = {
  */
 export type GameCallbacks = {
   onReady?: () => void;
-  onLoadFailed?: () => void;
+  onLoadFailed?: (reason: GameLoadError) => void;
   onChapterChanged?: (chapter: number) => void;
   onLoreUnlocked?: (loreId: string) => void;
   onInteractionChanged?: (target: InteractionTarget | null) => void;

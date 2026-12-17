@@ -31,7 +31,10 @@ const makeInviteContext = (): InviteOutletContext => ({
   clearCharacterError: vi.fn()
 });
 
-const renderGameStage = (pov: StoryPov = "josephine") => {
+const renderGameStage = (
+  pov: StoryPov = "josephine",
+  onReload?: () => void
+) => {
   const context = makeInviteContext();
   return render(
     <MemoryRouter initialEntries={["/"]}>
@@ -44,6 +47,7 @@ const renderGameStage = (pov: StoryPov = "josephine") => {
                 pov={pov}
                 homeTo="/i/valid-token"
                 onSwitchPov={vi.fn()}
+                onReload={onReload}
               />
             }
           />
@@ -324,7 +328,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
 
         void Promise.resolve().then(() => {
           if (currentAttempt === 1) {
-            config.callbacks.onLoadFailed?.();
+            config.callbacks.onLoadFailed?.("assets");
           } else {
             config.callbacks.onReady?.();
           }
@@ -359,5 +363,62 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       screen.getByRole("group", { name: /movement controls/i })
     ).toBeInTheDocument();
     expect(mountSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers a page reload when the game engine dynamic import fails", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+
+    vi.spyOn(mountGameModule, "mountGame").mockImplementation(
+      (container, config) => {
+        container.dataset.gameMounted = "true";
+        container.dataset.gamePov = config.pov;
+        void Promise.resolve().then(() => {
+          config.callbacks.onLoadFailed?.("engine");
+        });
+        return {
+          pause() {},
+          resume() {},
+          setMoveVector() {},
+          triggerInteract() {},
+          setMuted() {},
+          destroy() {}
+        };
+      }
+    );
+
+    const onReload = vi.fn();
+    renderGameStage("adrian", onReload);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/game engine couldn't be loaded/i);
+    expect(
+      screen.queryByRole("button", { name: /try again/i })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /reload page/i }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains browser incompatibility and offers navigation when Canvas is unsupported", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+
+    renderGameStage("adrian");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/browser not supported/i);
+    expect(
+      screen.queryByRole("button", { name: /try again/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /reload page/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /go to rsvp/i })).toHaveAttribute(
+      "href",
+      "/i/valid-token/details#rsvp"
+    );
+    expect(
+      screen.getByRole("link", { name: /back to invitation/i })
+    ).toHaveAttribute("href", "/i/valid-token");
   });
 });

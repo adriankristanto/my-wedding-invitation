@@ -52,13 +52,13 @@ export const mountGame = (
       })
       .catch(() => {
         if (!isDestroyed) {
-          config.callbacks.onLoadFailed?.();
+          config.callbacks.onLoadFailed?.("engine");
         }
       });
   } else {
     void Promise.resolve().then(() => {
       if (!isDestroyed) {
-        config.callbacks.onReady?.();
+        config.callbacks.onLoadFailed?.("unsupported");
       }
     });
   }
