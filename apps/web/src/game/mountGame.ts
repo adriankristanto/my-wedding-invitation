@@ -1,6 +1,4 @@
-import Phaser from "phaser";
 import type { GameInstance, GameMountConfig, MoveVector } from "./types";
-import { WORLD_SCENE_KEY, WorldScene } from "./WorldScene";
 
 const hasCanvasSupport = (): boolean => {
   try {
@@ -14,85 +12,76 @@ const hasCanvasSupport = (): boolean => {
 /**
  * Mounts the playable 2D Phaser world inside `container` (ADR 0003).
  *
- * Returns a narrow command interface (`GameInstance`) so React never accesses
- * Phaser internals directly, and cleans up idempotently on `destroy()` for
- * React StrictMode compatibility.
+ * Dynamically imports the Phaser runtime only after confirming Canvas support
+ * so:
+ *  1. Headless DOM environments (e.g. jsdom tests) never execute Phaser's
+ *     top-level canvas feature detection.
+ *  2. The POV selection screen does not download Phaser until the guest starts
+ *     the story.
  */
 export const mountGame = (
   container: HTMLElement,
   config: GameMountConfig
 ): GameInstance => {
   let isDestroyed = false;
+  let activeInstance: GameInstance | null = null;
+  let pendingPaused = false;
+  let pendingMuted = config.isMuted;
+  let pendingMoveVector: MoveVector = { x: 0, y: 0 };
 
   container.dataset.gameMounted = "true";
   container.dataset.gamePov = config.pov;
 
-  // Gracefully no-op the WebGL/Canvas boot in headless test DOMs (e.g. jsdom)
-  if (!hasCanvasSupport()) {
-    return {
-      pause() {},
-      resume() {},
-      setMoveVector(_vector: MoveVector) {},
-      triggerInteract() {},
-      setMuted(_isMuted: boolean) {},
-      destroy() {
+  if (hasCanvasSupport()) {
+    void import("./bootPhaserGame")
+      .then(({ bootPhaserGame }) => {
         if (isDestroyed) return;
-        isDestroyed = true;
-        delete container.dataset.gameMounted;
-        delete container.dataset.gamePov;
-      }
-    };
+
+        const instance = bootPhaserGame(container, {
+          ...config,
+          isMuted: pendingMuted
+        });
+        activeInstance = instance;
+
+        if (pendingPaused) {
+          instance.pause();
+        }
+        if (pendingMoveVector.x !== 0 || pendingMoveVector.y !== 0) {
+          instance.setMoveVector(pendingMoveVector);
+        }
+      })
+      .catch(() => {
+        // Keep the stage mounted without crashing if the engine chunk fails to load
+      });
   }
-
-  const worldScene = new WorldScene(config);
-
-  const game = new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: container,
-    backgroundColor: "#10111d",
-    scale: {
-      mode: Phaser.Scale.RESIZE,
-      width: "100%",
-      height: "100%"
-    },
-    physics: {
-      default: "arcade",
-      arcade: {
-        gravity: { x: 0, y: 0 },
-        debug: false
-      }
-    },
-    scene: [worldScene]
-  });
-
-  const getScene = (): WorldScene | null => {
-    if (isDestroyed) return null;
-    const active = game.scene.getScene(WORLD_SCENE_KEY);
-    return active instanceof WorldScene ? active : worldScene;
-  };
 
   return {
     pause() {
-      getScene()?.setPaused(true);
+      pendingPaused = true;
+      activeInstance?.pause();
     },
     resume() {
-      getScene()?.setPaused(false);
+      pendingPaused = false;
+      activeInstance?.resume();
     },
     setMoveVector(vector: MoveVector) {
-      getScene()?.setMoveVector(vector);
+      pendingMoveVector = vector;
+      activeInstance?.setMoveVector(vector);
     },
     triggerInteract() {
-      // Wired to nearby collectibles / NPCs / partner in Slice 4.3
+      activeInstance?.triggerInteract();
     },
     setMuted(isMuted: boolean) {
-      getScene()?.setMuted(isMuted);
+      pendingMuted = isMuted;
+      activeInstance?.setMuted(isMuted);
     },
     destroy() {
       if (isDestroyed) return;
       isDestroyed = true;
+      activeInstance?.destroy();
+      activeInstance = null;
       delete container.dataset.gameMounted;
       delete container.dataset.gamePov;
-      game.destroy(true, false);
     }
   };
 };

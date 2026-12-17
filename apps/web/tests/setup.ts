@@ -6,6 +6,7 @@ import i18n from "../src/i18n";
 import { useAudioStore } from "../src/stores/useAudioStore";
 
 const originalImageDecode = HTMLImageElement.prototype.decode;
+const originalCanvasGetContext = HTMLCanvasElement.prototype.getContext;
 
 const createDefaultMatchMedia = () =>
   vi.fn((query: string) => ({
@@ -25,12 +26,14 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", createDefaultMatchMedia());
   // Previously we only called vi.spyOn on functions that already exist (like apiClient.getInvite, upsertRsvp, getWishes, upsertWish). Because jsdom leaves HTMLImageElement.prototype.decode undefined, defining it in setup.ts first is what makes vi.spyOn work on it.
   HTMLImageElement.prototype.decode = vi.fn(() => Promise.resolve());
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => null);
 });
 
 afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
   HTMLImageElement.prototype.decode = originalImageDecode;
+  HTMLCanvasElement.prototype.getContext = originalCanvasGetContext;
   useAudioStore.getState().reset();
   await i18n.changeLanguage("en");
 });
