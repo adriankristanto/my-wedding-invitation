@@ -865,6 +865,9 @@ describe("App", () => {
     });
     expect(stageHeading).toBeInTheDocument();
     expect(stageHeading).toHaveFocus();
+    const gameContainer = container.querySelector('[data-game-mounted="true"]');
+    expect(gameContainer).toBeInTheDocument();
+    expect(gameContainer).toHaveAttribute("data-game-pov", "josephine");
     expect(
       screen.getByText(/2 guest companion\(s\) loaded/i)
     ).toBeInTheDocument();
@@ -898,6 +901,30 @@ describe("App", () => {
     expect(
       await screen.findByRole("heading", { name: /josephine’s pov ready/i })
     ).toBeInTheDocument();
+  });
+
+  it("falls back to the POV picker when the ?pov query parameter is invalid", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    const getCharactersSpy = vi.spyOn(apiClient, "getCharacters");
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/play?pov=invalid"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /choose your character storyline/i
+      })
+    ).toBeInTheDocument();
+    expect(getCharactersSpy).not.toHaveBeenCalled();
   });
 
   it("aborts a hanging NPC request after the timeout and still starts the game", async () => {

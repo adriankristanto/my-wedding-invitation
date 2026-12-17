@@ -33,6 +33,7 @@ const PlayPage = () => {
   };
 
   const handleSwitchPov = () => {
+    // If the guest ever jumps between ?pov=adrian and ?pov=josephine via browser history (Back/Forward) while PlayPage stays mounted, selectedPov could still hold the old value while activePov comes from the URL.
     if (activePov) {
       setSelectedPov(activePov);
     }
