@@ -801,4 +801,95 @@ describe("App", () => {
       screen.getByRole("link", { name: /review & retry avatar/i })
     ).toHaveAttribute("href", "/i/valid-token/avatar");
   });
+
+  it("lets guests select a POV and mounts the game stage with loaded guest NPCs and no accessibility violations", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    const getCharactersSpy = vi
+      .spyOn(apiClient, "getCharacters")
+      .mockResolvedValue({
+        characters: [
+          {
+            name: "Charlie",
+            customisations: { skinTone: "peach" },
+            wishMessage: "Congrats!"
+          },
+          {
+            name: "Dana",
+            customisations: null,
+            wishMessage: "So happy for you!"
+          }
+        ]
+      });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/i/valid-token/play"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /choose your character storyline/i
+      })
+    ).toBeInTheDocument();
+
+    const adrianRadio = screen.getByRole("radio", { name: /adrian/i });
+    const josephineRadio = screen.getByRole("radio", { name: /josephine/i });
+    expect(adrianRadio).toHaveAttribute("aria-checked", "true");
+    expect(josephineRadio).toHaveAttribute("aria-checked", "false");
+
+    await expect(container).toHaveNoAccessibilityViolations();
+
+    // Switch POV with keyboard arrows and start the story
+    adrianRadio.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(josephineRadio).toHaveFocus();
+    expect(josephineRadio).toHaveAttribute("aria-checked", "true");
+
+    await user.click(screen.getByRole("button", { name: /play this story/i }));
+
+    expect(getCharactersSpy).toHaveBeenCalledWith("valid-token", 25);
+    expect(
+      await screen.findByRole("heading", { name: /josephine’s pov ready/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/2 guest companion\(s\) loaded/i)
+    ).toBeInTheDocument();
+    await expect(container).toHaveNoAccessibilityViolations();
+
+    await user.click(screen.getByRole("button", { name: /switch pov/i }));
+    expect(
+      screen.getByRole("heading", { name: /choose your character storyline/i })
+    ).toBeInTheDocument();
+  });
+
+  it("restores the active POV directly from the ?pov query parameter on reload", async () => {
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({
+      characters: []
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/play?pov=josephine"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: /josephine’s pov ready/i })
+    ).toBeInTheDocument();
+  });
 });

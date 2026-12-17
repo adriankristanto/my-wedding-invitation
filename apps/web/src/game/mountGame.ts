@@ -13,7 +13,6 @@ export const mountGame = (
   // creates data-* attributes
   container.dataset.gameMounted = "true";
   container.dataset.gamePov = config.pov;
-  config.callbacks.onChapterChanged?.(1);
 
   return {
     pause() {},

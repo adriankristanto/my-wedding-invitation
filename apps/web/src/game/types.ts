@@ -42,7 +42,7 @@ export type GameCallbacks = {
 
 export type GameMountConfig = {
   pov: StoryPov;
-  guestName: string;
+  guestName: string; // phaser is just a local game engine, no reason for it to hold a secret token
   guestNpcs: readonly PublicCharacterDto[];
   isMuted: boolean;
   callbacks: GameCallbacks;

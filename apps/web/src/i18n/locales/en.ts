@@ -32,6 +32,7 @@ export const en = {
     routeLoadBody:
       "We couldn't load this page right now. Please reload or return to your invitation.",
     reload: "Reload page",
+    backHome: "Back to invitation",
     retry: "Try again"
   },
   details: {
@@ -188,9 +189,21 @@ export const en = {
     validationError: "Please check your avatar choices and try again.",
     submitError: "We couldn't save your avatar right now. Please try again."
   },
-  placeholders: {
-    playTitle: "Our Story",
-    playBody: "Coming in Phase 4.",
-    backHome: "Back to invitation"
+  game: {
+    selectEyebrow: "Choose your",
+    selectTitle: "Character storyline",
+    adrianName: "Adrian",
+    josephineName: "Josephine",
+    adrianPov: "Adrian’s POV",
+    josephinePov: "Josephine’s POV",
+    selectCaption:
+      "In this game, you will walk through the love journey from either groom or bride’s POV",
+    playCta: "Play this story",
+    chapterLabel: "Chapter {{number}}",
+    loadingWorld: "Preparing the story...",
+    stagePreviewTitle: "{{pov}} Ready",
+    stagePreviewBody:
+      "The playable 2D world mounts here in Slice 4.2. {{count}} guest companion(s) loaded.",
+    switchPovCta: "Switch POV"
   }
 } as const;
