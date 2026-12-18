@@ -37,6 +37,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -F @my-wedding-invitation/shared build && pnpm -r typecheck",
     "dev": "pnpm -F @my-wedding-invitation/shared build && pnpm --parallel -r dev",
+    "dev:lan": "DEV_LAN=1 pnpm run dev",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "eslint .",
