@@ -15,21 +15,46 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Build production images
+      # The database seldom changes. Reuse the exact image on a fresh runner
+      # until its base or build inputs change, refreshing OS packages weekly.
+      - name: Identify PostgreSQL base image
+        id: postgres
         run: |
-          for target in api web db; do
+          base=$(awk '$1 == "FROM" && $4 == "db" { print $2 }' Dockerfile)
+          docker pull "$base"
+          echo "id=$(docker image inspect --format '{{.Id}}' "$base")" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache PostgreSQL image
+        id: database-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/postgres.tar
+          key: postgres-${{ runner.arch }}-${{ steps.postgres.outputs.week }}-${{ steps.postgres.outputs.id }}-${{ hashFiles('Dockerfile', 'docker/production/roles.sql', 'docker/production/provision.sh', '.dockerignore') }}
+
+      - name: Build production images
+        env:
+          DB_CACHE_HIT: ${{ steps.database-cache.outputs.cache-hit }}
+        run: |
+          if [[ "$DB_CACHE_HIT" == true ]]; then
+            docker load -i "$RUNNER_TEMP/postgres.tar"
+          else
+            docker build --target db -t wedding-security-review:db .
+            docker save -o "$RUNNER_TEMP/postgres.tar" wedding-security-review:db
+          fi
+          for target in api web; do
             docker build --pull --target "$target" -t "wedding-security-review:$target" .
           done
 
       - name: Test the production stack
         if: github.event_name == 'pull_request' || github.event_name == 'push'
-        run: bash docker/production/smoke.sh
+        run: bash docker/production/smoke.sh --prebuilt
 
       - name: Scan runtime images with Trivy
         env:
@@ -67,3 +92,20 @@ jobs:
             fi
           done
           exit "$failed"
+
+      - name: Rehearse release and backup restore
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          bash docker/production/package.sh "$GITHUB_SHA" "$RUNNER_TEMP/release"
+          bash docker/production/rehearse.sh "$RUNNER_TEMP/release"
+
+      - name: Save production release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wedding-${{ github.sha }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: true

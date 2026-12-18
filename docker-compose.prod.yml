@@ -1,7 +1,7 @@
 name: wedding-production
 
 x-api-image: &api-image
-  image: ${COMPOSE_PROJECT_NAME}-api:local
+  image: wedding-api:${API_IMAGE_TAG:-${COMPOSE_PROJECT_NAME}-local}
   pull_policy: never
   networks: [data]
   read_only: true
@@ -10,7 +10,7 @@ x-api-image: &api-image
 
 services:
   db:
-    image: ${COMPOSE_PROJECT_NAME}-db:local
+    image: wedding-db:${DB_IMAGE_TAG:-${COMPOSE_PROJECT_NAME}-local}
     pull_policy: never
     build:
       context: .
@@ -40,7 +40,7 @@ services:
       start_period: 10s
 
   provision:
-    image: ${COMPOSE_PROJECT_NAME}-db:local
+    image: wedding-db:${DB_IMAGE_TAG:-${COMPOSE_PROJECT_NAME}-local}
     pull_policy: never
     user: postgres
     networks: [data]
@@ -96,6 +96,8 @@ services:
       start_period: 5s
 
   web:
+    image: wedding-web:${WEB_IMAGE_TAG:-${COMPOSE_PROJECT_NAME}-local}
+    pull_policy: never
     build:
       context: .
       target: web

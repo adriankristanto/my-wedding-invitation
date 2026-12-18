@@ -1,0 +1,80 @@
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Full SHA of a tested main release. Leave blank for current main."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: wedding-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.commit || github.sha }}
+      ORIGIN: https://adrianplusjosephine.com
+    steps:
+      - name: Get the tested release from main
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a full commit SHA"; exit 1; }
+          successful_run() {
+            local run_id
+            run_id=$(gh run list --workflow "$1" --branch main --event push \
+              --commit "$VERSION" --limit 1 --json databaseId,conclusion \
+              --jq '.[] | select(.conclusion == "success") | .databaseId')
+            [[ -n "$run_id" ]] || { echo "No successful $1 run on main for $VERSION" >&2; return 1; }
+            echo "$run_id"
+          }
+          successful_run ci.yml
+          image_run=$(successful_run image-security.yml)
+          gh run download "$image_run" --name "wedding-$VERSION" --dir release
+          [[ "$(cat release/version)" == "$VERSION" ]]
+
+      - name: Send release and wait for healthy services
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          [[ "$HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Set DEPLOY_HOST to the Droplet IPv4"; exit 1; }
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          printf '%s\n' "${DEPLOY_KEY:?Missing SSH key}" > "$keys/deploy"
+          printf '%s\n' "${KNOWN_HOSTS:?Missing pinned host key}" > "$keys/known_hosts"
+          unset DEPLOY_KEY KNOWN_HOSTS
+          tar -C release -cf - . | ssh -T -i "$keys/deploy" -o BatchMode=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keys/known_hosts" \
+            "wedding@$HOST" "set -eu; umask 077; mkdir -p wedding; cd wedding;
+              dir=\$(mktemp -d release.XXXXXXXX); cd \"\$dir\"; tar -xf -;
+              bash docker/production/activate.sh '$VERSION' '$ORIGIN'"
+
+      - name: Check public HTTPS and database connectivity
+        shell: bash
+        run: |
+          curl -fsS --retry 3 --max-time 15 "$ORIGIN/" | grep 'id="root"' > /dev/null
+          curl -fsS --retry 3 --max-time 15 "$ORIGIN/api/health" | grep '"db":"connected"' > /dev/null
+          for scheme in http https; do
+            redirect=$(curl -fsS --retry 3 --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' \
+              "$scheme://www.${ORIGIN#https://}/?check=redirect")
+            [[ "$redirect" == "308 $ORIGIN/?check=redirect" ]]
+          done
+          echo "Deployed $VERSION to $ORIGIN" >> "$GITHUB_STEP_SUMMARY"

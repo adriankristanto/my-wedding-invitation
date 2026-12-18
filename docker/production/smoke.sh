@@ -8,6 +8,7 @@ scratch=$(mktemp -d)
 export BIND_IP=127.0.0.1 HTTP_PORT=18081 HTTPS_PORT=18444
 export INVITATION_ORIGIN="https://localhost:$HTTPS_PORT"
 export ADMIN_DIR="$scratch"
+export API_IMAGE_TAG="$project-local" DB_IMAGE_TAG="$project-local" WEB_IMAGE_TAG="$project-local"
 ADMIN_UID=$(id -u)
 ADMIN_GID=$(id -g)
 export ADMIN_UID ADMIN_GID
@@ -24,7 +25,7 @@ stack() {
 cleanup() {
   stack down --volumes --rmi local
   # Compose leaves explicitly tagged images behind.
-  docker image rm "$project-api:local" "$project-db:local" >/dev/null 2>&1 || true
+  docker image rm "wedding-api:$project-local" "wedding-db:$project-local" "wedding-web:$project-local" >/dev/null 2>&1 || true
   rm -rf -- "$scratch"
 }
 trap cleanup EXIT
@@ -48,7 +49,13 @@ sql() {
 # Simulate an interrupted first boot. A failed setup must be recoverable
 # on the initialized volume without deleting data or resetting passwords.
 echo "Checking role provisioning and recovery"
-stack build --pull api web db
+if [[ ${1:-} == --prebuilt ]]; then
+  for target in api web db; do
+    docker tag "wedding-security-review:$target" "wedding-$target:$project-local"
+  done
+else
+  stack build --pull api web db
+fi
 stack up --no-build -d --wait --wait-timeout 120 db
 sql 'create role wedding_admin nologin'
 expect_failure 'Expected restricted wedding login roles' stack run --rm --no-deps provision
@@ -72,6 +79,15 @@ request "$INVITATION_ORIGIN/api/health" | grep -q '"db":"connected"'
 stack run --rm admin guests add G001 --name Tester --seats 2 --output /private/links.csv
 link=$(tail -1 "$scratch/links.csv" | cut -d, -f4)
 [[ "$link" == "$INVITATION_ORIGIN/i/"* ]]
+
+echo "Checking www redirects preserve the guest link in one hop"
+guest_path="${link#"$INVITATION_ORIGIN"}/play?source=family%20chat&lang=en"
+for origin in "http://www.localhost:$HTTP_PORT" "https://www.localhost:$HTTPS_PORT"; do
+  redirect=$(request --noproxy '*' --resolve "www.localhost:${origin##*:}:127.0.0.1" \
+    -o /dev/null -w '%{http_code} %{redirect_url}' "$origin$guest_path")
+  [[ "$redirect" == "308 $INVITATION_ORIGIN$guest_path" ]]
+done
+
 invite="$INVITATION_ORIGIN/api/invites/${link##*/}"
 request "$link/play" | grep -q 'id="root"'
 request -D "$scratch/headers" "$invite" | grep -q '"name":"Tester"'

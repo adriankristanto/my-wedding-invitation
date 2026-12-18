@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const runMigrations = async (pool: Pool) => {
+const runMigrations = async (pool: Pool, mode: "apply" | "check" = "apply") => {
   // put this here since runMigrations might be run concurrently
   // so we want to make sure that the lock ID is the same regardless of the number of calls
   // giving this as an input will make it possible for two calls to have different lock IDs, which will defeat the purpose of the lock
@@ -15,13 +15,15 @@ const runMigrations = async (pool: Pool) => {
     // acquire an advisory lock to prevent concurrent migrations
     await client.query("select pg_advisory_lock($1);", [MIGRATION_LOCK_ID]);
 
-    // create a tracking table
-    await client.query(
-      `create table if not exists schema_migrations (
-        filename text primary key,
-        applied_at timestamp with time zone default now() not null
-    );`
-    );
+    // An upgrade check must fail closed if the migration history is missing.
+    if (mode === "apply") {
+      await client.query(
+        `create table if not exists schema_migrations (
+          filename text primary key,
+          applied_at timestamp with time zone default now() not null
+        );`
+      );
+    }
 
     const dirPath = join(import.meta.dirname, "..", "..", "migrations");
 
@@ -47,6 +49,7 @@ const runMigrations = async (pool: Pool) => {
         `Database has migrations missing from this build: ${unknown.map((row) => row.filename).join(", ")}. Deploy a compatible build.`
       );
     }
+    if (mode === "check") return;
     const existingFilenames = new Set(result.rows.map((row) => row.filename));
 
     // forEach will not wait for the async function to complete, so we use a for...of loop instead
