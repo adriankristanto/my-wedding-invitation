@@ -38,7 +38,15 @@ const runMigrations = async (pool: Pool) => {
       "select filename from schema_migrations;"
     );
 
-    // faster look up with set (filenames will be unique due to the primary key constraint)
+    // Check the whole history under the migration lock before applying any SQL.
+    // An older API could otherwise serve data that newer migrations made private.
+    const available = new Set(sqlFiles.map((file) => file.name));
+    const unknown = result.rows.filter((row) => !available.has(row.filename));
+    if (unknown.length > 0) {
+      throw new Error(
+        `Database has migrations missing from this build: ${unknown.map((row) => row.filename).join(", ")}. Deploy a compatible build.`
+      );
+    }
     const existingFilenames = new Set(result.rows.map((row) => row.filename));
 
     // forEach will not wait for the async function to complete, so we use a for...of loop instead

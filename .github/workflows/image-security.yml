@@ -1,0 +1,69 @@
+name: Production image security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build production images
+        run: |
+          for target in api web db; do
+            docker build --pull --target "$target" -t "wedding-security-review:$target" .
+          done
+
+      - name: Test the production stack
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: bash docker/production/smoke.sh
+
+      - name: Scan runtime images with Trivy
+        env:
+          TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          # Share only scratch space with the scanner, keeping the Docker socket private.
+          scratch=$(mktemp -d)
+          failed=0
+          for target in api web db; do
+            echo "::group::$target vulnerabilities"
+            docker save --platform linux/amd64 -o "$scratch/image.tar" "wedding-security-review:$target"
+            docker run --rm -v "$scratch:/scan" "$TRIVY_IMAGE" image \
+              --timeout 15m --cache-dir /scan/cache --input /scan/image.tar \
+              --scanners vuln --severity HIGH,CRITICAL --format json > "$scratch/report.json"
+
+            # A missing OS inventory means we cannot trust a clean report.
+            jq -e 'any(.Results[]; .Class == "os-pkgs")' "$scratch/report.json" > /dev/null
+            jq -r '.Results[].Vulnerabilities[]? |
+              [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "no fix")] | @tsv' "$scratch/report.json"
+            echo "::endgroup::"
+
+            # We can update OS packages and API dependencies directly.
+            # Go libraries compiled into Caddy and gosu need upstream builds.
+            count=$(jq --arg target "$target" '[
+              .Results[] | select($target == "api" or .Class == "os-pkgs")
+              | .Vulnerabilities[]? | select((.FixedVersion // "") != "")
+            ] | length' "$scratch/report.json")
+            total=$(jq '[.Results[].Vulnerabilities[]?] | length' "$scratch/report.json")
+            echo "- $target — $total high or critical findings, $count blocking" >> "$GITHUB_STEP_SUMMARY"
+            if (( count > 0 )); then
+              echo "::error::$target has $count fixable high or critical findings"
+              failed=1
+            elif (( total > 0 )); then
+              echo "::warning::$target has $total high or critical findings for review"
+            fi
+          done
+          exit "$failed"

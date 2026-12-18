@@ -1,0 +1,150 @@
+name: wedding-production
+
+x-api-image: &api-image
+  image: ${COMPOSE_PROJECT_NAME}-api:local
+  pull_policy: never
+  networks: [data]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    image: ${COMPOSE_PROJECT_NAME}-db:local
+    pull_policy: never
+    build:
+      context: .
+      target: db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wedding
+      POSTGRES_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "postgres",
+          "-d",
+          "wedding"
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  provision:
+    image: ${COMPOSE_PROJECT_NAME}-db:local
+    pull_policy: never
+    user: postgres
+    networks: [data]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: wedding
+      PGCONNECT_TIMEOUT: "5"
+      PGPASSWORD: ${DB_ROOT_PASSWORD}
+      OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD}
+      API_PASSWORD: ${DB_API_PASSWORD:?Set DB_API_PASSWORD}
+      ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?Set DB_ADMIN_PASSWORD}
+    entrypoint: ["sh", "/provision.sh"]
+
+  migrate:
+    <<: *api-image
+    depends_on:
+      provision:
+        condition: service_completed_successfully
+    environment:
+      MAIN_DATABASE_URL: postgresql://wedding_owner@db:5432/wedding
+      PGPASSWORD: ${DB_OWNER_PASSWORD}
+    command: ["sh", "-ec", "node dist/db/migrate.js && node admin/grant.mjs"]
+
+  api:
+    <<: *api-image
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    networks: [edge, data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      MAIN_DATABASE_URL: postgresql://wedding_api@db:5432/wedding
+      PGPASSWORD: ${DB_API_PASSWORD}
+      TRUST_PROXY: "1"
+      PORT: "3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r => process.exitCode = r.ok ? 0 : 1)"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      INVITATION_ORIGIN: ${INVITATION_ORIGIN:?Set INVITATION_ORIGIN}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${HTTP_PORT:-80}:80"
+      - "${BIND_IP:-127.0.0.1}:${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "sh", "/web.sh", "check"]
+      interval: 15s
+      timeout: 9s
+      retries: 4
+      start_period: 30s
+
+  admin:
+    <<: *api-image
+    profiles: [tools]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMIN_DATABASE_URL: postgresql://wedding_admin@db:5432/wedding
+      PGPASSWORD: ${DB_ADMIN_PASSWORD}
+      INVITATION_ORIGIN: ${INVITATION_ORIGIN}
+    user: "${ADMIN_UID:-1000}:${ADMIN_GID:-1000}"
+    volumes:
+      - type: bind
+        source: ${ADMIN_DIR:-./.private}
+        target: /private
+        bind:
+          create_host_path: false
+    entrypoint: ["node", "dist/admin/cli.js"]
+
+networks:
+  edge:
+  data:
+    internal: true
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

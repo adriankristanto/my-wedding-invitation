@@ -21,3 +21,6 @@ coverage/
 # Private guest inputs and one-time invitation exports
 *.csv
 *.pending
+
+# Production CLI bind mount
+/.private/
