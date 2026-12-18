@@ -1,6 +1,8 @@
 import { useUnreadNotes } from "../../stores/useMemories";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import memoriesIcon from "../../assets/game/memories.svg";
+import rsvpIcon from "../../assets/game/rsvp.svg";
 import type { InteractionTarget, MoveVector } from "../../game/types";
 import { isDatingChapter } from "../../game/worldConfig";
 import VirtualJoystick from "./VirtualJoystick";
@@ -15,20 +17,6 @@ type GameHudProps = {
   onInteract: () => void;
   onSwitchPov: () => void;
 };
-
-const SparkleIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    className="size-3.5 min-[390px]:size-4"
-  >
-    <path d="M12 3C12.8 8.2 15.8 11.2 21 12C15.8 12.8 12.8 15.8 12 21C11.2 15.8 8.2 12.8 3 12C8.2 11.2 11.2 8.2 12 3Z" />
-  </svg>
-);
 
 const SpeechBubbleIcon = ({ filled }: { filled: boolean }) => (
   <svg
@@ -130,8 +118,8 @@ const GameHud = ({
             className="flex h-[37px] w-full cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/90 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
           >
             <span className="truncate">{t("game.ourMemories")}</span>
-            <span className="relative flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-xs min-[390px]:size-7">
-              <SparkleIcon />
+            <span className="relative size-6 shrink-0 rounded-full shadow-xs min-[390px]:size-7">
+              <img src={memoriesIcon} alt="" className="size-full" />
               {unread && (
                 <span className="absolute right-0 top-0 size-2.5 rounded-full border border-white bg-[#cc4539]" />
               )}
@@ -144,12 +132,11 @@ const GameHud = ({
             className="flex h-[37px] w-full cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/95 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
           >
             <span className="truncate">{t("game.rsvp")}</span>
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-xs min-[390px]:size-7">
-              <Mail
-                aria-hidden="true"
-                className="size-3.5 min-[390px]:size-4"
-              />
-            </span>
+            <img
+              src={rsvpIcon}
+              alt=""
+              className="size-6 shrink-0 rounded-full shadow-xs min-[390px]:size-7"
+            />
           </button>
         </div>
 

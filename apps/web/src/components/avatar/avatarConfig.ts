@@ -1,12 +1,54 @@
 import type { CharacterCustomisation } from "@my-wedding-invitation/shared";
 
 export const SKIN_TONES = [
-  { id: "fair", hex: "#FAC6A6", shadowHex: "#E3A685", label: "Fair" },
-  { id: "peach", hex: "#FFA974", shadowHex: "#E58D62", label: "Light peach" },
-  { id: "warm", hex: "#E8A07C", shadowHex: "#CC8260", label: "Warm beige" },
-  { id: "brown", hex: "#845A40", shadowHex: "#69442E", label: "Medium brown" },
-  { id: "deep", hex: "#503829", shadowHex: "#3B281D", label: "Deep brown" },
-  { id: "golden", hex: "#E4A465", shadowHex: "#C78649", label: "Golden tan" }
+  {
+    id: "fair",
+    hex: "#FAC6A6",
+    neckShadowHex: "#F7AE8B",
+    noseHex: "#F7AE8B",
+    smileHex: "#D17259",
+    label: "Fair"
+  },
+  {
+    id: "peach",
+    hex: "#FFA974",
+    neckShadowHex: "#E58D62",
+    noseHex: "#E58D62",
+    smileHex: "#D17259",
+    label: "Light peach"
+  },
+  {
+    id: "warm",
+    hex: "#E8A07C",
+    neckShadowHex: "#E58D62",
+    noseHex: "#DB7D58",
+    smileHex: "#D17259",
+    label: "Warm beige"
+  },
+  {
+    id: "brown",
+    hex: "#845A40",
+    neckShadowHex: "#663E28",
+    noseHex: "#663E28",
+    smileHex: "#6B3626",
+    label: "Medium brown"
+  },
+  {
+    id: "deep",
+    hex: "#503829",
+    neckShadowHex: "#3D291F",
+    noseHex: "#3D291F",
+    smileHex: "#3F2019",
+    label: "Deep brown"
+  },
+  {
+    id: "golden",
+    hex: "#E4A465",
+    neckShadowHex: "#DB804D",
+    noseHex: "#DB804D",
+    smileHex: "#C66446",
+    label: "Golden tan"
+  }
 ] as const;
 
 export const PALETTE_COLORS = [

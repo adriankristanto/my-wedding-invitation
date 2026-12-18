@@ -150,24 +150,28 @@ describe.each(["adrian", "josephine"] as const)("%s world layout", (pov) => {
   });
 
   it.each([
-    { zone: 1, left: 442.5, right: 637.5, height: 306 },
-    { zone: 2, left: 444, right: 636, height: 461 }
+    { zone: 1, left: 442, right: 638, height: 461 },
+    { zone: 2, left: 444, right: 636, height: 461 },
+    { zone: 4, left: 368, right: 712, height: 500 }
   ] as const)(
     "keeps the whole sprite inside both edges of the chapter $zone doorway",
     ({ zone, left, right, height }) => {
-      // Test the actual shoe footprint one unit beyond either legal edge.
-      const y = getZoneTopY(zone);
-      for (const center of [
-        left + PLAYER_DISPLAY_WIDTH / 2 - 1,
-        right - PLAYER_DISPLAY_WIDTH / 2 + 1
-      ]) {
-        for (const bottom of [PLAYER_HITBOX_HEIGHT, height]) {
-          const feet = getPlayerWorldFootprint(
-            center,
-            y + bottom - PLAYER_DISPLAY_HEIGHT / 2 + PLAYER_HITBOX_BOTTOM_INSET
-          );
-          expect(colliders.some((rect) => rectsOverlap(feet, rect))).toBe(true);
-        }
+      const minX = left + PLAYER_DISPLAY_WIDTH / 2;
+      const maxX = right - PLAYER_DISPLAY_WIDTH / 2;
+      for (const bottom of [PLAYER_HITBOX_HEIGHT, height / 2, height]) {
+        const y =
+          getZoneTopY(zone) +
+          bottom -
+          PLAYER_DISPLAY_HEIGHT / 2 +
+          PLAYER_HITBOX_BOTTOM_INSET;
+        const blocked = (x: number) => {
+          const feet = getPlayerWorldFootprint(x, y);
+          return colliders.some((rect) => rectsOverlap(feet, rect));
+        };
+        expect(blocked(minX - 1)).toBe(true);
+        expect(blocked(minX + 1)).toBe(false);
+        expect(blocked(maxX - 1)).toBe(false);
+        expect(blocked(maxX + 1)).toBe(true);
       }
     }
   );
