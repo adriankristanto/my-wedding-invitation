@@ -14,6 +14,8 @@ export const bootPhaserGame = (
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: container,
+    // InviteLayout owns the shared music and effects context.
+    audio: { noAudio: true },
     backgroundColor: "#10111d",
     loader: {
       timeout: ASSET_LOAD_TIMEOUT_MS

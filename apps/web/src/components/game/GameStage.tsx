@@ -1,4 +1,11 @@
 import {
+  cue,
+  dialogue,
+  footstep,
+  soundtrack,
+  warmFinale
+} from "../../audio/sound";
+import {
   useCallback,
   useLayoutEffect,
   useEffect,
@@ -59,6 +66,25 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
     useState<InteractionTarget | null>(null);
 
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  useEffect(() => {
+    soundtrack("met");
+    return () => soundtrack("forever");
+  }, []);
+  useEffect(() => {
+    if (chapter === 4) warmFinale();
+    if (chapter === 5) {
+      soundtrack("thread");
+      return;
+    }
+    // Avoid restarting the music when hovering around the chapter boundary.
+    const timer = window.setTimeout(() => soundtrack("met"), 1200);
+    return () => window.clearTimeout(timer);
+  }, [chapter]);
+  useEffect(() => {
+    if (!overlay) return;
+    dialogue(true);
+    return () => dialogue(false);
+  }, [overlay]);
   const avatarsRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -141,6 +167,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
             setEngineState({ key: currentMountKey, status: "error", reason });
           }
         },
+        onFootstep: footstep,
         onChapterChanged: (nextChapter) => {
           if (isActive) setChapter(nextChapter);
         },
@@ -154,6 +181,8 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
           if (!isActive) return;
           if (target.kind === "collectible")
             useMemories.getState().unlock(target.id);
+          if (target.kind === "collectible") cue("chime");
+          if (target.kind === "npc") cue("guest");
           setOverlay(target);
         }
       }
@@ -340,7 +369,10 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
             chapter={chapter}
             activeInteraction={activeInteraction}
             paused={overlay !== null}
-            onMemories={() => setOverlay({ kind: "memories" })}
+            onMemories={() => {
+              cue("book");
+              setOverlay({ kind: "memories" });
+            }}
             onQuit={() => setOverlay({ kind: "quit" })}
             onMoveVectorChange={handleMoveVectorChange}
             onInteract={handleInteract}

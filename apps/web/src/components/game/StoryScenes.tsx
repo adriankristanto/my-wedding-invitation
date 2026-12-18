@@ -1,3 +1,4 @@
+import { cue, incomingCall } from "../../audio/sound";
 import { wishPages } from "./wishPages";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -212,7 +213,12 @@ function CallMessage({
   children: ReactNode;
 }) {
   return (
-    <li style={{ animationDelay: (turn - 1) * 1200 + "ms" }}>
+    <li
+      onAnimationStart={() => {
+        if (turn > 1) cue("pop");
+      }}
+      style={{ animationDelay: (turn - 1) * 1200 + "ms" }}
+    >
       <div>
         <span>{children}</span>
       </div>
@@ -226,8 +232,20 @@ export function VideoCall({
 }: CloseProps & { onReceive: () => void }) {
   const { t } = useTranslation();
   const [received, receive] = useState(false);
+  useLayoutEffect(() => {
+    if (received) {
+      cue("connect");
+      return;
+    }
+    incomingCall(true);
+    return () => incomingCall(false);
+  }, [received]);
+  function endCall() {
+    if (received) cue("disconnect");
+    onClose();
+  }
   return (
-    <StoryDialog label={t("game.callTitle")} onClose={onClose}>
+    <StoryDialog label={t("game.callTitle")} onClose={endCall}>
       {received ? (
         <div className="mx-auto my-3 w-[min(89%,57dvh)] overflow-hidden rounded-3xl bg-ink shadow-lg">
           <div className="px-5 py-3 text-[10px] font-bold text-white">
@@ -272,7 +290,7 @@ export function VideoCall({
               type="button"
               className="cursor-pointer rounded-full"
               aria-label={t("game.endCall")}
-              onClick={onClose}
+              onClick={endCall}
             >
               <img className="size-11" src={hangup} alt="" />
             </button>
@@ -369,7 +387,10 @@ export function Proposal(props: ExitProps) {
               <Dialogue
                 name={t("game.adrianName")}
                 message={t("game.proposal")}
-                onNext={() => accept(true)}
+                onNext={() => {
+                  cue("yes");
+                  accept(true);
+                }}
               >
                 <span className="relative w-[clamp(5.25rem,20vw,5.5rem)] overflow-hidden">
                   <img

@@ -1,3 +1,4 @@
+import { mountSound } from "../audio/sound";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -128,6 +129,9 @@ const InviteLayout = () => {
   const loadedGuest =
     activeResult?.status === "loaded" ? activeResult.guest : null;
   const isLoaded = loadedGuest !== null;
+  useEffect(() => {
+    if (isLoaded) return mountSound();
+  }, [isLoaded]);
   const isOnHero = Boolean(token && isHeroPath(pathname, token));
   const heroImageStatus =
     heroImageEntry?.requestKey === requestKey ? heroImageEntry.status : null;

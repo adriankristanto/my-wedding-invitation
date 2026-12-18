@@ -40,6 +40,7 @@ export type GameInstance = {
 export type GameCallbacks = {
   onReady?: () => void;
   onLoadFailed?: (reason: GameLoadError) => void;
+  onFootstep?: (chapter: number) => void;
   onChapterChanged?: (chapter: number) => void;
   onLoreUnlocked?: (loreId: Note) => void;
   onInteractionChanged?: (target: InteractionTarget | null) => void;

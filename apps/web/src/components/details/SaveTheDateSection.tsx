@@ -1,3 +1,4 @@
+import { cue } from "../../audio/sound";
 import { useState } from "react";
 import { useMemories } from "../../stores/useMemories";
 import { FoundMemory } from "../game/StoryDialog";
@@ -65,6 +66,7 @@ const SaveTheDateSection = () => {
           className="absolute top-[12%] right-[8%] min-h-11 w-[23%] rounded-full enabled:cursor-pointer"
           onClick={() => {
             useMemories.getState().unlock("kiss");
+            cue("chime");
             setShowSecret(true);
           }}
         >

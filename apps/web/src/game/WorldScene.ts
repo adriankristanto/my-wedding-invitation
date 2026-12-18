@@ -127,6 +127,7 @@ const IDLE_FRAME: Record<Direction, number> = {
   right: 9
 };
 
+const WALK_FPS = 7;
 const WALK_FRAMES: Record<Direction, readonly number[]> = {
   down: [1, 0, 2, 0],
   up: [4, 3, 5, 3],
@@ -160,6 +161,7 @@ export class WorldScene extends Phaser.Scene {
   private wasdKeys: MovementKeys | null = null;
   private analogVector: MoveVector = { x: 0, y: 0 };
   private facing: Direction = "up";
+  private stepDistance = 0;
   private currentChapter: ZoneId = 1;
   private thread?: RedThreadEffect;
   private isPaused = false;
@@ -324,8 +326,6 @@ export class WorldScene extends Phaser.Scene {
     this.applyCameraZoom(this.scale.width);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
 
-    this.sound.mute = this.isMuted;
-
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.load.off(
         Phaser.Loader.Events.FILE_LOAD_ERROR,
@@ -385,6 +385,16 @@ export class WorldScene extends Phaser.Scene {
     this.player.setDepth(this.player.body.bottom);
 
     const nextChapter = getChapterForY(this.player.body.bottom);
+    // Two shoe contacts per four-frame walk cycle. Use resolved movement
+    // so pushing against a wall can't generate steps.
+    const body = this.player.body;
+    const travelled = Math.hypot(body.deltaX(), body.deltaY());
+    this.stepDistance = travelled > 0 ? this.stepDistance + travelled : 0;
+    const stride = (PLAYER_SPEED * 2) / WALK_FPS;
+    if (this.stepDistance >= stride) {
+      this.stepDistance %= stride;
+      if (!this.isMuted) this.mountConfig.callbacks.onFootstep?.(nextChapter);
+    }
     if (nextChapter !== this.currentChapter) {
       this.currentChapter = nextChapter;
       this.mountConfig.callbacks.onChapterChanged?.(nextChapter);
@@ -551,9 +561,6 @@ export class WorldScene extends Phaser.Scene {
 
   public setMuted(muted: boolean): void {
     this.isMuted = muted;
-    if (this.sound) {
-      this.sound.mute = muted;
-    }
   }
 
   private stopPlayerMotion(): void {
@@ -571,7 +578,7 @@ export class WorldScene extends Phaser.Scene {
       this.anims.create({
         key,
         frames: WALK_FRAMES[dir].map((frame) => ({ key: "player", frame })),
-        frameRate: 7,
+        frameRate: WALK_FPS,
         repeat: -1
       });
     }
