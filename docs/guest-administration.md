@@ -50,6 +50,31 @@ Revocation disables access and hides the guest's wish and avatar. Restoration is
 
 The roster contains reference, name, seat limit and revocation time. It contains no links or RSVP status.
 
+## Report on RSVPs
+
+If you set up `wedding_admin` before RSVP reporting was added, rerun the grants once as the schema owner. This gives the role read access to the three RSVP columns used by the report.
+
+```sh
+psql "$MAIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/admin/grants.sql
+```
+
+Run reports with `ADMIN_DATABASE_URL` from the repository root.
+
+```sh
+pnpm admin rsvps summary
+pnpm admin rsvps list --status pending
+pnpm admin rsvps export --output ~/private/organiser-01.csv
+pnpm admin rsvps export --status attending --output ~/private/attending-01.csv
+```
+
+Reports exclude revoked invitations. Each invitation counts once, including couples. Reserved seats are the sum of seat limits for attending invitations. Count actual attendance on the wedding day.
+
+Both `list` and `export` include all active invitations by default. Use `--status` to select `pending` (no response yet), `attending` or `declined`.
+
+The terminal list shortens long names and dietary notes with an ellipsis (…). Export the CSV to see the full text.
+
+Each export is a snapshot. Rerun it with a fresh filename before sharing an update. The CSV contains reference, name, seat limit, status and dietary restrictions. Only attending invitations include dietary notes. Share it privately with your organiser and keep the separate CSV containing invitation links to yourself.
+
 ## Protect and recover links
 
 The database stores only the SHA-256 hash of each random token. Keep the original private CSV backed up securely. Send each guest only their own URL. Never sync this file to the organiser's sheet. If you lose it, rotate affected links and resend them.
