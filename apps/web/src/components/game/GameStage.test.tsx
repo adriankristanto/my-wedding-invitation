@@ -1,5 +1,6 @@
+import { callY, createCallTrigger } from "../../game/story";
 import { useMemories } from "../../stores/useMemories";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CharactersResponse } from "@my-wedding-invitation/shared";
@@ -69,6 +70,76 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     localStorage.removeItem("wedding.readNotes.v1");
     useAudioStore.getState().reset();
     vi.restoreAllMocks();
+  });
+
+  it("merges stale discoveries and read status across tabs without remounting Phaser", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("heading", { name: /josephine’s pov/i });
+    const update = vi.fn();
+    const unsubscribe = mount.mock.calls[0]![1].watchCollected(update);
+    const key = "wedding.discoveries.v1";
+    // A tab writes before this tab receives its storage event.
+    localStorage.setItem(key, '["kiss"]');
+    act(() => useMemories.getState().unlock("gradeX"));
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(["gradeX", "kiss"]);
+    act(() => useMemories.getState().markRead("gradeX"));
+    // Simulate a concurrent write based on a stale snapshot.
+    localStorage.setItem(key, '["camera","littleMemories","unknown"]');
+    localStorage.setItem("wedding.readNotes.v1", '["littleMemories"]');
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    });
+    expect(update).toHaveBeenLastCalledWith(["camera", "kiss"]);
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual([
+      "gradeX",
+      "kiss",
+      "camera",
+      "littleMemories"
+    ]);
+    expect(useMemories.getState().read).toEqual(["gradeX", "littleMemories"]);
+    expect(mount).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("keeps progress from a closed tab when its storage event arrives after a competing write", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    renderGameStage();
+    await screen.findByRole("heading", { name: /josephine’s pov/i });
+    const found = "wedding.discoveries.v1";
+    const read = "wedding.readNotes.v1";
+    // Our tab won both writes. The other tab closed before it could repair them.
+    act(() => {
+      useMemories.getState().unlock("gradeX");
+      useMemories.getState().markRead("gradeX");
+    });
+    const deliver = (key: string, newValue: string) => {
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent("storage", {
+            key,
+            newValue,
+            storageArea: localStorage
+          })
+        );
+      });
+    };
+    deliver(found, '["kiss","littleMemories","invalid"]');
+    deliver(read, '["littleMemories","invalid"]');
+    deliver(found, "invalid JSON");
+    expect(useMemories.getState().found).toEqual([
+      "gradeX",
+      "kiss",
+      "littleMemories"
+    ]);
+    expect(useMemories.getState().read).toEqual(["gradeX", "littleMemories"]);
+    expect(JSON.parse(localStorage.getItem(found)!)).toEqual(
+      useMemories.getState().found
+    );
+    expect(JSON.parse(localStorage.getItem(read)!)).toEqual(
+      useMemories.getState().read
+    );
   });
 
   it("retries a missing map in place without restarting the story", async () => {
@@ -168,7 +239,10 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     renderGameStage("josephine");
     await screen.findByRole("heading", { name: /josephine’s pov/i });
     const second = mount.mock.calls[1]?.[1];
-    expect(second?.collected).toEqual(["camera"]);
+    const update = vi.fn();
+    const unsubscribe = second!.watchCollected(update);
+    expect(update).toHaveBeenCalledWith(["camera"]);
+    unsubscribe();
     expect(second?.guestNpcs).toEqual(config?.guestNpcs);
     act(() => second?.callbacks.onInteract?.({ kind: "npc", index: 0 }));
     expect(screen.getByRole("dialog", { name: "Guest One" })).toHaveTextContent(
@@ -241,8 +315,17 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     renderGameStage();
     await screen.findByRole("heading", { name: /josephine’s pov/i });
     const config = mount.mock.calls[0]?.[1];
-    expect(config?.collected).toEqual([]);
-    act(() => config?.callbacks.onInteract?.({ kind: "video-call" }));
+    expect(useMemories.getState().found).toEqual([]);
+    const checkCall = createCallTrigger();
+    act(() => config?.callbacks.onInteract?.(checkCall(callY)!));
+    fireEvent(
+      screen.getByRole("dialog"),
+      new Event("cancel", { cancelable: true })
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(checkCall(callY - 10)).toBeNull();
+    expect(checkCall(callY + 10)).toBeNull();
+    act(() => config?.callbacks.onInteract?.(checkCall(callY)!));
     expect(useMemories.getState().found).not.toContain("twoNewYears");
     fireEvent.click(screen.getByText("Receive"));
     expect(useMemories.getState().found).toContain("twoNewYears");
@@ -253,7 +336,14 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       "Hi, how is Swiss?",
       "So jealous! Take me there!"
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "End call" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getAllByRole("button")).toHaveLength(1);
+    expect(
+      screen.getByRole("dialog").querySelector(".lucide-mic, .lucide-video")
+    ).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "End call" }));
+    expect(checkCall(callY + 10)).toBeNull();
+    expect(checkCall(callY)).toBeNull();
     act(() => config?.callbacks.onInteract?.({ kind: "proposal" }));
     fireEvent.click(screen.getByText(/will you marry me/i));
     expect(screen.getByRole("link", { name: /RSVP now/i })).toHaveAttribute(
@@ -339,7 +429,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       expect.any(HTMLElement),
       expect.objectContaining({
         pov: "adrian",
-        collected: expect.any(Array),
+        watchCollected: expect.any(Function),
         guestNpcs: []
       })
     );

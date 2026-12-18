@@ -1,6 +1,6 @@
 import { cue } from "../../audio/sound";
 import { useState } from "react";
-import { useMemories } from "../../stores/useMemories";
+import { useMemories, useSyncMemories } from "../../stores/useMemories";
 import { FoundMemory } from "../game/StoryDialog";
 import kiss from "../../assets/game/story/kiss.webp";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import CountdownTimer from "./CountdownTimer";
 const SaveTheDateSection = () => {
   const { t } = useTranslation();
 
+  useSyncMemories();
   const found = useMemories((state) => state.found.includes("kiss"));
   const [showSecret, setShowSecret] = useState(false);
   return (

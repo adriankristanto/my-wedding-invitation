@@ -85,6 +85,24 @@ export function landmarkDepth(
 export const partner = { x: 540, y: 800 };
 export const callY = getZoneTopY(3) + 940;
 
+// Dismissing a call consumes this crossing only. Answering consumes the call
+// for the rest of this playthrough, even when the player walks back.
+export function createCallTrigger() {
+  let answered = false;
+  let pastTrigger = false;
+  return (y: number) => {
+    const crossing = !pastTrigger && y <= callY;
+    pastTrigger = y <= callY;
+    if (answered || !crossing) return null;
+    return {
+      kind: "video-call" as const,
+      onReceive: () => {
+        answered = true;
+      }
+    };
+  };
+}
+
 // Narrative order is independent of walking order. The Swiss note is
 // unlocked by answering the call, not by crossing a map position.
 export function getStoryTriggers(

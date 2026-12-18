@@ -1,10 +1,19 @@
+import { collectGraphemes } from "unicode-segmenter/grapheme";
+
 // Measure real line wrapping, but only break inside a word when it cannot
 // fit on a page by itself. Never split a combined emoji or accented letter.
 export function wishPages(text: string, fits: (candidate: string) => boolean) {
   if (!text || fits(text)) return [text];
 
-  const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  const chars = Array.from(segments.segment(text), (part) => part.segment);
+  const chars =
+    typeof Intl.Segmenter === "function"
+      ? Array.from(
+          new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+            text
+          ),
+          (part) => part.segment
+        )
+      : collectGraphemes(text);
   const pages: string[] = [];
   let start = 0;
   while (start < chars.length) {

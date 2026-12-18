@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { wishPages } from "./wishPages";
 
 it("preserves the whole wish and prefers word breaks", () => {
@@ -15,4 +15,14 @@ it("preserves the whole wish and prefers word breaks", () => {
 it("splits oversized words without separating emoji or accents", () => {
   const pages = wishPages("👩🏽‍💻éabcdefgh", (text) => text.length <= 3);
   expect(pages).toEqual(["👩🏽‍💻", "éa", "bcd", "efg", "h"]);
+});
+
+it("paginates long wishes without Intl.Segmenter and keeps graphemes intact", () => {
+  vi.stubGlobal("Intl", { Segmenter: undefined });
+  try {
+    const pages = wishPages("👩🏽‍💻éabcdefgh", (text) => text.length <= 3);
+    expect(pages).toEqual(["👩🏽‍💻", "éa", "bcd", "efg", "h"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

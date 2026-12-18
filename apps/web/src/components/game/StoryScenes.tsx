@@ -3,7 +3,7 @@ import { wishPages } from "./wishPages";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Mic, Video, Wifi, BatteryFull, Signal } from "lucide-react";
+import { Wifi, BatteryFull, Signal } from "lucide-react";
 import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
 import adrian from "../../assets/game/story/call-adrian.webp";
 import josephine from "../../assets/game/story/call-josephine.webp";
@@ -276,16 +276,7 @@ export function VideoCall({
               <CallMessage turn={3}>{t("game.invitation")}</CallMessage>
             </ol>
           </Caller>
-          <div className="flex items-center justify-center gap-4 py-3">
-            {[Mic, Video].map((Icon, index) => (
-              <span
-                key={index}
-                aria-hidden="true"
-                className="grid size-11 place-content-center rounded-full bg-white/30 text-white"
-              >
-                <Icon size={20} />
-              </span>
-            ))}
+          <div className="flex justify-center py-3">
             <button
               type="button"
               className="cursor-pointer rounded-full"

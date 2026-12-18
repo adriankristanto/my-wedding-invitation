@@ -21,8 +21,12 @@ import type {
   MoveVector,
   StoryPov
 } from "../../game/types";
-import { memories, MAX_GAME_GUESTS } from "../../game/story";
-import { useMemories } from "../../stores/useMemories";
+import { MAX_GAME_GUESTS } from "../../game/story";
+import {
+  useMemories,
+  useSyncMemories,
+  watchCollected
+} from "../../stores/useMemories";
 import { GuestAvatar } from "./GuestAvatar";
 import { avatarImageUrls } from "./avatarImageUrls";
 import { FoundMemory } from "./StoryDialog";
@@ -52,6 +56,7 @@ type EngineLoadState =
 const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
   const { t } = useTranslation();
   const { guest, token } = useInviteContext();
+  useSyncMemories();
   const isMuted = useAudioStore((state) => state.isMuted);
   const [npcsState, setNpcsState] = useState<NpcsFetchState | null>(null);
   const [mountAttempt, setMountAttempt] = useState(0);
@@ -147,9 +152,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
     const instance = mountGame(container, {
       pov,
       guestNpcs: avatarImageUrls(avatarsRef.current),
-      collected: memories.filter((id) =>
-        useMemories.getState().found.includes(id)
-      ),
+      watchCollected,
       isMuted: isMutedRef.current,
       callbacks: {
         onReady: () => {
@@ -409,7 +412,10 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
           )}
           {overlay?.kind === "video-call" && (
             <VideoCall
-              onReceive={() => useMemories.getState().unlock("twoNewYears")}
+              onReceive={() => {
+                overlay.onReceive();
+                useMemories.getState().unlock("twoNewYears");
+              }}
               onClose={close}
             />
           )}

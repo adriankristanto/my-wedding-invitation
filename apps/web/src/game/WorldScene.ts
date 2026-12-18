@@ -5,7 +5,7 @@ import promptUrl from "../assets/game/story/prompt.webp?no-inline";
 import adrianUrl from "../assets/game/story/portrait.webp";
 import josephineUrl from "../assets/game/story/partner-josephine.webp";
 import {
-  callY,
+  createCallTrigger,
   chooseGuestSpots,
   guestFootprint,
   getLandmarks,
@@ -173,7 +173,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly encounters = new Map<Encounter, Phaser.GameObjects.Image>();
   private nearby: Encounter | null = null;
   private readonly pendingNotes: ReturnType<typeof getStoryTriggers>;
-  private hasCalled = false;
+  private readonly checkCall = createCallTrigger();
   private hasLoadError = false;
   private loadedThrough: ZoneId = INITIAL_ZONE_COUNT;
   private mapLoad: "idle" | "loading" | "failed" = "idle";
@@ -520,13 +520,28 @@ export class WorldScene extends Phaser.Scene {
       item.setDepth(
         landmarkDepth(landmark, item.displayHeight, this.map.props)
       );
-      if (this.mountConfig.collected.includes(id)) continue;
       this.float(item);
       this.encounters.set(
         { x, y: worldY, radius: 240, target: { kind: "collectible", id } },
         item
       );
     }
+
+    const unsubscribe = this.mountConfig.watchCollected((ids) => {
+      for (const [encounter, item] of this.encounters) {
+        const { target } = encounter;
+        if (target.kind !== "collectible" || !ids.includes(target.id)) continue;
+        this.tweens.killTweensOf(item);
+        item.setY(encounter.y);
+        this.encounters.delete(encounter);
+        if (this.nearby === encounter) {
+          this.nearby = null;
+          this.mountConfig.callbacks.onInteractionChanged?.(null);
+        }
+      }
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
+    this.events.once(Phaser.Scenes.Events.DESTROY, unsubscribe);
 
     const { x, y } = partner;
     const partnerSprite = this.add
@@ -602,9 +617,9 @@ export class WorldScene extends Phaser.Scene {
       for (const id of trigger.ids)
         this.mountConfig.callbacks.onLoreUnlocked?.(id);
     }
-    if (!this.hasCalled && y <= callY) {
-      this.hasCalled = true;
-      this.mountConfig.callbacks.onInteract?.({ kind: "video-call" });
+    const call = this.checkCall(y);
+    if (call) {
+      this.mountConfig.callbacks.onInteract?.(call);
       return;
     }
     const nearest = nearestEncounter(this.encounters.keys(), x, y);
@@ -618,18 +633,7 @@ export class WorldScene extends Phaser.Scene {
 
   public triggerInteract(): void {
     if (this.isPaused || !this.nearby) return;
-    const encounter = this.nearby;
-    if (encounter.target.kind === "collectible") {
-      const item = this.encounters.get(encounter);
-      if (item) {
-        this.tweens.killTweensOf(item);
-        item.setY(encounter.y);
-      }
-      this.encounters.delete(encounter);
-      this.nearby = null;
-      this.mountConfig.callbacks.onInteractionChanged?.(null);
-    }
-    this.mountConfig.callbacks.onInteract?.(encounter.target);
+    this.mountConfig.callbacks.onInteract?.(this.nearby.target);
   }
 
   public setMoveVector(vector: MoveVector): void {

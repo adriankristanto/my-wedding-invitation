@@ -14,7 +14,7 @@ export type MoveVector = {
 export type InteractionTarget =
   | { kind: "collectible"; id: MapMemory }
   | { kind: "npc"; index: number }
-  | { kind: "video-call" }
+  | { kind: "video-call"; onReceive: () => void }
   | { kind: "proposal" };
 
 /**
@@ -54,7 +54,7 @@ export type GameCallbacks = {
 export type GameMountConfig = {
   pov: StoryPov;
   guestNpcs: readonly string[]; // Avatar image URLs only. Names and wishes stay in React.
-  collected: readonly Memory[];
+  watchCollected: (update: (ids: readonly Memory[]) => void) => () => void;
   isMuted: boolean;
   callbacks: GameCallbacks;
 };
