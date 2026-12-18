@@ -1,3 +1,4 @@
+import { seedDemoGuests } from "../src/db/seedDemoGuests.js";
 import {
   afterAll,
   afterEach,
@@ -173,4 +174,77 @@ it("rotates, revokes and restores without losing wishes or exposing revoked gues
   expect(
     (await request(app).get(await invite(restored))).body.wish.message
   ).toBe("Hello!");
+});
+
+async function seed() {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await seedDemoGuests(client);
+    await client.query("commit");
+  } finally {
+    client.release(true);
+  }
+}
+
+it("does not reissue a rotated demo link when migration 004 assigned another reference", async () => {
+  const originalToken = "alice-bob-secret-token-demo";
+  // Model the migrated row after IDs 1–3 were removed from the old database.
+  await pool.query("alter table wedding.guests alter column id restart with 4");
+  await pool.query(
+    "insert into wedding.guests (reference, name, seat_limit, secret_token_hash) values ('G9004', 'Alice & Bob', 2, $1)",
+    [hashToken(originalToken)]
+  );
+  await manage(
+    pool,
+    { kind: "rotate-token", reference: "G9004" },
+    { confirm: "G9004", output, log }
+  );
+  await manage(
+    pool,
+    { kind: "update", reference: "G9004", name: "Renamed" },
+    { log }
+  );
+  await seed();
+  await request(app)
+    .get("/api/invites/" + originalToken)
+    .expect(404);
+  const current = await request(app)
+    .get(await invite(output))
+    .expect(200);
+  expect(current.body.name).toBe("Renamed");
+  expect((await listGuests(pool)).map((row) => row.reference)).toEqual([
+    "G9004"
+  ]);
+});
+
+it("reseeds after rotation without restoring old links or adding demo data to a real guest", async () => {
+  await manage(
+    pool,
+    { kind: "add", entry: guest("G9002", "Real Guest", "5") },
+    { output, log }
+  );
+  const real = await invite(output);
+  await seed();
+  const original = "/api/invites/alice-bob-secret-token-demo";
+  await request(app).get(original).expect(200);
+  const rotated = join(dir, "rotated.csv");
+  await manage(
+    pool,
+    { kind: "rotate-token", reference: "G9001" },
+    { confirm: "G9001", output: rotated, log }
+  );
+  await seed();
+  expect(await listGuests(pool)).toHaveLength(3);
+  await request(app).get(original).expect(404);
+  expect(
+    (await request(app).get(await invite(rotated))).body.wish.message
+  ).toBe("Hope to see you there!");
+  expect((await request(app).get(real)).body).toMatchObject({
+    name: "Real Guest",
+    seatLimit: 5,
+    rsvp: null,
+    wish: null,
+    character: null
+  });
 });

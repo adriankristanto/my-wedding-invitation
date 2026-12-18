@@ -9,7 +9,7 @@ Run these commands from the repository root in a private terminal. One reference
 3. Create a dedicated PostgreSQL login named `wedding_admin` with database connection access and no elevated privileges. As the owner, run `psql "$MAIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/admin/grants.sql`.
 4. Supply `ADMIN_DATABASE_URL` for that login only to the CLI. Set `INVITATION_ORIGIN` to the public HTTPS origin, e.g. `https://invite.example.org`, without a trailing slash. Keep admin credentials out of the API environment. Exclude invitation URLs from access logs and analytics.
 
-Keep demo guests out of production. Local demo seeding requires `ALLOW_DEMO_SEED=true` outside production.
+Keep demo guests out of production. Local demo seeding requires `ALLOW_DEMO_SEED=true` outside production. Seeding skips existing references or token hashes and only adds sample responses to newly created guests. If a rotated guest has a migration-style reference and no recorded admin creation, the seeder skips the whole batch. The original demo identity can no longer be verified. Use a fresh development database for sample data in that case.
 
 ## Import from Google Sheets
 
