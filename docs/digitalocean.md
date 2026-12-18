@@ -51,8 +51,10 @@ The first run creates `/home/wedding/wedding/.env.production` with random creden
 
 ```sh
 wedding_ssh 'sudo -u wedding bash /home/wedding/wedding/current/docker/production/stack.sh ps -a'
-wedding_ssh 'wedding-admin rsvps summary'
+wedding_ssh 'cd /home/wedding/wedding && wedding-admin rsvps summary'
 ```
+
+See [production administration](production-admin.md) for RSVP exports, wish moderation and guest access. For new batches, follow [the production import walkthrough](guest-import.md).
 
 ## Recovery
 
