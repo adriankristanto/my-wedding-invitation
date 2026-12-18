@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { hashToken } from "../invitationToken.js";
 import express from "express";
 import {
   type CharacterCustomisation,
@@ -37,9 +38,9 @@ const createInvitesRouter = (pool: Pool) => {
             left join wedding.rsvps on wedding.guests.id = wedding.rsvps.guest_id
             left join wedding.wishes on wedding.guests.id = wedding.wishes.guest_id
             left join wedding.characters on wedding.guests.id = wedding.characters.guest_id
-            where secret_token = $1;
+            where wedding.guests.secret_token_hash = $1 and wedding.guests.revoked_at is null;
             `,
-        [req.params.token]
+        [hashToken(req.params.token)]
       );
 
       if (result.rowCount === 0 || !result.rows[0])

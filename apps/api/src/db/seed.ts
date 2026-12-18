@@ -1,6 +1,15 @@
+import { hashToken } from "../invitationToken.js";
 import type { PoolClient } from "pg";
 import createPool from "./pool.js";
 
+if (
+  process.env.NODE_ENV === "production" ||
+  process.env.ALLOW_DEMO_SEED !== "true"
+) {
+  throw new Error(
+    "Demo seeding requires ALLOW_DEMO_SEED=true outside production"
+  );
+}
 const connectionString = process.env.MAIN_DATABASE_URL;
 
 const SEED_LOCK_ID = 414141;
@@ -20,25 +29,22 @@ try {
   // use transaction to avoid the database being partially seeded
   await client.query("begin;");
   // create dummy guests
-  const result = await client.query<{ id: string; secret_token: string }>(
+  const result = await client.query<{ id: string; name: string }>(
     `
-    insert into wedding.guests (name, seat_limit, secret_token) 
-    values 
-        ('Alice & Bob', 2, 'alice-bob-secret-token-demo'),
-        ('Charlie', 1, 'charlie-secret-token-demo'),
-        ('David & Eve', 3, 'david-eve-secret-token-demo')
-    on conflict (secret_token)
-    do update set name = excluded.name, seat_limit = excluded.seat_limit
-    returning id, secret_token;
-    `
+    insert into wedding.guests (reference,name,seat_limit,secret_token_hash)
+    values ('G9001','Alice & Bob',2,$1), ('G9002','Charlie',1,$2), ('G9003','David & Eve',3,$3)
+    on conflict (secret_token_hash) do update set name=excluded.name,seat_limit=excluded.seat_limit
+    returning id,name`,
+    [
+      "alice-bob-secret-token-demo",
+      "charlie-secret-token-demo",
+      "david-eve-secret-token-demo"
+    ].map(hashToken)
   );
-  // sql return doesn't guarantee the order of the rows, so we need to map the secret_token to the id
-  const guestTokenMap = new Map(
-    result.rows.map((row) => [row.secret_token, row.id])
-  );
-  const alice = guestTokenMap.get("alice-bob-secret-token-demo");
-  const charlie = guestTokenMap.get("charlie-secret-token-demo");
-  const david = guestTokenMap.get("david-eve-secret-token-demo");
+  const ids = new Map(result.rows.map((row) => [row.name, row.id]));
+  const alice = ids.get("Alice & Bob"),
+    charlie = ids.get("Charlie"),
+    david = ids.get("David & Eve");
   if (!alice || !charlie || !david) {
     throw new Error(
       "Failed to seed guests. One or more guest IDs are missing after insertion."

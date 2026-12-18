@@ -36,7 +36,7 @@ const createCharactersRouter = (pool: Pool) => {
             on wedding.guests.id = wedding.characters.guest_id
           left join wedding.wishes
             on wedding.guests.id = wedding.wishes.guest_id
-          where wedding.guests.id != $1
+          where wedding.guests.id != $1 and wedding.guests.revoked_at is null
             and (
               wedding.characters.guest_id is not null
               or wedding.wishes.guest_id is not null

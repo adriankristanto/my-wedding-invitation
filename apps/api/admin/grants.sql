@@ -1,0 +1,6 @@
+-- Run as the schema owner after creating a dedicated wedding_admin login.
+grant usage on schema wedding to wedding_admin;
+grant select, insert on wedding.guests to wedding_admin;
+grant update (name, seat_limit, secret_token_hash, token_rotated_at, revoked_at, updated_at)
+  on wedding.guests to wedding_admin;
+grant insert on wedding.guest_audit to wedding_admin;

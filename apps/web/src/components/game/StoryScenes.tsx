@@ -96,7 +96,7 @@ function Dialogue({
     >
       {children}
       <span className="flex min-w-0 flex-col gap-2 wrap-anywhere">
-        <strong className="sticky top-0 bg-white pt-5 text-base font-extrabold uppercase">
+        <strong className="bg-white pt-5 text-base leading-snug font-extrabold uppercase">
           {name}
         </strong>
         <span className="relative text-sm leading-relaxed font-medium whitespace-pre-line text-ink">
