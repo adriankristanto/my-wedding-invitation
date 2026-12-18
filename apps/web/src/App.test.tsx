@@ -569,6 +569,61 @@ describe("App", () => {
     expect(nextPageButton).toHaveFocus();
   });
 
+  it.each([4, 7])(
+    "returns to the last valid page after moderation reduces %i wishes by one",
+    async (total) => {
+      const user = userEvent.setup();
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice",
+        seatLimit: 1,
+        rsvp: {
+          isAttending: true,
+          dietaryRestrictions: null,
+          updatedAt: "2026-12-15T00:00:00.000Z"
+        },
+        wish: null,
+        character: null
+      });
+      const wish = {
+        name: "Charlie",
+        message: "Original page",
+        updatedAt: "2026-12-14T07:00:00.000Z"
+      };
+      const getWishes = vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+        wishes: [wish],
+        total,
+        limit: 3,
+        offset: 0
+      });
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token/confirmed"]}>
+          <App />
+        </MemoryRouter>
+      );
+      await screen.findByText("Original page");
+      const lastPage = Math.ceil(total / 3);
+      getWishes
+        .mockResolvedValueOnce({
+          wishes: [],
+          total: total - 1,
+          limit: 3,
+          offset: total - 1
+        })
+        .mockResolvedValue({
+          wishes: [{ ...wish, message: "Remaining wishes" }],
+          total: total - 1,
+          limit: 3,
+          offset: total - 4
+        });
+      await user.click(screen.getByRole("button", { name: String(lastPage) }));
+      expect(await screen.findByText("Remaining wishes")).toBeInTheDocument();
+      expect(getWishes).toHaveBeenLastCalledWith("valid-token", 3, total - 4);
+      expect(
+        screen.queryByText(/be the first to leave/i)
+      ).not.toBeInTheDocument();
+    }
+  );
+
   it("customizes and saves an avatar across tabs with no accessibility violations", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({

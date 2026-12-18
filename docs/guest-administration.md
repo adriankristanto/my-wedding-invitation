@@ -75,6 +75,29 @@ The terminal list shortens long names and dietary notes with an ellipsis (…). 
 
 Each export is a snapshot. Rerun it with a fresh filename before sharing an update. The CSV contains reference, name, seat limit, status and dietary restrictions. Only attending invitations include dietary notes. Share it privately with your organiser and keep the separate CSV containing invitation links to yourself.
 
+## Moderate wishes
+
+For an existing installation, run migrations through 006 before deploying the updated API. Run these commands as the schema owner, then use the restricted `ADMIN_DATABASE_URL` login for the CLI.
+
+```sh
+pnpm -F @my-wedding-invitation/api db:migrate
+psql "$MAIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/admin/grants.sql
+```
+
+```sh
+pnpm admin wishes list
+pnpm admin wishes list --unread
+pnpm admin wishes hide G001
+pnpm admin wishes mark-read G001 --revision 1
+pnpm admin wishes restore G001 --revision 1
+```
+
+- Existing and new wishes start unread and visible on active invitations. Listing wishes leaves their status unchanged. Use the invitation reference to distinguish guests with identical names.
+- Hiding removes the message from subsequent feed and game requests. A customised avatar can still appear with the generic greeting. The author can see and edit their own wish.
+- Changing the text makes the wish unread again, even when hidden. Resubmitting identical text preserves review status. Only `mark-read` clears the unread flag.
+- Use the revision displayed beside the text you reviewed (1 in the examples). If the guest edits it, both `mark-read` and `restore` refuse the stale revision. List the wishes again and review the new text. Hiding always applies to the latest text. Restoration publishes the current version on an active invitation. It never reactivates a revoked invitation.
+- The audit log records moderation changes without copying message text. No email or external service is required.
+
 ## Protect and recover links
 
 The database stores only the SHA-256 hash of each random token. Keep the original private CSV backed up securely. Send each guest only their own URL. Never sync this file to the organiser's sheet. If you lose it, rotate affected links and resend them.

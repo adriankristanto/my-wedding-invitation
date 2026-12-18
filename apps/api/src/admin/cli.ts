@@ -1,5 +1,6 @@
 import { Command, Option } from "commander";
 import { DatabaseError } from "pg";
+import { formatWish, listWishes, moderateWish, wishActions } from "./wishes.js";
 import { formatRsvpList } from "./rsvpList.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -201,6 +202,40 @@ rsvps
     await exportRsvps(rows, opts.output);
     console.log(`Exported ${rows.length} invitation(s).`);
   });
+
+const wishes = cli
+  .command("wishes")
+  .description("Review and moderate guest wishes");
+wishes
+  .command("list")
+  .option("--unread", "Only show new or edited wishes awaiting review")
+  .action(async (opts: { unread?: boolean }) => {
+    const rows = await listWishes(database(), opts.unread);
+    console.log(
+      rows.length ? rows.map(formatWish).join("\n\n") : "No matching wishes."
+    );
+  });
+
+for (const action of wishActions) {
+  const command = wishes.command(action + " <reference>");
+  if (action !== "hide") {
+    command.requiredOption(
+      "--revision <number>",
+      "Message revision shown by wishes list"
+    );
+  }
+  command.action(async (value: string, opts: { revision?: string }) => {
+    const ref = reference(value);
+    const revision =
+      opts.revision === undefined ? undefined : Number(opts.revision);
+    const changed = await moderateWish(database(), ref, action, revision);
+    console.log(
+      changed
+        ? `Applied ${action} to wish ${ref}.`
+        : `No change for wish ${ref}.`
+    );
+  });
+}
 
 try {
   await cli.parseAsync();

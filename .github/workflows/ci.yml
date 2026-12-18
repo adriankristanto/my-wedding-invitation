@@ -83,7 +83,7 @@ jobs:
           TEST_DATABASE_URL: postgresql://wedding_test:password_test@localhost:5432/wedding_integration_test
         run: pnpm -F @my-wedding-invitation/api test
 
-      - name: Verify RSVP reporting with the restricted admin login
+      - name: Verify reporting and moderation with the restricted admin login
         env:
           DB_CONTAINER: ${{ job.services.db.id }}
           ADMIN_DATABASE_URL: postgresql://wedding_admin:password_test@localhost:5432/wedding_integration_test
@@ -102,6 +102,21 @@ jobs:
 
           owner < apps/api/admin/grants.sql
           pnpm admin rsvps summary
+          owner <<'SQL'
+          with author as (
+            insert into wedding.guests (reference, name, seat_limit, secret_token_hash)
+            values ('G300001', 'Test author', 1, sha256('moderation fixture'))
+            returning id
+          )
+          insert into wedding.wishes (guest_id, message) select id, 'Test wish' from author;
+          SQL
+          pnpm admin wishes list --unread | grep -F 'G300001'
+          pnpm admin wishes hide G300001
+          pnpm admin wishes list --unread | grep -F 'G300001  [unread, hidden]  revision 1'
+          pnpm admin wishes mark-read G300001 --revision 1
+          pnpm admin wishes list | grep -F 'G300001  [read, hidden]  revision 1'
+          pnpm admin wishes restore G300001 --revision 1
+          pnpm admin wishes list | grep -F 'G300001  [read, visible]'
 
   web-tests:
     runs-on: ubuntu-latest
