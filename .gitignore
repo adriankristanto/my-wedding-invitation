@@ -30,3 +30,6 @@ coverage/
 *.age
 *.agekey
 wedding-backup.env
+
+# Personal scripts and local files
+/local/
