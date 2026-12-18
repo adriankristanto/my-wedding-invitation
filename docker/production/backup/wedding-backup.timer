@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up wedding RSVPs every six hours (Jakarta time)
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:00:00 Asia/Jakarta
+Persistent=true
+
+[Install]
+WantedBy=timers.target

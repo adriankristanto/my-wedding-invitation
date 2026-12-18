@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "17 2 * * 1"
   workflow_dispatch:
+    inputs:
+      recovery_sha:
+        description: "Optional full main commit SHA for a recovery bundle. Leave blank to scan only."
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -20,6 +25,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.recovery_sha && '0' || '1' }}
+
+      # Only a commit that was on main itself can be selected for recovery.
+      - name: Select recovery source
+        if: inputs.recovery_sha != ''
+        env:
+          RECOVERY_SHA: ${{ inputs.recovery_sha }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$RECOVERY_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          git rev-list --first-parent "$GITHUB_SHA" | grep -Fx "$RECOVERY_SHA" >/dev/null || {
+            echo "Choose a main release commit" >&2
+            exit 1
+          }
+          git checkout --detach "$RECOVERY_SHA"
+          [[ "$(git rev-parse HEAD)" == "$RECOVERY_SHA" ]]
 
       # The database seldom changes. Reuse the exact image on a fresh runner
       # until its base or build inputs change, refreshing OS packages weekly.
@@ -53,7 +73,7 @@ jobs:
           done
 
       - name: Test the production stack
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.recovery_sha != ''
         run: bash docker/production/smoke.sh --prebuilt
 
       - name: Scan runtime images with Trivy
@@ -94,16 +114,20 @@ jobs:
           exit "$failed"
 
       - name: Rehearse release and backup restore
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.recovery_sha != ''
         run: |
-          bash docker/production/package.sh "$GITHUB_SHA" "$RUNNER_TEMP/release"
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          systemd-analyze verify "$PWD"/docker/production/backup/wedding-backup.{service,timer}
+          shellcheck docker/production/backup/*.sh docker/production/test-backups.sh
+          bash docker/production/package.sh "$(git rev-parse HEAD)" "$RUNNER_TEMP/release"
           bash docker/production/rehearse.sh "$RUNNER_TEMP/release"
 
-      - name: Save production release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Save production or recovery release
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.recovery_sha != '')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wedding-${{ github.sha }}
+          name: ${{ inputs.recovery_sha && format('recovery-{0}', inputs.recovery_sha) || format('wedding-{0}', github.sha) }}
           path: ${{ runner.temp }}/release/
           if-no-files-found: error
           retention-days: 14

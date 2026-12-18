@@ -1,6 +1,6 @@
 # Guest administration
 
-Run these commands from the repository root in a private terminal. One reference represents one invitation, including couples. Anyone with the link can respond for that invitation.
+For local use, run these commands from the repository root in a private terminal. On the production Droplet, replace `pnpm admin` with [`wedding-admin`](backups.md#after-an-access-or-moderation-change) and use paths under `/private` for CSVs. One reference represents one invitation, including couples. Anyone with the link can respond for that invitation.
 
 ## Set up once
 

@@ -47,11 +47,11 @@ Each release records its source commit in `version` and the individual image IDs
 
 Before an upgrade, the server takes a local backup, then runs the candidate's migration history check against the existing database. This check rejects an older build that lacks applied migrations. It does not execute pending SQL or guarantee it will succeed. The migration job repeats the check under its advisory lock before applying changes.
 
-The first run creates `/home/wedding/wedding/.env.production` with random credentials. Further releases reuse that file, the private CSV directory and the same volumes. Run admin commands from your Mac using the SSH function above.
+The first run creates `/home/wedding/wedding/.env.production` with random credentials. Further releases reuse that file, the private CSV directory and the same volumes. After [installing backups](backups.md#install-on-the-droplet), run production admin commands through the installed wrapper from your Mac. It takes an [immediate snapshot for sensitive changes](backups.md#after-an-access-or-moderation-change).
 
 ```sh
 wedding_ssh 'sudo -u wedding bash /home/wedding/wedding/current/docker/production/stack.sh ps -a'
-wedding_ssh 'sudo -u wedding bash /home/wedding/wedding/current/docker/production/stack.sh run -T --rm admin rsvps summary'
+wedding_ssh 'wedding-admin rsvps summary'
 ```
 
 ## Recovery
@@ -74,6 +74,6 @@ The command checks the existing volume and PostgreSQL major version, starts only
 
 ### Retention and manual recovery
 
-- To redeploy a compatible build, supply its full main commit SHA in the workflow. Artifacts are retained for 14 days. If new migrations were applied, prefer a forward fix. Never delete migration history or volumes.
-- Before replacing an existing release, the server writes a private PostgreSQL custom-format dump to `~/wedding/backups/`. CI restores a synthetic dump into a separate database. **Before importing guests**, schedule off-host backups and test restoration from that destination. Protect `.env.production` and private invitation CSVs separately. A dump contains token hashes and cannot reproduce guest links.
+- To redeploy a compatible build, supply its full main commit SHA in the workflow. Artifacts are retained for 14 days. For disaster recovery after expiry, [rebuild the recorded commit](backups.md#rebuild-an-expired-release). If new migrations were applied, prefer a forward fix. Never delete migration history or volumes.
+- Before replacing an existing release, the server writes a private PostgreSQL custom-format dump to `~/wedding/backups/`. CI restores a synthetic dump into a separate database. **Before importing guests**, [schedule off-host backups and test restoration from that destination](backups.md). Protect `.env.production` and private invitation CSVs separately. A dump contains token hashes and cannot reproduce guest links.
 - Monitor disk space with `df -h` and `docker system df`. Older images, releases and local dumps remain on the host until you remove them.
