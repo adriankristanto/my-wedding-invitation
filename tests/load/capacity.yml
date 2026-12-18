@@ -1,0 +1,16 @@
+# Single-source load generation only. No production runtime switch.
+services:
+  api:
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        import createApp from "./dist/app.js";
+        import createPool from "./dist/db/pool.js";
+        const pool = createPool(process.env.MAIN_DATABASE_URL, {
+          connectionTimeoutMillis: 2000, statement_timeout: 2000, query_timeout: 3000
+        });
+        createApp(pool, {
+          trustProxy: 1, rateLimiterOptions: { limit: 5000 }
+        }).listen(3000);

@@ -10,6 +10,8 @@ For an automated check with an isolated project, synthetic guest and disposable 
 bash docker/production/smoke.sh
 ```
 
+For concurrent guest journeys and a separate read-only deployment check, see [deployment load checks](load-testing.md).
+
 For a persistent local rehearsal, run the initialiser once. It generates four random passwords in `.env.production`, sets your user and group IDs for file exports and creates the private CSV directory. It refuses to overwrite existing configuration.
 
 ```sh
