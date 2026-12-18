@@ -262,7 +262,7 @@ const LoadingScreen = ({
             type="button"
             ref={openRef}
             onClick={onOpen}
-            className="mt-[min(calc(50dvh+5rem),calc(100dvh-8rem))] flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-white/70 bg-night/40 px-5 py-3 text-sm font-semibold transition-colors after:absolute after:inset-0 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4"
+            className="press-fade mt-[min(calc(50dvh+5rem),calc(100dvh-8rem))] flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-white/70 bg-night/40 px-5 py-3 text-sm font-semibold transition-colors after:absolute after:inset-0 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4"
           >
             <Mail aria-hidden="true" size={18} />
             {t("loading.open")}

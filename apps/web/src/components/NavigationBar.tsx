@@ -116,7 +116,7 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
           // also, this makes it easier to test the component in isolation
           to={homeTo}
           aria-label={t("nav.homeLinkLabel")}
-          className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+          className="press-icon flex min-h-11 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
         >
           <WeddingLogo aria-hidden="true" className="h-7 w-auto" />
         </Link>
@@ -131,7 +131,7 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
               aria-label={`${t("nav.languageButtonLabel")} (${activeLanguage})`}
               onClick={() => setIsMenuOpen((open) => !open)}
               onKeyDown={handleTriggerKeyDown}
-              className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-black text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-black text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <Languages aria-hidden="true" className="size-5" />
               <span>{activeLanguage}</span>
@@ -166,7 +166,7 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
                       tabIndex={-1}
                       onClick={() => handleSelectLanguage(option.code)}
                       onKeyDown={(event) => handleMenuItemKeyDown(event, index)}
-                      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-xs font-black tracking-wide uppercase transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-ink/5 focus-visible:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
+                      className={`flex min-h-11 w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-xs font-black tracking-wide uppercase transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-ink/5 focus-visible:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
                         isSelected ? "text-ink" : "text-muted"
                       }`}
                     >
@@ -193,7 +193,7 @@ const NavigationBar = ({ homeTo }: NavigationBarProps) => {
             aria-pressed={isMuted}
             aria-label={isMuted ? t("nav.unmuteLabel") : t("nav.muteLabel")}
             onClick={toggleMute}
-            className="flex size-9 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="press-icon flex size-11 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {isMuted ? (
               <VolumeX aria-hidden="true" className="size-5 text-muted" />

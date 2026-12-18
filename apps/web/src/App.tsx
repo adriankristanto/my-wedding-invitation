@@ -1,4 +1,5 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
+import { installPressFeedback } from "./pressFeedback";
 import { Route, Routes } from "react-router";
 import InviteFallback from "./components/InviteFallback";
 import InviteLayout from "./pages/InviteLayout";
@@ -10,6 +11,8 @@ const DetailsPage = lazy(() => import("./pages/DetailsPage"));
 const PlayPage = lazy(() => import("./pages/PlayPage"));
 
 const App = () => {
+  useEffect(installPressFeedback, []);
+
   return (
     <Routes>
       <Route path="/" element={<InviteFallback variant="missing-token" />} />

@@ -78,7 +78,7 @@ const GameHud = ({
           type="button"
           onClick={onSwitchPov}
           aria-label={t("game.switchPovCta")}
-          className="pointer-events-auto absolute top-2 left-2.5 inline-flex cursor-pointer items-center gap-1 rounded-full border border-surface/35 bg-ink/80 p-1.5 text-[11px] font-bold text-surface backdrop-blur-xs transition-colors hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[400px]:left-3 min-[400px]:px-2.5 min-[400px]:py-1"
+          className="tap-area press-icon pointer-events-auto absolute top-2 left-2.5 inline-flex cursor-pointer items-center gap-1 rounded-full border border-surface/35 bg-ink/80 p-1.5 text-[11px] font-bold text-surface backdrop-blur-xs transition-colors hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[400px]:left-3 min-[400px]:px-2.5 min-[400px]:py-1"
         >
           <ArrowLeft aria-hidden="true" className="size-3.5" />
           <span className="hidden min-[400px]:inline">
@@ -115,7 +115,7 @@ const GameHud = ({
             type="button"
             aria-describedby={unread ? "unread-GameHud" : undefined}
             onClick={onMemories}
-            className="flex h-[37px] w-full cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/90 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
+            className="tap-area press-hud flex h-[38px] w-full cursor-pointer items-center justify-between gap-1 rounded-full border-2 border-surface bg-[#f8f8fa]/90 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
           >
             <span className="truncate">{t("game.ourMemories")}</span>
             <span className="relative size-6 shrink-0 rounded-full shadow-xs min-[390px]:size-7">
@@ -129,7 +129,7 @@ const GameHud = ({
           <button
             type="button"
             onClick={onQuit}
-            className="flex h-[37px] w-full cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/95 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
+            className="tap-area press-hud flex h-[38px] w-full cursor-pointer items-center justify-between gap-1 rounded-full border-2 border-surface bg-[#f8f8fa]/95 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
           >
             <span className="truncate">{t("game.rsvp")}</span>
             <img
@@ -146,7 +146,7 @@ const GameHud = ({
           aria-keyshortcuts="E"
           disabled={!canInteract}
           onClick={onInteract}
-          className={`pointer-events-auto flex size-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[20px] border-2 px-1 text-center shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:size-24 min-[390px]:gap-1 min-[390px]:rounded-[22px] min-[390px]:px-1.5 ${
+          className={`press-hud pointer-events-auto flex size-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[20px] border-2 px-1 text-center shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:size-24 min-[390px]:gap-1 min-[390px]:rounded-[22px] min-[390px]:px-1.5 ${
             canInteract
               ? "cursor-pointer border-surface bg-[#2f2f41] text-surface hover:bg-ink"
               : "cursor-not-allowed border-[#b8b8c0] bg-surface/90 text-[#8a8a96]"

@@ -106,6 +106,7 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
 
       <button
         type="submit"
+        aria-busy={isSubmitting}
         disabled={isSubmitting}
         className="mt-3 flex w-full cursor-pointer items-center justify-between rounded-2xl bg-ink px-5 py-4 text-sm font-extrabold tracking-widest text-surface uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60"
       >

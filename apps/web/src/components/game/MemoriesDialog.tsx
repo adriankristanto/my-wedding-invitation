@@ -76,10 +76,10 @@ function Collection() {
             key={id}
             type="button"
             onClick={() => select(id)}
-            className="flex aspect-[4/5] min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border-[3px] border-[#353548] bg-[#353548]"
+            className="flex aspect-[4/5] min-w-0 cursor-pointer flex-col rounded-xl border-[3px] border-[#353548] bg-[#353548]"
           >
             <img
-              className="min-h-0 w-full flex-1 object-contain"
+              className="min-h-0 w-full flex-1 rounded-t-[9px] object-contain"
               style={{ backgroundColor: colors[id] }}
               src={artwork[id]}
               alt={t(`game.${id}`)}
@@ -109,11 +109,11 @@ function Back({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="flex min-h-9 cursor-pointer items-center text-sm font-bold"
+      className="flex min-h-11 cursor-pointer items-center text-sm font-bold"
       onClick={onClick}
     >
       <ChevronLeft size={20} />
-      {t("game.back")}
+      <span className="inline-block">{t("game.back")}</span>
     </button>
   );
 }
@@ -168,7 +168,7 @@ function StoryNotes({ pov }: { pov: StoryPov }) {
               key={person}
               aria-pressed={perspective === person}
               onClick={() => setPerspective(person)}
-              className="min-h-9 flex-1 cursor-pointer rounded-lg text-sm font-bold aria-pressed:bg-[#353548] aria-pressed:text-white"
+              className="min-h-11 flex-1 cursor-pointer rounded-lg text-sm font-bold aria-pressed:bg-[#353548] aria-pressed:text-white"
             >
               {t(`game.${person}Name`)}
             </button>
@@ -277,7 +277,7 @@ export function MemoriesDialog({
           {tabs.map((id) => (
             <button
               type="button"
-              className="relative flex h-9 flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white"
+              className="press-fade relative flex h-11 flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white"
               key={id}
               aria-describedby={
                 id === "storyNotes" && unread
@@ -299,7 +299,7 @@ export function MemoriesDialog({
             type="button"
             aria-label={t("game.close")}
             onClick={onClose}
-            className="absolute top-12 -right-3 z-20 grid size-10 cursor-pointer place-content-center rounded-full border-[3px] border-neutral-400 bg-white text-muted"
+            className="press-icon absolute top-12 -right-3 z-20 grid size-11 cursor-pointer place-content-center rounded-full border-[3px] border-neutral-400 bg-white text-muted"
           >
             <X strokeWidth={3} />
           </button>

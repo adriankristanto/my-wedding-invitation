@@ -171,51 +171,53 @@ const PovSelectionScreen = ({
               tabIndex={isSelected ? 0 : -1}
               onClick={() => onSelectPov(option.id)}
               onKeyDown={(event) => handleRadioKeyDown(event, index)}
-              className={`group relative flex aspect-200/260 w-full cursor-pointer flex-col items-center rounded-3xl transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rosegold tall:aspect-200/392`}
+              className="group relative block aspect-200/260 w-full cursor-pointer rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rosegold tall:aspect-200/392"
             >
-              {/* Unified arched card shell + crest medallion (compact portrait vs full-body on tall screens) */}
-              <PovCardShell
-                height={CHARACTER_HEIGHTS.SHORT}
-                outlinePath={POV_CARD_COMPACT_PATH}
-                crestUrl={
-                  isSelected ? option.selectedCrestUrl : option.crestUrl
-                }
-                isSelected={isSelected}
-                className="tall:hidden"
-              />
-              <PovCardShell
-                height={CHARACTER_HEIGHTS.TALL}
-                outlinePath={POV_CARD_FULL_PATH}
-                crestUrl={
-                  isSelected ? option.selectedCrestUrl : option.crestUrl
-                }
-                isSelected={isSelected}
-                className="hidden tall:block"
-              />
+              <span className="relative flex size-full flex-col items-center">
+                {/* Unified arched card shell + crest medallion (compact portrait vs full-body on tall screens) */}
+                <PovCardShell
+                  height={CHARACTER_HEIGHTS.SHORT}
+                  outlinePath={POV_CARD_COMPACT_PATH}
+                  crestUrl={
+                    isSelected ? option.selectedCrestUrl : option.crestUrl
+                  }
+                  isSelected={isSelected}
+                  className="tall:hidden"
+                />
+                <PovCardShell
+                  height={CHARACTER_HEIGHTS.TALL}
+                  outlinePath={POV_CARD_FULL_PATH}
+                  crestUrl={
+                    isSelected ? option.selectedCrestUrl : option.crestUrl
+                  }
+                  isSelected={isSelected}
+                  className="hidden tall:block"
+                />
 
-              {/* Chest-up portrait on short screens; full-body on tall screens */}
-              <div className="relative z-10 flex min-h-0 w-full flex-1 flex-col px-3 pt-[35%] tall:px-[14%] tall:pt-[40%] tall:pb-[4%]">
-                <div
-                  className={`flex min-h-0 w-full flex-1 items-start justify-center overflow-hidden border-b tall:items-end tall:border-b-0 ${
-                    isSelected ? "border-ink/10" : "border-surface/15"
+                {/* Chest-up portrait on short screens; full-body on tall screens */}
+                <span className="relative z-10 flex min-h-0 w-full flex-1 flex-col px-3 pt-[35%] tall:px-[14%] tall:pt-[40%] tall:pb-[4%]">
+                  <span
+                    className={`flex min-h-0 w-full flex-1 items-start justify-center overflow-hidden border-b tall:items-end tall:border-b-0 ${
+                      isSelected ? "border-ink/10" : "border-surface/15"
+                    }`}
+                  >
+                    <img
+                      src={option.characterUrl}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-[185%] w-auto max-w-none shrink-0 tall:h-full tall:w-auto tall:max-w-full tall:shrink tall:object-contain"
+                    />
+                  </span>
+                </span>
+
+                {/* Character name */}
+                <span
+                  className={`relative z-10 py-[7%] text-sm font-bold tracking-wide transition-colors duration-150 tall:pt-0 tall:pb-[10%] ${
+                    isSelected ? "text-ink" : "text-surface"
                   }`}
                 >
-                  <img
-                    src={option.characterUrl}
-                    alt=""
-                    aria-hidden="true"
-                    className="h-[185%] w-auto max-w-none shrink-0 tall:h-full tall:w-auto tall:max-w-full tall:shrink tall:object-contain"
-                  />
-                </div>
-              </div>
-
-              {/* Character name */}
-              <span
-                className={`relative z-10 py-[7%] text-sm font-bold tracking-wide transition-colors duration-150 tall:pt-0 tall:pb-[10%] ${
-                  isSelected ? "text-ink" : "text-surface"
-                }`}
-              >
-                {t(option.labelKey)}
+                  {t(option.labelKey)}
+                </span>
               </span>
             </button>
           );
@@ -229,9 +231,9 @@ const PovSelectionScreen = ({
       <button
         type="button"
         onClick={onStart}
-        className="mt-5 w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-6 py-2.5 text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+        className="mt-5 min-h-11 w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-6 py-2.5 text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
       >
-        {t("game.playCta")}
+        <span className="inline-block">{t("game.playCta")}</span>
       </button>
 
       <PillLink to={homeTo} variant="dark" className="mt-4">

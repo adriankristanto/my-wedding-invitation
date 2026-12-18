@@ -20,13 +20,17 @@ const SwatchButton = ({
       aria-label={label}
       aria-pressed={selected}
       onClick={onClick}
-      style={{ backgroundColor: hex }}
-      className={`size-10 cursor-pointer rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
-        selected
-          ? "ring-[3px] ring-surface ring-offset-2 ring-offset-[#353548]"
-          : "ring-1 ring-surface/20"
-      }`}
-    />
+      className="tap-area press-option group size-10 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <span
+        style={{ backgroundColor: hex }}
+        className={`block size-full rounded-full motion-safe:group-enabled:group-hover:scale-105 ${
+          selected
+            ? "ring-[3px] ring-surface ring-offset-2 ring-offset-[#353548]"
+            : "ring-1 ring-surface/20"
+        }`}
+      />
+    </button>
   );
 };
 

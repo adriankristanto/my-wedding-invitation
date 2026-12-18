@@ -104,7 +104,7 @@ const OutfitTab = ({
         onClick={onNext}
         className="mt-7 w-full cursor-pointer rounded-2xl border-2 border-surface/65 bg-transparent px-6 py-3.5 text-sm font-extrabold tracking-wide text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
       >
-        {t("avatar.nextCta")}
+        <span className="inline-block">{t("avatar.nextCta")}</span>
       </button>
     </div>
   );

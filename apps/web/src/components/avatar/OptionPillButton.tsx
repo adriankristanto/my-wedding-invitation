@@ -19,13 +19,13 @@ const OptionPillButton = ({
       disabled={disabled}
       aria-pressed={selected}
       onClick={onClick}
-      className={`cursor-pointer rounded-full border-2 px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`press-option min-h-11 cursor-pointer rounded-full border-2 px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
         selected
           ? "border-surface bg-surface text-[#353548]"
           : "border-surface/55 bg-transparent text-surface hover:border-surface/85"
       }`}
     >
-      {children}
+      <span className="inline-block">{children}</span>
     </button>
   );
 };
