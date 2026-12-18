@@ -8,6 +8,11 @@ export const en = {
     unmuteLabel: "Unmute audio"
   },
   loading: {
+    open: "Tap to open invitation",
+    withMusic: "Opens with music",
+    muted: "Opens muted",
+    mute: "Tap to mute",
+    unmute: "Tap to unmute",
     status: "Loading your invitation..."
   },
   hero: {

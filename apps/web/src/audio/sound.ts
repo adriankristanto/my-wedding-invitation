@@ -187,7 +187,7 @@ let track: Track = "forever",
 function sync() {
   mixer?.sync(track, duck, ringing);
 }
-function unlock() {
+export function unlock() {
   if (document.hidden || useAudioStore.getState().isMuted) return;
   if (!mixer) {
     try {

@@ -1,4 +1,4 @@
-import { mountSound } from "../audio/sound";
+import { mountSound, unlock } from "../audio/sound";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -31,6 +31,7 @@ type FetchResult =
       requestKey: string;
       status: "loaded";
       guest: GuestDto;
+      startsOnHero: boolean;
       playIntro: boolean;
     }
   | { requestKey: string; status: "not-found" }
@@ -38,7 +39,6 @@ type FetchResult =
 
 type ImageResult = "ready" | "error" | "timeout";
 
-const INTRO_HOLD_MS = 1500;
 const HERO_IMAGE_MAX_WAIT_MS = 4000;
 
 const waitForImageReady = (
@@ -101,7 +101,7 @@ const InviteLayout = () => {
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
-  const [holdCompleteKey, setHoldCompleteKey] = useState<string | null>(null);
+  const [openedKey, setOpenedKey] = useState<string | null>(null);
   const [heroImageEntry, setHeroImageEntry] = useState<{
     requestKey: string;
     status: ImageResult;
@@ -129,28 +129,37 @@ const InviteLayout = () => {
   const loadedGuest =
     activeResult?.status === "loaded" ? activeResult.guest : null;
   const isLoaded = loadedGuest !== null;
-  useEffect(() => {
-    if (isLoaded) return mountSound();
-  }, [isLoaded]);
   const isOnHero = Boolean(token && isHeroPath(pathname, token));
+  const needsOpening =
+    activeResult?.status === "loaded" &&
+    activeResult.startsOnHero &&
+    isOnHero &&
+    openedKey !== requestKey;
+  useEffect(() => {
+    if (isLoaded && !needsOpening) return mountSound();
+  }, [isLoaded, needsOpening]);
+
+  function openInvitation() {
+    // Mobile browsers need the audio context unlocked inside the tap itself.
+    unlock();
+    setOpenedKey(requestKey);
+  }
+
   const heroImageStatus =
     heroImageEntry?.requestKey === requestKey ? heroImageEntry.status : null;
   const isHeroImageUnavailable =
     heroImageStatus === "error" || heroImageStatus === "timeout";
-  // the guest data has already loaded, AND the intro splash overlay is still covering the Hero page
-  // skip the photo reveal immediately if the hero image failed or timed out
-  const isSplashActive = Boolean(
-    activeResult?.status === "loaded" &&
-    activeResult.playIntro &&
-    introDoneKey !== requestKey &&
-    !isHeroImageUnavailable &&
-    isOnHero
-  );
-  // we only play the intro (start the reveal) when data has loaded, the splash is still active, the hold timer is done, and the hero image decoded cleanly
+  const isSplashActive =
+    needsOpening ||
+    Boolean(
+      activeResult?.status === "loaded" &&
+      activeResult.playIntro &&
+      introDoneKey !== requestKey &&
+      !isHeroImageUnavailable &&
+      isOnHero
+    );
   const isRevealingIntro =
-    isSplashActive &&
-    holdCompleteKey === requestKey &&
-    heroImageStatus === "ready";
+    isSplashActive && !needsOpening && heroImageStatus === "ready";
   const rsvpSubmission: SubmissionState<UpsertRsvpRequest> =
     rsvpSubmissionEntry?.requestKey === requestKey
       ? rsvpSubmissionEntry.state
@@ -186,16 +195,8 @@ const InviteLayout = () => {
     if (!token) return;
 
     let isCancelled = false;
-    const shouldPlayIntro =
-      isHeroPath(pathnameRef.current, token) && !prefersReducedMotion();
-
-    const holdTimer = shouldPlayIntro
-      ? window.setTimeout(() => {
-          if (!isCancelled) {
-            setHoldCompleteKey(requestKey);
-          }
-        }, INTRO_HOLD_MS)
-      : undefined;
+    const startsOnHero = isHeroPath(pathnameRef.current, token);
+    const shouldPlayIntro = startsOnHero && !prefersReducedMotion();
 
     const cancelImageWait = shouldPlayIntro
       ? waitForImageReady(heroMainUrl, HERO_IMAGE_MAX_WAIT_MS, (status) => {
@@ -212,6 +213,7 @@ const InviteLayout = () => {
             requestKey,
             status: "loaded",
             guest,
+            startsOnHero,
             playIntro: shouldPlayIntro
           });
         }
@@ -227,9 +229,6 @@ const InviteLayout = () => {
 
     return () => {
       isCancelled = true;
-      if (holdTimer !== undefined) {
-        window.clearTimeout(holdTimer);
-      }
       cancelImageWait?.();
     };
   }, [token, requestKey]);
@@ -473,11 +472,10 @@ const InviteLayout = () => {
           </div>
         </div>
       )}
-      {/* isLoading -> data still loading (handle slow network), while isSplashActive -> until the intro reveal animation is complete (will be set false by LoadingScreen's onRevealComplete by setting intro done key === request key) */}
       {(isLoading || isSplashActive) && (
         <LoadingScreen
           key={requestKey}
-          // don't use isLoading since if the loading is done but the hold timer is still running, we don't want to start the intro animation
+          onOpen={needsOpening ? openInvitation : undefined}
           mode={isRevealingIntro ? "revealing" : "loading"}
           onRevealComplete={handleIntroRevealComplete}
         />
