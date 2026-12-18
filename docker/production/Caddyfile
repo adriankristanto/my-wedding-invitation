@@ -9,6 +9,12 @@
 	}
 }
 
+# Go straight to the canonical HTTPS URL, including the invitation path and query.
+http://{$WWW_HOST}, https://{$WWW_HOST}:{$HTTPS_PORT} {
+	header Referrer-Policy no-referrer
+	redir {$INVITATION_ORIGIN}{uri} 308
+}
+
 {$INVITATION_ORIGIN} {
 	root * /srv
 	encode zstd gzip

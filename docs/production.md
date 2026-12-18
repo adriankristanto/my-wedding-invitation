@@ -61,7 +61,7 @@ wedding_stack build --pull --no-cache api web db
 
 The API, migration job and admin CLI share one image. The build installs Debian updates before compiling and removes npm and npx from the runtime filesystem. The web image updates Alpine packages. The database image applies the shadow package fix to the official PostgreSQL 19 image. Docker DX can still report findings against the original `FROM` line.
 
-The [image security workflow](../.github/workflows/image-security.yml) runs on pull requests to main, pushes to main, Mondays and manual runs. Pull requests and main pushes also run the isolated production smoke test. Trivy scans locally built images on the runner without publishing them. Open each log group to see package names, installed versions and fixes.
+The [image security workflow](../.github/workflows/image-security.yml) runs on pull requests to main, pushes to main, Mondays and manual runs. The runner caches the PostgreSQL image by architecture, base image ID, build inputs and UTC week. Delete its matching `postgres-` cache in GitHub Actions to force an earlier patch rebuild. Trivy scans all three images on each run, including cache hits. Pull requests and main pushes run a smoke test and rehearse a web upgrade, failures, rollback, database recovery, dump restoration and a forward fix on disposable data. Only successful main pushes upload a release artifact. Open each log group to see package names, installed versions and fixes.
 
 - The check fails on scanner errors, missing OS inventories and fixable high or critical findings in any OS package or API dependency.
 - Review warnings for unfixed findings, the precompiled Caddy binary and PostgreSQL’s bundled gosu utility. A fix for an embedded Go library may require a new image from the publisher. Review these before releasing even when CI passes.
@@ -91,8 +91,8 @@ Trivy and Docker Scout can assign different severities. The AMD64 scan also repo
 
 ## Before a public launch
 
-Set `INVITATION_ORIGIN` to the canonical HTTPS origin without a trailing slash or default port. For example, use `https://invite.example.org`. Set `BIND_IP=0.0.0.0`, `HTTP_PORT=80` and `HTTPS_PORT=443` only on the intended host. Point DNS at the server and allow inbound TCP 80 and 443. For nonstandard HTTPS ports include the same port in the origin. The web container rejects a mismatch. Use a lowercase DNS hostname for public deployment. Allow time for certificate issuance on first startup.
+Set `INVITATION_ORIGIN` to the canonical HTTPS origin without a trailing slash or default port. For example, use `https://invite.example.org`. Set `BIND_IP=0.0.0.0`, `HTTP_PORT=80` and `HTTPS_PORT=443` only on the intended host. Point the canonical hostname at the server and configure its `www` alias with a CNAME pointing to the canonical hostname. Allow inbound TCP 80 and 443. Caddy redirects HTTP and HTTPS requests for the alias to `INVITATION_ORIGIN` with a 308 response. For nonstandard HTTPS ports include the same port in the origin. The web container rejects a mismatch. Use a lowercase DNS hostname for public deployment. Allow time for certificate issuance on first startup.
 
 Keep the environment file private. Shell exports override file values. Docker administrators can inspect container environments, so avoid sharing rendered Compose configuration. Changing a password in this file alone does not rotate credentials stored in PostgreSQL. Coordinate role password changes with service configuration.
 
-Provision and restore-test off-host database backups before importing real guests. This setup covers a single host and environment. It does not create cloud resources or automate releases.
+Provision and restore-test off-host database backups before importing real guests. For automated releases to one production server, see the [DigitalOcean setup and recovery guide](digitalocean.md).

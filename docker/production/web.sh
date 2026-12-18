@@ -15,7 +15,14 @@ if [ "$INVITATION_ORIGIN" != "$expected" ] ||
 fi
 
 case "$1" in
-  serve) exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile ;;
+  serve)
+    # IP-based local rehearsals have no www subdomain. Keep their alias local.
+    case "$host" in
+      127.0.0.1) export WWW_HOST=www.localhost ;;
+      *) export WWW_HOST="www.$host" ;;
+    esac
+    exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ;;
   check) ;;
   *) exit 1 ;;
 esac

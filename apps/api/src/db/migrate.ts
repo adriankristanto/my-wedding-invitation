@@ -12,7 +12,11 @@ const pool = createPool(connectionString, {
 });
 
 try {
-  await runMigrations(pool);
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length === 1 && args[0] !== "--check")) {
+    throw new Error("Usage: migrate [--check]");
+  }
+  await runMigrations(pool, args[0] === "--check" ? "check" : "apply");
 } catch (error) {
   console.error("Error during migration:", error);
   process.exitCode = 1;
