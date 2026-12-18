@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { useUnreadNotes } from "../../stores/useMemories";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Mail } from "lucide-react";
 import type { InteractionTarget, MoveVector } from "../../game/types";
@@ -8,7 +8,9 @@ import VirtualJoystick from "./VirtualJoystick";
 type GameHudProps = {
   chapter: number;
   activeInteraction: InteractionTarget | null;
-  rsvpTo: string;
+  onQuit: () => void;
+  onMemories: () => void;
+  paused: boolean;
   onMoveVectorChange: (vector: MoveVector) => void;
   onInteract: () => void;
   onSwitchPov: () => void;
@@ -67,13 +69,16 @@ const SpeechBubbleIcon = ({ filled }: { filled: boolean }) => (
 const GameHud = ({
   chapter,
   activeInteraction,
-  rsvpTo,
+  onQuit,
+  onMemories,
+  paused,
   onMoveVectorChange,
   onInteract,
   onSwitchPov
 }: GameHudProps) => {
   const { t } = useTranslation();
 
+  const unread = useUnreadNotes();
   const isDating = isDatingChapter(chapter);
   const canInteract = activeInteraction !== null;
 
@@ -110,24 +115,33 @@ const GameHud = ({
       {/* Bottom HUD: Analog Joystick + Our Memories / RSVP pills + Interact button */}
       <div className="flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
         {/* Analog Virtual Joystick (bottom-left) */}
-        <VirtualJoystick onChange={onMoveVectorChange} />
+        {/* Release pointer capture when a cutscene interrupts a drag. */}
+        <VirtualJoystick key={String(paused)} onChange={onMoveVectorChange} />
 
         {/* Center Stacked Pills: Our Memories + RSVP */}
         <div className="pointer-events-auto flex min-w-0 flex-1 flex-col gap-1.5 min-[390px]:gap-2">
+          <span hidden id="unread-GameHud">
+            {t("game.unread")}
+          </span>
           <button
             type="button"
-            disabled
-            className="flex h-[37px] w-full items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/90 pr-1 pl-2.5 text-[11px] font-extrabold text-ink/55 shadow-md min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
+            aria-describedby={unread ? "unread-GameHud" : undefined}
+            onClick={onMemories}
+            className="flex h-[37px] w-full cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/90 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
           >
             <span className="truncate">{t("game.ourMemories")}</span>
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-ink/55 shadow-xs min-[390px]:size-7">
+            <span className="relative flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-xs min-[390px]:size-7">
               <SparkleIcon />
+              {unread && (
+                <span className="absolute right-0 top-0 size-2.5 rounded-full border border-white bg-[#cc4539]" />
+              )}
             </span>
           </button>
 
-          <Link
-            to={rsvpTo}
-            className="flex h-[37px] w-full items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/95 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
+          <button
+            type="button"
+            onClick={onQuit}
+            className="flex h-[37px] w-full cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-full border-2 border-surface bg-[#f8f8fa]/95 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
           >
             <span className="truncate">{t("game.rsvp")}</span>
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-xs min-[390px]:size-7">
@@ -136,12 +150,13 @@ const GameHud = ({
                 className="size-3.5 min-[390px]:size-4"
               />
             </span>
-          </Link>
+          </button>
         </div>
 
         {/* Interact Button (bottom-right) */}
         <button
           type="button"
+          aria-keyshortcuts="E"
           disabled={!canInteract}
           onClick={onInteract}
           className={`pointer-events-auto flex size-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[20px] border-2 px-1 text-center shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:size-24 min-[390px]:gap-1 min-[390px]:rounded-[22px] min-[390px]:px-1.5 ${

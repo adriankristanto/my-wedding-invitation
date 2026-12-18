@@ -1,4 +1,4 @@
-import type { Direction, MoveVector } from "./types";
+import type { Direction, MoveVector, StoryPov } from "./types";
 
 export const WORLD_WIDTH = 1080;
 export const ZONE_HEIGHT = 1920;
@@ -17,6 +17,8 @@ export const PLAYER_DISPLAY_HEIGHT = 264;
 export const PLAYER_HITBOX_WIDTH = 64;
 export const PLAYER_HITBOX_HEIGHT = 40;
 export const PLAYER_HITBOX_BOTTOM_INSET = 4;
+// The sprite extends beyond the shoe hitbox on both sides.
+const PLAYER_OVERHANG = (PLAYER_DISPLAY_WIDTH - PLAYER_HITBOX_WIDTH) / 2;
 export const PLAYER_SPEED = 300;
 export const ANALOG_DEADZONE = 0.15;
 
@@ -45,6 +47,7 @@ export type WorldPropSpec = {
   readonly tex: WorldRect;
   /** World Y coordinate where the prop touches the floor (drives 2.5D Y-sorting) */
   readonly depthY: number;
+  readonly footprint?: WorldRect;
 };
 
 export type MovementInput = {
@@ -189,27 +192,41 @@ const zoneRect = (
   height
 });
 
+// Use the artwork's width to stop the player's face clipping into the sides.
+// Keep the original vertical footprint so shoes can still tuck behind a table.
+function table(
+  item: WorldPropSpec,
+  localY: number,
+  height: number
+): WorldPropSpec {
+  const x = item.tex.x * MAP_WORLD_PER_TEX;
+  const width = item.tex.width * MAP_WORLD_PER_TEX;
+  return {
+    ...item,
+    footprint: zoneRect(
+      item.zone,
+      x - PLAYER_OVERHANG,
+      localY,
+      width + 2 * PLAYER_OVERHANG,
+      height
+    )
+  };
+}
+
 /**
  * Individual Y-sorted furniture slices from zone-1..5-props.webp.
  * Each slice is rendered at its exact world position with depth = depthY so the
  * player walks naturally behind tabletops and in front of table bases (2.5D).
  */
-export const WORLD_PROPS: readonly WorldPropSpec[] = [
+const sharedProps: readonly WorldPropSpec[] = [
   // Zone 1 — Classroom (7 desks)
-  prop(1, "z1-teacher-desk", 39, 177, 180, 198),
-  prop(1, "z1-desk-l1", 39, 545, 180, 168),
-  prop(1, "z1-desk-r1", 499, 545, 182, 168),
-  prop(1, "z1-desk-l2", 39, 777, 180, 166),
-  prop(1, "z1-desk-r2", 499, 777, 182, 166),
-  prop(1, "z1-desk-l3", 39, 1007, 180, 168),
-  prop(1, "z1-desk-r3", 499, 1007, 182, 168),
-
-  // Zone 2 — Studio / Office (5 props; drafting table & paper tube split cleanly)
-  prop(2, "z2-round-table", 49, 499, 164, 148),
-  prop(2, "z2-drafting-table", 491, 379, 202, 360),
-  prop(2, "z2-paper-tube", 620, 740, 76, 178),
-  prop(2, "z2-big-desk", 25, 793, 204, 378),
-  prop(2, "z2-coding-desk", 491, 927, 202, 244),
+  table(prop(1, "z1-teacher-desk", 39, 177, 180, 198), 360, 185),
+  table(prop(1, "z1-desk-l1", 39, 545, 180, 168), 895, 155),
+  table(prop(1, "z1-desk-r1", 499, 545, 182, 168), 895, 155),
+  table(prop(1, "z1-desk-l2", 39, 777, 180, 166), 1245, 155),
+  table(prop(1, "z1-desk-r2", 499, 777, 182, 166), 1245, 155),
+  table(prop(1, "z1-desk-l3", 39, 1007, 180, 168), 1590, 155),
+  table(prop(1, "z1-desk-r3", 499, 1007, 182, 168), 1590, 155),
 
   // Zone 3 — Park & Parking (Monas, cars + lamppost, museum, ramen & natto)
   prop(3, "z3-monas", 519, 179, 174, 262),
@@ -238,42 +255,33 @@ export const WORLD_PROPS: readonly WorldPropSpec[] = [
 
   // Zone 5 — Taipei 101 Proposal Restaurant (6 props; round table split from bottom-right table)
   prop(5, "z5-top-counter", 37, 87, 646, 302),
-  prop(5, "z5-table-left-long", 19, 437, 190, 388),
-  prop(5, "z5-table-right-cake", 511, 439, 190, 214),
+  table(prop(5, "z5-table-left-long", 19, 437, 190, 388), 760, 460),
+  table(prop(5, "z5-table-right-cake", 511, 439, 190, 214), 755, 215),
   prop(5, "z5-round-table", 507, 723, 194, 150),
-  prop(5, "z5-table-bottom-left", 19, 865, 190, 264),
-  prop(5, "z5-table-bottom-right", 507, 874, 194, 255)
+  table(prop(5, "z5-table-bottom-left", 19, 865, 190, 264), 1455, 225),
+  table(prop(5, "z5-table-bottom-right", 507, 874, 194, 255), 1455, 225)
 ];
+
+// The narrow part of these doorways spans texture pixels 295–425 in
+// the classroom and 296–424 in both offices. Reserve the sprite overhang
+// on each side because Arcade Physics only sees the player's shoes.
+function doorwayWalls(zone: 1 | 2, height: number): WorldRect[] {
+  const openingWidth = (zone === 1 ? 130 : 128) * MAP_WORLD_PER_TEX;
+  const wallWidth = (WORLD_WIDTH - openingWidth) / 2 + PLAYER_OVERHANG;
+  return [
+    zoneRect(zone, 0, 0, wallWidth, height),
+    zoneRect(zone, WORLD_WIDTH - wallWidth, 0, wallWidth, height)
+  ];
+}
 
 /**
  * Static Arcade Physics collision rectangles (in 1080x9600 world coordinates).
  * Furniture footprints cover the lower base so players can tuck behind tabletops
  * while never walking onto furniture or through walls.
  */
-export const WORLD_COLLIDERS: readonly WorldRect[] = [
+const sharedColliders: readonly WorldRect[] = [
   // --- Zone 1: Classroom (y = 7680..9600) ---
-  // Top wall leaving open doorway at x = 440..640
-  zoneRect(1, 0, 0, 440, 295),
-  zoneRect(1, 640, 0, 440, 295),
-  // Classroom desks (lower footprint so player's legs tuck behind top rim)
-  zoneRect(1, 72, 360, 244, 185), // Teacher desk
-  zoneRect(1, 72, 895, 244, 155), // Row 1 left
-  zoneRect(1, 762, 895, 244, 155), // Row 1 right
-  zoneRect(1, 72, 1245, 244, 155), // Row 2 left
-  zoneRect(1, 762, 1245, 244, 155), // Row 2 right
-  zoneRect(1, 72, 1590, 244, 155), // Row 3 left
-  zoneRect(1, 762, 1590, 244, 155), // Row 3 right
-
-  // --- Zone 2: Studio / Office (y = 5760..7680) ---
-  // Top wall + water cooler + cabinet leaving doorway at x = 420..660
-  zoneRect(2, 0, 0, 420, 520),
-  zoneRect(2, 660, 0, 420, 520),
-  // Studio furniture
-  zoneRect(2, 84, 830, 224, 125), // Round pedestal table
-  zoneRect(2, 748, 690, 280, 390), // Drafting table + chairs
-  zoneRect(2, 940, 1220, 95, 145), // Paper roll tube
-  zoneRect(2, 50, 1300, 282, 435), // Big left desk + chairs
-  zoneRect(2, 748, 1500, 280, 235), // Coding desk + chair
+  ...doorwayWalls(1, 306),
 
   // --- Zone 3: Park & Parking (y = 3840..5760) ---
   // Top-left fence + Parking Area sign
@@ -309,10 +317,61 @@ export const WORLD_COLLIDERS: readonly WorldRect[] = [
   // --- Zone 5: Taipei 101 Proposal Restaurant (y = 0..1920) ---
   // Top window + long proposal counter
   zoneRect(5, 0, 0, 1080, 565),
-  // Dining tables & round bouquet pedestal
-  zoneRect(5, 38, 760, 268, 460), // Left long dining table
-  zoneRect(5, 775, 755, 268, 215), // Right cake table
-  zoneRect(5, 770, 1170, 270, 130), // Round bouquet pedestal
-  zoneRect(5, 38, 1455, 268, 225), // Bottom-left dining table
-  zoneRect(5, 775, 1455, 268, 225) // Bottom-right dining table
+  zoneRect(5, 770, 1170, 270, 130) // Round bouquet pedestal
 ];
+
+// The two offices share a doorway center but have different walls and furniture.
+// Each sheet uses the same 720 × 1280 canvas so depth is computed like other zones.
+const offices = {
+  adrian: {
+    wallHeight: 461,
+    wallDepth: 450,
+    props: [
+      prop(2, "z2-code-board", 26, 97, 202, 281),
+      table(prop(2, "z2-office-l1", 26, 401, 202, 167), 670, 165),
+      table(prop(2, "z2-office-r1", 491, 401, 203, 167), 670, 165),
+      table(prop(2, "z2-office-l2", 26, 663, 202, 211), 1070, 225),
+      table(prop(2, "z2-office-r2", 491, 707, 203, 167), 1130, 165),
+      table(prop(2, "z2-office-l3", 26, 1014, 202, 167), 1590, 165),
+      table(prop(2, "z2-office-r3", 491, 1000, 203, 181), 1590, 165)
+    ],
+    colliders: [
+      ...doorwayWalls(2, 461),
+      zoneRect(2, 55, 461, 270, 95) // Code board
+    ]
+  },
+  josephine: {
+    wallHeight: 539.72,
+    wallDepth: 510,
+    props: [
+      prop(2, "z2-round-table", 49, 499, 164, 148),
+      table(prop(2, "z2-drafting-table", 491, 379, 202, 360), 690, 390),
+      prop(2, "z2-paper-tube", 620, 740, 76, 178),
+      table(prop(2, "z2-big-desk", 25, 793, 204, 378), 1300, 435),
+      table(prop(2, "z2-coding-desk", 491, 927, 202, 244), 1500, 235)
+    ],
+    colliders: [
+      ...doorwayWalls(2, 520), // Includes the water cooler and cabinet
+      // Studio furniture
+      zoneRect(2, 84, 830, 224, 125), // Round pedestal table
+      zoneRect(2, 940, 1220, 95, 145) // Paper roll tube
+    ]
+  }
+};
+
+export function getWorldLayout(pov: StoryPov) {
+  const office = offices[pov];
+  const props = [...sharedProps, ...office.props];
+  return {
+    props,
+    colliders: [
+      ...sharedColliders,
+      ...office.colliders,
+      ...props.flatMap((item) => (item.footprint ? [item.footprint] : []))
+    ],
+    officeWall: {
+      worldHeight: office.wallHeight,
+      depthOffsetY: office.wallDepth
+    }
+  };
+}

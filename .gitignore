@@ -18,3 +18,6 @@ dist/
 # Ignore coverage reports
 .vitest/
 coverage/
+# Private guest inputs and one-time invitation exports
+*.csv
+*.pending

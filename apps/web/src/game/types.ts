@@ -1,4 +1,4 @@
-import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
+import type { MapMemory, Memory, Note } from "./story";
 
 export type StoryPov = "adrian" | "josephine";
 
@@ -11,13 +11,11 @@ export type MoveVector = {
   y: number;
 };
 
-export type InteractionKind = "collectible" | "npc" | "video-call" | "proposal";
-
-export type InteractionTarget = {
-  id: string;
-  kind: InteractionKind;
-  label: string;
-};
+export type InteractionTarget =
+  | { kind: "collectible"; id: MapMemory }
+  | { kind: "npc"; index: number }
+  | { kind: "video-call"; onReceive: () => void }
+  | { kind: "proposal" };
 
 /**
  * React -> Game commands (ADR 0003).
@@ -34,25 +32,29 @@ export type GameInstance = {
   destroy(): void;
 };
 
+export type MapNotice =
+  { status: "loading" } | { status: "failed"; retry: () => void };
+
 /**
  * Game -> React coarse UI events (ADR 0003).
  * Fired only on meaningful state transitions (chapter change, prompt change, interaction).
  * Lets the game communicate with React, e.g., telling React when the chapter has changed.
  */
 export type GameCallbacks = {
+  onMapNotice?: (notice: MapNotice | null) => void;
   onReady?: () => void;
   onLoadFailed?: (reason: GameLoadError) => void;
+  onFootstep?: (chapter: number) => void;
   onChapterChanged?: (chapter: number) => void;
-  onLoreUnlocked?: (loreId: string) => void;
+  onLoreUnlocked?: (loreId: Note) => void;
   onInteractionChanged?: (target: InteractionTarget | null) => void;
   onInteract?: (target: InteractionTarget) => void;
-  onProposalReached?: () => void;
 };
 
 export type GameMountConfig = {
   pov: StoryPov;
-  guestName: string; // phaser is just a local game engine, no reason for it to hold a secret token
-  guestNpcs: readonly PublicCharacterDto[];
+  guestNpcs: readonly string[]; // Avatar image URLs only. Names and wishes stay in React.
+  watchCollected: (update: (ids: readonly Memory[]) => void) => () => void;
   isMuted: boolean;
   callbacks: GameCallbacks;
 };

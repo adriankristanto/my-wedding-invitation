@@ -53,7 +53,7 @@ const HeroPage = () => {
 
           <h1
             id="guest-greeting-heading"
-            className="mt-2 font-display text-3xl text-ink capitalize"
+            className="mt-2 max-w-full wrap-anywhere font-display text-[clamp(1.35rem,6vw,1.875rem)] leading-snug text-ink"
           >
             {guest.name}
           </h1>

@@ -1,3 +1,4 @@
+import { hashToken } from "../invitationToken.js";
 import type { Request, Response, NextFunction } from "express";
 import type { Pool } from "pg";
 
@@ -14,9 +15,9 @@ const createRequireGuest =
     try {
       const result = await pool.query<{ id: string }>(
         `
-                select id from wedding.guests where secret_token = $1;
+                select id from wedding.guests where secret_token_hash = $1 and revoked_at is null;
             `,
-        [token]
+        [hashToken(token)]
       );
 
       if (result.rowCount === 0 || !result.rows[0]) {

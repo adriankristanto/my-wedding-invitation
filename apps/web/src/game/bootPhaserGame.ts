@@ -14,6 +14,8 @@ export const bootPhaserGame = (
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: container,
+    // InviteLayout owns the shared music and effects context.
+    audio: { noAudio: true },
     backgroundColor: "#10111d",
     loader: {
       timeout: ASSET_LOAD_TIMEOUT_MS
@@ -50,7 +52,7 @@ export const bootPhaserGame = (
       getScene()?.setMoveVector(vector);
     },
     triggerInteract() {
-      // Wired to nearby collectibles / NPCs / partner in Slice 4.3
+      getScene()?.triggerInteract();
     },
     setMuted(isMuted: boolean) {
       getScene()?.setMuted(isMuted);

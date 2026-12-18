@@ -1,3 +1,4 @@
+import { hashToken } from "../src/invitationToken.js";
 import type { Pool } from "pg";
 import createPool from "../src/db/pool.js";
 import type { CharacterCustomisation } from "@my-wedding-invitation/shared";
@@ -47,6 +48,7 @@ export const resetDb = async (pool: Pool) => {
   await pool.query(`truncate table wedding.guests restart identity cascade;`);
 };
 
+let nextReference = 1;
 export const insertGuest = async (
   pool: Pool,
   guest: {
@@ -58,11 +60,11 @@ export const insertGuest = async (
   const { name, seatLimit, secretToken } = guest;
   const result = await pool.query<{ id: string }>(
     `
-        insert into wedding.guests (name, seat_limit, secret_token)
-        values ($1, $2, $3)
+        insert into wedding.guests (name, seat_limit, secret_token_hash, reference)
+        values ($1, $2, $3, $4)
         returning id;
         `,
-    [name, seatLimit, secretToken]
+    [name, seatLimit, hashToken(secretToken), "G800" + nextReference++]
   );
 
   if (result.rowCount === 0 || !result.rows[0]) {

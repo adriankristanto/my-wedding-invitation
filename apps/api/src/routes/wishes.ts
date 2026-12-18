@@ -28,6 +28,7 @@ const createWishesRouter = (pool: Pool) => {
           from wedding.guests
           inner join wedding.wishes 
           on wedding.guests.id = wedding.wishes.guest_id
+          where wedding.guests.revoked_at is null
           order by wedding.wishes.updated_at desc, wedding.wishes.id desc
           limit $1 offset $2
         `,
@@ -37,7 +38,7 @@ const createWishesRouter = (pool: Pool) => {
       const totalCount = await pool.query<{
         total: number;
       }>(`
-            select count(*)::int as total from wedding.wishes;
+            select count(*)::int as total from wedding.wishes join wedding.guests on wedding.guests.id = wedding.wishes.guest_id where wedding.guests.revoked_at is null;
           `);
 
       // check if empty on the client side, and render a custom message

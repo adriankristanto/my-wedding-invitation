@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useInviteContext } from "../hooks/useInviteContext";
+import { prefetchGameEngine } from "../game/mountGame";
 import type { StoryPov } from "../game/types";
 import PovSelectionScreen from "../components/game/PovSelectionScreen";
 import GameStage from "../components/game/GameStage";
@@ -22,6 +23,10 @@ const PlayPage = () => {
   const [restoreSelectionFocus, setRestoreSelectionFocus] = useState(false);
 
   const homeTo = `/i/${encodeURIComponent(token)}`;
+
+  useEffect(() => {
+    if (activePov === null) prefetchGameEngine();
+  }, [activePov]);
 
   const handleStart = () => {
     setRestoreSelectionFocus(true);
@@ -48,6 +53,7 @@ const PlayPage = () => {
   if (activePov !== null) {
     return (
       <GameStage
+        key={JSON.stringify([token, activePov])}
         pov={activePov}
         homeTo={homeTo}
         onSwitchPov={handleSwitchPov}

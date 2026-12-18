@@ -1,0 +1,166 @@
+import { Command } from "commander";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { parse } from "csv-parse/sync";
+import createPool from "../db/pool.js";
+import { hashToken } from "../invitationToken.js";
+import { listGuests, manage } from "./guests.js";
+import {
+  AdminError,
+  guest,
+  reference,
+  readGuests,
+  stageFile,
+  csv
+} from "./csv.js";
+
+const path = (value: string) =>
+  resolve(process.env.INIT_CWD ?? process.cwd(), value);
+const cli = new Command().name("pnpm admin");
+let pool: ReturnType<typeof createPool> | undefined;
+function database() {
+  if (!process.env.ADMIN_DATABASE_URL)
+    throw new AdminError("Set ADMIN_DATABASE_URL for guest administration");
+  return (pool ??= createPool(process.env.ADMIN_DATABASE_URL, {
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 10000,
+    idle_in_transaction_session_timeout: 60000
+  }));
+}
+const guests = cli.command("guests");
+const output = "New private CSV path (never overwritten)";
+guests
+  .command("import <file>")
+  .option("--dry-run")
+  .option("--apply")
+  .option("--update-existing")
+  .option("--output <path>", output, path)
+  .action(async (file: string, opts) => {
+    if (Boolean(opts.apply) === Boolean(opts.dryRun))
+      throw new AdminError("Choose either --dry-run or --apply");
+    await manage(
+      database(),
+      {
+        kind: "import",
+        rows: await readGuests(path(file)),
+        updateExisting: !!opts.updateExisting
+      },
+      opts
+    );
+  });
+guests
+  .command("add <reference>")
+  .requiredOption("--name <name>")
+  .requiredOption("--seats <count>")
+  .requiredOption("--output <path>", output, path)
+  .action(async (ref: string, opts) =>
+    manage(
+      database(),
+      { kind: "add", entry: guest(ref, opts.name, opts.seats) },
+      opts
+    )
+  );
+guests
+  .command("update <reference>")
+  .option("--name <name>")
+  .option("--seats <count>")
+  .action(async (ref: string, opts) =>
+    manage(
+      database(),
+      {
+        kind: "update",
+        reference: reference(ref),
+        name: opts.name,
+        seats: opts.seats
+      },
+      opts
+    )
+  );
+for (const kind of ["rotate-token", "restore", "revoke"] as const) {
+  const cmd = guests
+    .command(kind + " <reference>")
+    .option("--confirm <reference>");
+  if (kind !== "revoke") cmd.option("--output <path>", output, path);
+  cmd.action(async (ref: string, opts) =>
+    manage(database(), { kind, reference: reference(ref) }, opts)
+  );
+}
+guests.command("list").action(async () => {
+  console.table(await listGuests(database()));
+});
+guests.command("show <reference>").action(async (ref: string) => {
+  const key = reference(ref);
+  const row = (await listGuests(database())).find((r) => r.reference === key);
+  if (!row) throw new AdminError("Unknown reference");
+  console.table([row]);
+});
+guests.command("search <name>").action(async (name: string) => {
+  console.table(
+    (await listGuests(database())).filter((r) =>
+      r.name.toLowerCase().includes(name.toLowerCase())
+    )
+  );
+});
+guests
+  .command("export")
+  .requiredOption("--output <path>", output, path)
+  .action(async (opts) => {
+    const rows = (await listGuests(database())).map((row) => ({
+      ...row,
+      revoked_at: row.revoked_at?.toISOString() ?? ""
+    }));
+    const file = await stageFile(
+      opts.output,
+      csv(rows, ["reference", "name", "seat_limit", "revoked_at"])
+    );
+    await file.publish();
+  });
+guests
+  .command("recover <pendingFile>")
+  .description("Verify and republish an interrupted private link export")
+  .requiredOption("--output <path>", output, path)
+  .action(async (file: string, opts) => {
+    const data = await readFile(path(file), "utf8");
+    const rows: string[][] = parse(data);
+    if (
+      rows.shift()?.join(",") !== "reference,name,seat_limit,url" ||
+      !rows.length
+    )
+      throw new AdminError("Invalid link export");
+    const verified = [];
+    for (const [ref, , , url] of rows) {
+      const token = url?.split("/").pop();
+      if (
+        !token ||
+        !process.env.INVITATION_ORIGIN ||
+        url !== process.env.INVITATION_ORIGIN + "/i/" + token
+      )
+        throw new AdminError("Unexpected link origin");
+      const result = await database().query(
+        "select reference,name,seat_limit from wedding.guests where reference=$1 and secret_token_hash=$2 and revoked_at is null",
+        [reference(ref!), hashToken(token)]
+      );
+      if (!result.rowCount)
+        throw new AdminError(
+          "Uncommitted, revoked or outdated link. No export created."
+        );
+      verified.push({ ...result.rows[0], url });
+    }
+    const recovered = await stageFile(
+      opts.output,
+      csv(verified, ["reference", "name", "seat_limit", "url"])
+    );
+    await recovered.publish();
+  });
+try {
+  await cli.parseAsync();
+} catch (e) {
+  console.error(
+    e instanceof AdminError
+      ? e.message
+      : "Administration failed. Check database access, CSV format and output permissions. Use a fresh output path."
+  );
+  process.exitCode = 1;
+} finally {
+  await pool?.end();
+}

@@ -1,9 +1,18 @@
-import { act, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useAudioStore } from "./stores/useAudioStore";
 import App from "./App";
 import * as apiClient from "./api/client";
+import * as game from "./game/mountGame";
 
 const mockReducedMotion = (prefersReduced: boolean) => {
   vi.stubGlobal(
@@ -24,6 +33,7 @@ const mockReducedMotion = (prefersReduced: boolean) => {
 describe("App", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    useAudioStore.getState().reset();
   });
 
   it("renders missing-token fallback on root with no accessibility violations", async () => {
@@ -54,6 +64,9 @@ describe("App", () => {
       </MemoryRouter>
     );
 
+    await userEvent.click(
+      await screen.findByRole("button", { name: /tap to open invitation/i })
+    );
     expect(
       await screen.findByRole("heading", { name: "Alice & Bob" })
     ).toBeInTheDocument();
@@ -67,7 +80,43 @@ describe("App", () => {
     await expect(container).toHaveNoAccessibilityViolations();
   });
 
-  it("holds the intro splash for 1.5s and reveals the hero when reduced motion is off", async () => {
+  it("lets guests choose silence before opening and unmute from the navigation bar", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const open = await screen.findByRole("button", {
+      name: /tap to open invitation/i
+    });
+    const sound = screen.getByRole("button", { name: "Tap to mute" });
+    expect(sound).toHaveTextContent("Opens with music");
+    await user.click(sound);
+    expect(sound).toHaveAccessibleName("Tap to unmute");
+    expect(sound).toHaveTextContent("Opens muted");
+    await user.click(sound);
+    expect(sound).toHaveAccessibleName("Tap to mute");
+    expect(sound).toHaveTextContent("Opens with music");
+    await user.click(sound);
+    await user.click(open);
+    await user.click(
+      await screen.findByRole("button", { name: "Unmute audio" })
+    );
+    expect(
+      screen.getByRole("button", { name: "Mute audio" })
+    ).toBeInTheDocument();
+  });
+
+  it("waits for activation even after the hero is ready", async () => {
     mockReducedMotion(false);
 
     vi.useFakeTimers();
@@ -86,20 +135,21 @@ describe("App", () => {
         </MemoryRouter>
       );
 
-      // Flush resolved getInvite promise; splash should still hold for 1.5s
+      // A ready photo alone must never start the reveal.
       await act(async () => {
         await Promise.resolve();
       });
 
-      expect(screen.getByRole("status")).toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
       expect(
         screen.queryByRole("heading", { name: "Alice & Bob" })
       ).not.toBeInTheDocument();
 
-      // Advance past the 1.5s hold + 1.25s reveal transition
-      await act(async () => {
-        vi.advanceTimersByTime(1500);
-      });
+      fireEvent.click(
+        screen.getByRole("button", { name: /tap to open invitation/i })
+      );
       await act(async () => {
         vi.advanceTimersByTime(1300);
       });
@@ -144,7 +194,10 @@ describe("App", () => {
         await Promise.resolve();
       });
 
-      // Even after the 1.5s hold timer finishes, splash stays in loading state until decode() settles
+      // Opening while the image is decoding still waits for it.
+      fireEvent.click(
+        screen.getByRole("button", { name: /tap to open invitation/i })
+      );
       await act(async () => {
         vi.advanceTimersByTime(1500);
       });
@@ -198,6 +251,9 @@ describe("App", () => {
         await Promise.resolve();
       });
 
+      fireEvent.click(
+        screen.getByRole("button", { name: /tap to open invitation/i })
+      );
       await act(async () => {
         vi.advanceTimersByTime(1500);
       });
@@ -244,6 +300,9 @@ describe("App", () => {
         await Promise.resolve();
       });
 
+      fireEvent.click(
+        screen.getByRole("button", { name: /tap to open invitation/i })
+      );
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(
         screen.getByRole("heading", { name: "Alice & Bob" })
@@ -276,10 +335,9 @@ describe("App", () => {
         await Promise.resolve();
       });
 
-      // Enter revealing mode after the 1.5s hold
-      await act(async () => {
-        vi.advanceTimersByTime(1500);
-      });
+      fireEvent.click(
+        screen.getByRole("button", { name: /tap to open invitation/i })
+      );
       expect(
         screen.queryByRole("heading", { name: "Alice & Bob" })
       ).not.toBeInTheDocument();
@@ -316,6 +374,9 @@ describe("App", () => {
       </MemoryRouter>
     );
 
+    await userEvent.click(
+      await screen.findByRole("button", { name: /tap to open invitation/i })
+    );
     expect(
       await screen.findByRole("heading", { name: "Alice & Bob" })
     ).toBeInTheDocument();
@@ -348,6 +409,11 @@ describe("App", () => {
       </MemoryRouter>
     );
 
+    const open = await screen.findByRole("button", {
+      name: /tap to open invitation/i
+    });
+    await waitFor(() => expect(open).toHaveFocus());
+    await user.keyboard("{Enter}");
     await screen.findByRole("heading", { name: "Alice & Bob" });
 
     // Open language menu with keyboard -> focuses current language, ArrowDown moves to next
@@ -804,6 +870,8 @@ describe("App", () => {
 
   it("lets guests select a POV and mounts the game stage with loaded guest NPCs and no accessibility violations", async () => {
     const user = userEvent.setup();
+    const prefetch = vi.spyOn(game, "prefetchGameEngine");
+    const mount = vi.spyOn(game, "mountGame");
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
@@ -853,6 +921,9 @@ describe("App", () => {
     expect(josephineRadio).toHaveFocus();
     expect(josephineRadio).toHaveAttribute("aria-checked", "true");
 
+    expect(prefetch).toHaveBeenCalledOnce();
+    expect(mount).not.toHaveBeenCalled();
+    expect(getCharactersSpy).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /play this story/i }));
 
     expect(getCharactersSpy).toHaveBeenCalledWith(
@@ -868,10 +939,11 @@ describe("App", () => {
     const gameContainer = container.querySelector('[data-game-mounted="true"]');
     expect(gameContainer).toBeInTheDocument();
     expect(gameContainer).toHaveAttribute("data-game-pov", "josephine");
-    expect(screen.getByRole("link", { name: /^rsvp$/i })).toHaveAttribute(
-      "href",
-      "/i/valid-token/details#rsvp"
-    );
+    await user.click(screen.getByRole("button", { name: /^rsvp$/i }));
+    expect(
+      screen.getByRole("link", { name: /go to rsvp page/i })
+    ).toHaveAttribute("href", "/i/valid-token/details#rsvp");
+    await user.click(screen.getByRole("button", { name: /back to the game/i }));
     expect(
       screen.getByRole("button", { name: /no interaction/i })
     ).toBeDisabled();
@@ -885,6 +957,7 @@ describe("App", () => {
   });
 
   it("restores the active POV directly from the ?pov query parameter on reload", async () => {
+    const prefetch = vi.spyOn(game, "prefetchGameEngine");
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
@@ -907,6 +980,7 @@ describe("App", () => {
         name: /josephine’s pov — chapter 1/i
       })
     ).toBeInTheDocument();
+    expect(prefetch).not.toHaveBeenCalled();
   });
 
   it("falls back to the POV picker when the ?pov query parameter is invalid", async () => {

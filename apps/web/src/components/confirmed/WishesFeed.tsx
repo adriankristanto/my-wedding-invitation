@@ -231,7 +231,9 @@ const WishesFeed = ({
                 key={`${wish.name}-${wish.updatedAt}-${index}`}
                 className="rounded-2xl border border-[#e5e5e5] bg-surface px-5 py-4 shadow-2xs"
               >
-                <p className="text-base font-bold text-ink">{wish.name}</p>
+                <p className="text-base font-bold wrap-anywhere text-ink">
+                  {wish.name}
+                </p>
                 <p className="mt-1.5 text-sm leading-relaxed font-medium wrap-break-word whitespace-pre-wrap text-muted">
                   {wish.message}
                 </p>

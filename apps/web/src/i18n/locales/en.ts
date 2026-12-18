@@ -1,3 +1,4 @@
+import { storyNotes } from "./storyNotes";
 export const en = {
   skipToContent: "Skip to main content",
   nav: {
@@ -7,6 +8,11 @@ export const en = {
     unmuteLabel: "Unmute audio"
   },
   loading: {
+    open: "Tap to open invitation",
+    withMusic: "Opens with music",
+    muted: "Opens muted",
+    mute: "Tap to mute",
+    unmute: "Tap to unmute",
     status: "Loading your invitation..."
   },
   hero: {
@@ -190,6 +196,86 @@ export const en = {
     submitError: "We couldn't save your avatar right now. Please try again."
   },
   game: {
+    found: "Found {{number}}/{{total}}",
+    fallbackWish: "Congratulations!",
+    discovered: "You have found a collectible!",
+    secretFound: "You have found a SECRET collectible!",
+    discoverHint:
+      "Discover and unlock collectibles throughout Adrian & Josephine’s love story game! You can view your collection in the “Our Memories” tab. Keep exploring!",
+    continue: "Click anywhere to continue",
+    next: "Click to continue",
+    collectibles: "Collectibles",
+    storyNotes: "Story notes",
+    wishes: "Wishes",
+    close: "Close",
+    back: "Back",
+    locked: "Memory to Unlock",
+    secret: "Secret",
+    notesHint:
+      "As you journey through the game, you’ll unlock more story notes, each revealing a little more about our journey together!",
+    wishesHint:
+      "Wishes and messages from other guests are displayed here throughout the game.",
+    stories: storyNotes,
+    unread: "Unread story notes",
+    newNote: "New",
+    discoveredNotes: "Stories discovered",
+    perspective: "Perspective",
+    chapters: {
+      ch1: "How We Met",
+      ch2: "Before the Confession",
+      ch3: "The Confession",
+      ch4: "Long Distance",
+      ch5: "The Proposal"
+    },
+    encounterStory:
+      "It all began with an ordinary encounter, one neither of us knew would become so meaningful. A simple hello turned into conversations, laughter, and a curiosity to know each other better. Little did we know, that moment was the beginning of a story we would spend a lifetime writing together.",
+    collectibleStories: {
+      camera: { title: "First Encounter", body: "$t(game.encounterStory)" },
+      laptop: {
+        title: "Teach Me to Code",
+        body: "Josephine asked Adrian to teach her how to code while he was in Australia. Pretty soon we were on Discord almost every day, staying up late playing games. We’re still not sure how much coding we actually got done."
+      },
+      car: {
+        title: "In Josephine’s Car",
+        body: "On 16 January 2025, we ended up in the car park of the hotel where Adrian’s family was staying. Adrian had rehearsed what he wanted to say. Sitting next to Josephine in her car, he forgot the whole thing. Somehow he still managed to ask her to be his girlfriend. She said yes."
+      },
+      ticket: {
+        title: "Two Tickets to YOASOBI",
+        body: "When Adrian gave Josephine two YOASOBI tickets for Christmas, she had no idea he planned to ask her to be his girlfriend at the concert. Then he realized he’d be flying back to Australia just days later. He asked in January instead, so by the time we saw YOASOBI in Jakarta, we were already a couple."
+      },
+      ring: {
+        title: "Flowers This Time",
+        body: "Josephine spent most of 31 May 2026 wondering why Adrian hadn’t called. He’d landed in Taiwan that morning and was trying to keep it a surprise. That evening, with Taipei 101 in view, he asked her to marry him. This time he remembered the flowers."
+      },
+      kiss: {
+        title: "The Wedding Kiss",
+        body: "We’ve said goodnight to each other on a screen more times than we can count. On 16 January 2027, two years to the day after that conversation in the car, we get to kiss as husband and wife. We’re so glad you’re part of our story."
+      }
+    },
+    camera: "Camera",
+    laptop: "Laptop",
+    car: "Red car",
+    ticket: "Ticket",
+    ring: "Ring and bouquet",
+    kiss: "Kiss",
+    quit: "Wish to leave the game and go to the RSVP page?",
+    toRsvp: "Go to RSVP page",
+    return: "Back to the game",
+    incoming: "Incoming video call...",
+    receive: "Receive",
+    endCall: "End call",
+    callTitle: "LDR Video Call",
+    greeting: "Hi, how is Swiss?",
+    reply: "Swiss is so beautiful!",
+    invitation: "So jealous! Take me there!",
+    wish: "Wish you were here too! 🇨🇭",
+    proposal:
+      "Surprise! Josephine, I love you and I want you to be my forever.\n\nWill you marry me?",
+    thanks: "Thank you for playing",
+    yes: "She said yes!",
+    ending: "Our love story doesn’t just end here",
+    completeStory: "Complete The Story\nat Our Wedding",
+    rsvpNow: "RSVP Now",
     selectEyebrow: "Choose your",
     selectTitle: "Character storyline",
     adrianName: "Adrian",
@@ -200,6 +286,8 @@ export const en = {
       "In this game, you will walk through the love journey from either groom or bride’s POV",
     playCta: "Play this story",
     chapterLabel: "Chapter {{number}}",
+    loadingMap: "Loading the next chapter…",
+    mapFailed: "Couldn’t load the next chapter.",
     loadingWorld: "Preparing the story...",
     loadErrorTitle: "Unable to load the story",
     loadErrorMessage:

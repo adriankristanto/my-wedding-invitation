@@ -1,10 +1,13 @@
+import { Mail, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAudioStore } from "../stores/useAudioStore";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
 
 type LoadingScreenProps = {
   mode?: "loading" | "revealing";
+  onOpen?: () => void;
   onRevealComplete?: () => void;
 };
 
@@ -24,9 +27,21 @@ const REVEAL_DURATION_MS =
 
 const LoadingScreen = ({
   mode = "loading",
+  onOpen,
   onRevealComplete
 }: LoadingScreenProps) => {
   const { t } = useTranslation();
+  const { isMuted, toggleMute } = useAudioStore();
+  const SoundIcon = isMuted ? VolumeX : Volume2;
+  const openRef = useRef<HTMLButtonElement>(null);
+  const waitingForTap = Boolean(onOpen);
+  useEffect(() => {
+    // The invitation behind the cover is inert until this button is activated.
+    if (waitingForTap && document.activeElement === document.body) {
+      openRef.current?.focus({ preventScroll: true });
+    }
+  }, [waitingForTap]);
+
   const overlayRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
@@ -154,8 +169,8 @@ const LoadingScreen = ({
       className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden ${
         isRevealing ? "pointer-events-none" : ""
       }`}
-      role={isRevealing ? undefined : "status"}
-      aria-live={isRevealing ? undefined : "polite"}
+      role={isRevealing || onOpen ? undefined : "status"}
+      aria-live={isRevealing || onOpen ? undefined : "polite"}
       aria-hidden={isRevealing || undefined}
     >
       {/* Solid dark curtain that fades out to reveal the navbar and greeting */}
@@ -219,7 +234,9 @@ const LoadingScreen = ({
         className={`relative w-48 max-w-[60%] will-change-transform ${
           isRevealing
             ? "transition-[transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)]"
-            : "animate-pulse"
+            : onOpen
+              ? ""
+              : "motion-safe:animate-pulse"
         } ${isAnimatingReveal && !revealState.logoTransform ? "opacity-0" : "opacity-100"}`}
       >
         {/* two logos for colour transition; since the original gold logo has a gradient, we can't use color-transition */}
@@ -239,7 +256,31 @@ const LoadingScreen = ({
         />
       </div>
 
-      {!isRevealing && <span className="sr-only">{t("loading.status")}</span>}
+      {onOpen && (
+        <div className="absolute inset-0 flex flex-col items-center gap-1.5 overflow-y-auto text-white">
+          <button
+            type="button"
+            ref={openRef}
+            onClick={onOpen}
+            className="mt-[min(calc(50dvh+5rem),calc(100dvh-8rem))] flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-white/70 bg-night/40 px-5 py-3 text-sm font-semibold transition-colors after:absolute after:inset-0 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4"
+          >
+            <Mail aria-hidden="true" size={18} />
+            {t("loading.open")}
+          </button>
+          <button
+            type="button"
+            onClick={toggleMute}
+            className="relative flex items-center gap-1.5 min-h-12 min-w-32 cursor-pointer rounded-full border border-white/80 bg-white/10 px-4 text-sm font-semibold transition-colors hover:bg-white/20 active:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-4"
+            aria-label={isMuted ? t("loading.unmute") : t("loading.mute")}
+          >
+            <SoundIcon aria-hidden="true" size={16} />
+            {isMuted ? t("loading.muted") : t("loading.withMusic")}
+          </button>
+        </div>
+      )}
+      {!onOpen && !isRevealing && (
+        <span className="sr-only">{t("loading.status")}</span>
+      )}
     </div>
   );
 };
