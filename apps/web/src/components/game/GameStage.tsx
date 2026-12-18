@@ -1,10 +1,4 @@
-import {
-  cue,
-  dialogue,
-  footstep,
-  soundtrack,
-  warmFinale
-} from "../../audio/sound";
+import { cue, dialogue, footstep, soundtrack } from "../../audio/sound";
 import {
   useCallback,
   useLayoutEffect,
@@ -71,7 +65,6 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
     return () => soundtrack("forever");
   }, []);
   useEffect(() => {
-    if (chapter === 4) warmFinale();
     if (chapter === 5) {
       soundtrack("thread");
       return;
