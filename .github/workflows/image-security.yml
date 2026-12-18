@@ -96,6 +96,10 @@ jobs:
       - name: Rehearse release and backup restore
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          systemd-analyze verify "$PWD"/docker/production/backup/wedding-backup.{service,timer}
+          shellcheck docker/production/backup/*.sh docker/production/test-backups.sh
           bash docker/production/package.sh "$GITHUB_SHA" "$RUNNER_TEMP/release"
           bash docker/production/rehearse.sh "$RUNNER_TEMP/release"
 

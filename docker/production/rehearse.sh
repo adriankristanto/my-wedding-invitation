@@ -72,6 +72,11 @@ stack exec -T db createdb -U postgres -O wedding_owner restored
 stack exec -T db pg_restore -U wedding_owner --exit-on-error --no-owner -d restored < "${dumps[0]}"
 [[ "$(sql "select count(*) from wedding.guests where name = 'Tester'" restored)" == 1 ]]
 
+echo "Checking encrypted off-site backups on disposable data"
+sql "insert into wedding.rsvps (guest_id, is_attending) select id, true from wedding.guests"
+sql "insert into wedding.wishes (guest_id, message) select id, 'Congratulations!' from wedding.guests"
+bash "$(dirname "$0")/test-backups.sh" "$scratch"
+
 echo "Checking incompatible history is rejected before replacing services"
 api_id=$(stack ps -q api)
 sql "insert into schema_migrations (filename) values ('999_future.sql')"

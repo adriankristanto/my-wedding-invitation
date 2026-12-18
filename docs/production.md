@@ -95,4 +95,4 @@ Set `INVITATION_ORIGIN` to the canonical HTTPS origin without a trailing slash o
 
 Keep the environment file private. Shell exports override file values. Docker administrators can inspect container environments, so avoid sharing rendered Compose configuration. Changing a password in this file alone does not rotate credentials stored in PostgreSQL. Coordinate role password changes with service configuration.
 
-Provision and restore-test off-host database backups before importing real guests. For automated releases to one production server, see the [DigitalOcean setup and recovery guide](digitalocean.md).
+[Provision and restore-test off-host database backups](backups.md) before importing real guests. For automated releases to one production server, see the [DigitalOcean setup and recovery guide](digitalocean.md).

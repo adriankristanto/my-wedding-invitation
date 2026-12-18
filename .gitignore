@@ -24,3 +24,9 @@ coverage/
 
 # Production CLI bind mount
 /.private/
+
+# Private database backups, age identities and host configuration
+*.dump
+*.age
+*.agekey
+wedding-backup.env

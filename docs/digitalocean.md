@@ -75,5 +75,5 @@ The command checks the existing volume and PostgreSQL major version, starts only
 ### Retention and manual recovery
 
 - To redeploy a compatible build, supply its full main commit SHA in the workflow. Artifacts are retained for 14 days. If new migrations were applied, prefer a forward fix. Never delete migration history or volumes.
-- Before replacing an existing release, the server writes a private PostgreSQL custom-format dump to `~/wedding/backups/`. CI restores a synthetic dump into a separate database. **Before importing guests**, schedule off-host backups and test restoration from that destination. Protect `.env.production` and private invitation CSVs separately. A dump contains token hashes and cannot reproduce guest links.
+- Before replacing an existing release, the server writes a private PostgreSQL custom-format dump to `~/wedding/backups/`. CI restores a synthetic dump into a separate database. **Before importing guests**, [schedule off-host backups and test restoration from that destination](backups.md). Protect `.env.production` and private invitation CSVs separately. A dump contains token hashes and cannot reproduce guest links.
 - Monitor disk space with `df -h` and `docker system df`. Older images, releases and local dumps remain on the host until you remove them.
