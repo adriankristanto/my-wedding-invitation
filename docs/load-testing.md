@@ -11,7 +11,7 @@ bash tests/load/run.sh smoke
 bash tests/load/run.sh full
 ```
 
-Each invocation builds the production images with fresh tags, starts a randomly named Compose project with empty volumes and imports 250 synthetic invitations through the admin CLI. It ignores the repository .env and keeps link files in a private temporary directory. The exit trap removes the test project, its volumes, test tags and fixtures. If interrupted by a hard kill, inspect the exact wedding-load project and temporary files before cleaning up.
+Each invocation builds the production images with fresh tags, starts a randomly named Compose project with empty volumes and imports 250 synthetic invitations through the admin CLI. It ignores the repository .env and keeps link files in a private temporary directory. The exit trap removes the test project, its volumes, test tags and fixtures. If cleanup fails, the runner reports the project and temporary directory and exits nonzero. An earlier test failure keeps its original exit code. If interrupted by a hard kill, inspect the exact wedding-load project and temporary files before cleaning up.
 
 | Stage  | Concurrent clients | Rounds | Seconds per round | Unique guests |
 | ------ | -----------------: | -----: | ----------------: | ------------: |
@@ -23,7 +23,9 @@ Each invocation builds the production images with fresh tags, starts a randomly 
 The full run includes smoke. Each round begins with a burst of page opens, staggers writes with randomized reading time and waits out the round. Fifty clients means fifty journeys in progress. Some clients will be idle between requests.
 
 - Each journey loads the page, representative JS, CSS and images, plus the first 128 KiB of the opening track. Half load the game engine, first map assets, the next track's first 128 KiB and up to 25 other characters.
-- Everyone submits one RSVP. Roughly a third leave a wish and a quarter save an avatar. Each client reads the wishes feed and checks its own saved values. The runner checks the final RSVP count and container health and restart counts.
+- Everyone submits one RSVP. Roughly a third leave a wish and a quarter save an avatar. Each client reads the wishes feed and checks its own saved values.
+- Smoke checks the first character from a spare invitation after the first guest submits. Later stages require at least the number of eligible characters and wishes guaranteed by earlier stages, up to each endpoint's page size. This allows concurrent submissions and random character selection.
+- After the last stage, [a SQL check](../tests/load/verify.sql) compares all 250 invitation references with the expected RSVP, wish and avatar for each one, including untouched invitations. Keep the zero-based fixture rules in sync with [the guest scenario](../tests/load/guest.js). The runner also checks container health and restart counts.
 - k6 uses Caddy's local CA and shares the web container's network namespace. The write scenario fixes its origin to localhost, rejects unexpected fixture URLs and disables redirects. Keep real invitation links out of test inputs and output.
 
 ### Rate limits and pass criteria
@@ -61,7 +63,7 @@ Tested application revision `32edcde` with k6 1.6.1. The local Docker VM had 10 
 | Busy        |              125 |         2,007 | 17.23 ms |                    0 |
 | Spike       |               50 |           805 | 12.49 ms |                    0 |
 
-All 3,636 requests passed. A separate SQL cross-check of all 250 guest records found zero mismatches, with 226 RSVPs (181 attending), 76 wishes and 57 avatars. The remaining 24 guests had no submissions. Request 101 triggered the expected 429 in the separate limiter check.
+All 3,636 requests passed. This baseline predates the extra character visibility request in the smoke stage. A separate SQL cross-check of all 250 guest records found zero mismatches, with 226 RSVPs (181 attending), 76 wishes and 57 avatars. The remaining 24 guests had no submissions. Request 101 triggered the expected 429 in the separate limiter check.
 
 All three services finished healthy with zero restarts. The highest observed memory readings sampled approximately every five seconds were 121 MiB for Caddy, 51 MiB for Express and 62 MiB for Postgres. The highest sampled per-container CPU reading was 24% of one core. Short spikes between samples may be higher. The 50-client burst had fewer requests than the busy stage, so its lower p95 does not establish a scaling trend.
 

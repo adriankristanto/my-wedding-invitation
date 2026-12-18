@@ -32,10 +32,21 @@ stack() {
   docker compose --env-file "$scratch/empty.env" -p "$project" -f docker-compose.prod.yml "$@"
 }
 cleanup() {
-  docker rm -f "$project-k6" >/dev/null 2>&1 || true
-  stack down --volumes || echo "Check leftover resources for $project" >&2
-  docker image rm "wedding-api:$project-local" "wedding-db:$project-local" "wedding-web:$project-local" >/dev/null 2>&1 || true
-  rm -rf -- "$scratch"
+  local status=$? failed=0 remaining
+  # k6 normally removes itself. An interrupted run may still own the web network.
+  if ! remaining=$(docker ps -aq --filter "name=^/${project}-k6$"); then
+    failed=1
+  elif [[ -n "$remaining" ]]; then
+    docker rm -f "$project-k6" >/dev/null || failed=1
+  fi
+  stack down --volumes || failed=1
+  docker image rm "wedding-api:$project-local" "wedding-db:$project-local" "wedding-web:$project-local" >/dev/null || failed=1
+  rm -rf -- "$scratch" || failed=1
+  if (( failed )); then
+    echo "Cleanup failed. Check resources for $project and $scratch" >&2
+    if (( status == 0 )); then status=1; fi
+  fi
+  exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
@@ -81,9 +92,13 @@ if [[ $mode == full ]]; then
   run_stage spike
   expected=226
 fi
-actual=$(stack exec -T db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d wedding -c 'SELECT count(*) FROM wedding.rsvps')
-[[ $actual == "$expected" ]] || { echo "Expected $expected RSVPs, found $actual" >&2; exit 1; }
-echo "Verified $actual persisted RSVPs"
+result=$(stack exec -T db psql -XAt -v ON_ERROR_STOP=1 -v submitted="$expected" \
+  -U postgres -d wedding < tests/load/verify.sql)
+if [[ $result != ok ]]; then
+  echo "Unexpected final state for: $result" >&2
+  exit 1
+fi
+echo "Verified all 250 invitations, including $expected RSVPs and their wishes and avatars"
 for service in db api web; do
   state=$(docker inspect --format '{{.State.Health.Status}} {{.RestartCount}}' "$(stack ps -q "$service")")
   echo "$service health and restarts: $state"

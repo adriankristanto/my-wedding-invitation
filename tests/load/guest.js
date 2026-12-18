@@ -37,11 +37,11 @@ const guests = open("/fixtures/links.csv")
   .trim()
   .split(/\r?\n/)
   .slice(1)
-  .map((line) => {
+  .map((line, index) => {
     const [ref, name, seats, url] = line.split(",");
     const token = url?.slice((origin + "/i/").length);
     if (
-      !/^G\d{3}$/.test(ref) ||
+      ref !== "G" + String(index + 1).padStart(3, "0") ||
       name !== "Guest " + ref.slice(1) ||
       seats !== "2" ||
       !/^[A-Za-z0-9_-]{43}$/.test(token) ||
@@ -111,56 +111,92 @@ function music(track) {
     "audio range"
   );
 }
+function api(token, path = "", data) {
+  const label = path || "invitation";
+  const r = http.request(
+    data ? "PUT" : "GET",
+    origin + "/api/invites/" + token + path,
+    data ? JSON.stringify(data) : null,
+    {
+      headers: { "Content-Type": "application/json" },
+      tags: { name: label, kind: "api" },
+      timeout: "5s"
+    }
+  );
+  verify(r.status === 200, label);
+  return r.json();
+}
+
+// Only previous stages are guaranteed to have finished. Peers in this stage
+// may still be reading, so don't require an exact total or a particular order.
+const prior = guests.slice(0, offset);
+const minCharacters = Math.min(
+  25,
+  prior.filter((_, i) => i % 3 === 0 || i % 4 === 0).length
+);
+const minWishes = Math.min(
+  3,
+  Math.max(1, prior.filter((_, i) => i % 3 === 0).length)
+);
+
 export default function () {
   const start = Date.now();
   const id = offset + exec.scenario.iterationInTest;
   const { name, token } = guests[id];
-  function api(path = "", data) {
-    const label = path || "invitation";
-    const r = http.request(
-      data ? "PUT" : "GET",
-      origin + "/api/invites/" + token + path,
-      data ? JSON.stringify(data) : null,
-      {
-        headers: { "Content-Type": "application/json" },
-        tags: { name: label, kind: "api" },
-        timeout: "5s"
-      }
-    );
-    verify(r.status === 200, label);
-    return r.json();
-  }
-
   const page = http.get(origin + "/i/" + token, {
     tags: { name: "page", kind: "static" },
     timeout: "10s"
   });
   verify(page.status === 200 && page.body.includes('id="root"'), "page opened");
   download(shell);
-  const guest = api();
+  const guest = api(token);
   verify(guest.name === name && guest.rsvp === null, "fresh invitation");
   sleep(1 + Math.random() * 2);
   music("forever");
   if (id % 2 === 0) {
     download(game);
     music("met");
-    const { characters } = api("/characters?limit=25");
+    const { characters } = api(token, "/characters?limit=25");
     verify(
-      characters.every((c) => c.name !== name),
+      Array.isArray(characters) &&
+        characters.length >= minCharacters &&
+        characters.length <= 25 &&
+        characters.every((c) => c.name && c.name !== name),
       "other guests only"
     );
   }
   sleep(seconds * (0.25 + Math.random() * 0.35));
   download([asset("DetailsPage", "js")]);
   const attending = id % 5 !== 4;
-  api("/rsvps/mine", { isAttending: attending });
+  api(token, "/rsvps/mine", { isAttending: attending });
   const message = id % 3 === 0 ? "Congratulations from " + name : null;
-  if (message) api("/wishes/mine", { message });
+  if (message) api(token, "/wishes/mine", { message });
   const avatar = id % 4 === 0;
-  if (avatar) api("/characters/mine", { customisations: { hair: "bob" } });
+  if (avatar)
+    api(token, "/characters/mine", { customisations: { hair: "bob" } });
   download([asset("ConfirmedPage", "js")]);
-  verify(Array.isArray(api("/wishes?limit=3&offset=0").wishes), "wish feed");
-  const saved = api();
+  const { wishes } = api(token, "/wishes?limit=3&offset=0");
+  verify(
+    Array.isArray(wishes) &&
+      wishes.length >= minWishes &&
+      wishes.length <= 3 &&
+      wishes.every(
+        (w) => w.name && w.message === "Congratulations from " + w.name
+      ),
+    "wish feed"
+  );
+  if (id === 0) {
+    // Smoke starts with no characters. Verify visibility from a spare invitation after saving.
+    const { characters } = api(guests[249].token, "/characters?limit=25");
+    verify(
+      characters.length === 1 &&
+        characters[0].name === name &&
+        characters[0].wishMessage === message &&
+        characters[0].customisations?.hair === "bob",
+      "first guest visible"
+    );
+  }
+  const saved = api(token);
   verify(
     saved.name === name &&
       saved.rsvp?.isAttending === attending &&
