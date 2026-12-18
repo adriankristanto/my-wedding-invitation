@@ -83,6 +83,26 @@ jobs:
           TEST_DATABASE_URL: postgresql://wedding_test:password_test@localhost:5432/wedding_integration_test
         run: pnpm -F @my-wedding-invitation/api test
 
+      - name: Verify RSVP reporting with the restricted admin login
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+          ADMIN_DATABASE_URL: postgresql://wedding_admin:password_test@localhost:5432/wedding_integration_test
+        run: |
+          # The API tests migrated this disposable database as its owner.
+          owner() {
+            docker exec -i "$DB_CONTAINER" psql -v ON_ERROR_STOP=1 -U wedding_test -d wedding_integration_test "$@"
+          }
+          owner -c "CREATE ROLE wedding_admin LOGIN PASSWORD 'password_test'"
+
+          if result=$(pnpm admin rsvps summary 2>&1); then
+            echo "Reporting unexpectedly succeeded without admin grants"
+            exit 1
+          fi
+          grep -F 'apps/api/admin/grants.sql' <<< "$result"
+
+          owner < apps/api/admin/grants.sql
+          pnpm admin rsvps summary
+
   web-tests:
     runs-on: ubuntu-latest
     steps:

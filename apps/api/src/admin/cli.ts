@@ -1,9 +1,18 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
+import { DatabaseError } from "pg";
+import { formatRsvpList } from "./rsvpList.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parse } from "csv-parse/sync";
 import createPool from "../db/pool.js";
 import { hashToken } from "../invitationToken.js";
+import {
+  exportRsvps,
+  getRsvpReport,
+  rsvpStatuses,
+  summarizeRsvps,
+  type RsvpStatus
+} from "./rsvps.js";
 import { listGuests, manage } from "./guests.js";
 import {
   AdminError,
@@ -152,14 +161,61 @@ guests
     );
     await recovered.publish();
   });
+
+const rsvps = cli.command("rsvps").description("Report on active invitations");
+const statusOption = () =>
+  new Option("--status <status>", "Only include this RSVP status").choices(
+    rsvpStatuses
+  );
+
+rsvps
+  .command("summary")
+  .description("Count invitations and seats reserved for attending parties")
+  .action(async () => {
+    const totals = summarizeRsvps(await getRsvpReport(database()));
+    console.table({
+      "Total invitations": totals.invitations,
+      Attending: totals.attending,
+      Declined: totals.declined,
+      "Awaiting response": totals.pending,
+      "Reserved seats for attending invitations": totals.reservedSeats
+    });
+  });
+
+rsvps
+  .command("list")
+  .description("List invitations and their current RSVP status")
+  .addOption(statusOption())
+  .action(async (opts: { status?: RsvpStatus }) => {
+    const rows = await getRsvpReport(database(), opts.status);
+    console.log(formatRsvpList(rows, process.stdout.columns));
+  });
+
+rsvps
+  .command("export")
+  .description("Write a CSV for the wedding organiser without invitation links")
+  .addOption(statusOption())
+  .requiredOption("--output <path>", output, path)
+  .action(async (opts: { status?: RsvpStatus; output: string }) => {
+    const rows = await getRsvpReport(database(), opts.status);
+    await exportRsvps(rows, opts.output);
+    console.log(`Exported ${rows.length} invitation(s).`);
+  });
+
 try {
   await cli.parseAsync();
 } catch (e) {
-  console.error(
-    e instanceof AdminError
-      ? e.message
-      : "Administration failed. Check database access, CSV format and output permissions. Use a fresh output path."
-  );
+  if (e instanceof AdminError) {
+    console.error(e.message);
+  } else if (e instanceof DatabaseError && e.code === "42501") {
+    console.error(
+      "Database permission denied. Check ADMIN_DATABASE_URL and have the schema owner reapply apps/api/admin/grants.sql."
+    );
+  } else {
+    console.error(
+      "Administration failed. Check database access, CSV format and output permissions. Use a fresh output path."
+    );
+  }
   process.exitCode = 1;
 } finally {
   await pool?.end();
