@@ -10,7 +10,7 @@ mkdir -p "$out/docker/production"
 cp docker-compose.prod.yml "$out/"
 cp docker/production/{init.sh,env.example,activate.sh,stack.sh} "$out/docker/production/"
 mkdir "$out/docker/production/backup"
-cp docker/production/backup/{backup.sh,status.sh,env.example,wedding-backup.service,wedding-backup.timer} "$out/docker/production/backup/"
+cp docker/production/backup/{admin.sh,backup.sh,status.sh,env.example,wedding-backup.service,wedding-backup.timer} "$out/docker/production/backup/"
 printf '%s\n' "$version" > "$out/version"
 
 # Keep the commit for audit, but name each image by its own content. A rebuilt

@@ -25,6 +25,9 @@ age -d -i "$identity" "$archive" |
 docker exec "$db" psql -X -v ON_ERROR_STOP=1 -U wedding_owner -d wedding -x -c '
   select (select count(*) from schema_migrations) as migrations,
          (select count(*) from wedding.guests) as guests,
+         (select count(*) from wedding.guests where revoked_at is not null) as revoked,
+         (select count(*) from wedding.guests where token_rotated_at is not null) as rotated,
+         (select count(*) from wedding.wishes where hidden_at is not null) as hidden,
          (select count(*) from wedding.rsvps) as rsvps,
          (select count(*) from wedding.wishes) as wishes,
          (select count(*) from wedding.characters) as characters,

@@ -38,13 +38,20 @@ r2() {
 tmp=$(mktemp -d)
 # A failed pg_dump may still produce valid ciphertext. Check the entire pipeline
 # before allowing a PUT. Never stage the plaintext dump on the host.
+# Serialize scheduled and post-admin jobs through publication of backup-status.
+# A later snapshot must never be replaced by a slower, older upload.
+exec 8>backup.lock
+flock -w 600 8 || { echo "Timed out waiting for backup" >&2; exit 1; }
 exec 9>deploy.lock
 flock -w 600 9 || { echo "Timed out waiting for deployment" >&2; exit 1; }
+# Read the version under the same lock as the dump, even during a release.
+version=$(cat current/version)
+[[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid release version" >&2; exit 1; }
 started=$(date +%s)
 prefix=six-hourly
 if [[ $(TZ=Asia/Jakarta date +%H) == 00 ]]; then prefix=daily; fi
 suffix=$(openssl rand -hex 8)
-key="$prefix/$(date -u +%Y%m%dT%H%M%SZ)-$suffix.dump.age"
+key="$prefix/$(date -u +%Y%m%dT%H%M%SZ)-$version-$suffix.dump.age"
 bash current/docker/production/stack.sh exec -T db pg_dump -U wedding_owner -d wedding -Fc --no-acl |
   age -r "$AGE_RECIPIENT" -o "$tmp/backup.age"
 exec 9>&-
