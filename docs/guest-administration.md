@@ -1,6 +1,8 @@
 # Guest administration
 
-For local use, run these commands from the repository root in a private terminal. On the production Droplet, replace `pnpm admin` with [`wedding-admin`](backups.md#after-an-access-or-moderation-change) and use paths under `/private` for CSVs. One reference represents one invitation, including couples. Anyone with the link can respond for that invitation.
+On the production Droplet, use the [server admin guide](production-admin.md) to [export RSVP reports](production-admin.md#export-csv-files), [moderate wishes](production-admin.md#moderate-wishes) or [manage invitations](production-admin.md#manage-invitations). For a new batch, follow [Import wedding invitations from a Mac](guest-import.md).
+
+For local use, run the commands below from the repository root in a private terminal. One reference represents one invitation, including couples. Anyone with the link can respond for that invitation.
 
 ## Set up once
 

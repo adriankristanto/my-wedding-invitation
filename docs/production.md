@@ -35,7 +35,7 @@ Expect `provision` and `migrate` to exit with status 0 and health to report a co
 
 ## Manage guests
 
-Start with an empty database. Create a synthetic invitation only in a local rehearsal.
+On the Droplet, follow [production administration](production-admin.md). The example below is for a local rehearsal with an empty database and a synthetic invitation.
 
 ```sh
 wedding_stack run --rm admin guests add G001 --name 'Review Guest' --seats 2 --output /private/review.csv

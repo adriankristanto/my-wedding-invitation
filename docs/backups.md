@@ -65,8 +65,8 @@ Reinstall the reviewed admin script or units when they change and reload systemd
 Use `wedding-admin` over the pinned administrator SSH connection. It runs the CLI as `wedding`, then waits for a separate backup after guest revocation, token rotation, guest restoration, hiding a wish or restoring a wish. The raw Compose CLI bypasses this protection. Reports and reads need no extra backup.
 
 ```sh
-wedding_ssh 'wedding-admin guests revoke G003 --confirm G003'
-wedding_ssh 'wedding-admin wishes hide G001'
+wedding_ssh 'cd /home/wedding/wedding && wedding-admin guests revoke G003 --confirm G003'
+wedding_ssh 'cd /home/wedding/wedding && wedding-admin wishes hide G001'
 ```
 
 Keep a private record **off the Droplet** of the time, reference, action and confirmed object key for each change. Never put tokens or message text in that record. The snapshot's audit log cannot show later changes. Keep replacement link CSVs separately.
