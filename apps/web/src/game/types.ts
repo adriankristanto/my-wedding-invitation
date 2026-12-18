@@ -32,12 +32,16 @@ export type GameInstance = {
   destroy(): void;
 };
 
+export type MapNotice =
+  { status: "loading" } | { status: "failed"; retry: () => void };
+
 /**
  * Game -> React coarse UI events (ADR 0003).
  * Fired only on meaningful state transitions (chapter change, prompt change, interaction).
  * Lets the game communicate with React, e.g., telling React when the chapter has changed.
  */
 export type GameCallbacks = {
+  onMapNotice?: (notice: MapNotice | null) => void;
   onReady?: () => void;
   onLoadFailed?: (reason: GameLoadError) => void;
   onFootstep?: (chapter: number) => void;

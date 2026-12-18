@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAudioStore } from "./stores/useAudioStore";
 import App from "./App";
 import * as apiClient from "./api/client";
+import * as game from "./game/mountGame";
 
 const mockReducedMotion = (prefersReduced: boolean) => {
   vi.stubGlobal(
@@ -869,6 +870,8 @@ describe("App", () => {
 
   it("lets guests select a POV and mounts the game stage with loaded guest NPCs and no accessibility violations", async () => {
     const user = userEvent.setup();
+    const prefetch = vi.spyOn(game, "prefetchGameEngine");
+    const mount = vi.spyOn(game, "mountGame");
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
@@ -918,6 +921,9 @@ describe("App", () => {
     expect(josephineRadio).toHaveFocus();
     expect(josephineRadio).toHaveAttribute("aria-checked", "true");
 
+    expect(prefetch).toHaveBeenCalledOnce();
+    expect(mount).not.toHaveBeenCalled();
+    expect(getCharactersSpy).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /play this story/i }));
 
     expect(getCharactersSpy).toHaveBeenCalledWith(
@@ -951,6 +957,7 @@ describe("App", () => {
   });
 
   it("restores the active POV directly from the ?pov query parameter on reload", async () => {
+    const prefetch = vi.spyOn(game, "prefetchGameEngine");
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
@@ -973,6 +980,7 @@ describe("App", () => {
         name: /josephine’s pov — chapter 1/i
       })
     ).toBeInTheDocument();
+    expect(prefetch).not.toHaveBeenCalled();
   });
 
   it("falls back to the POV picker when the ?pov query parameter is invalid", async () => {

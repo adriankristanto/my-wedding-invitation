@@ -286,6 +286,8 @@ export const en = {
       "In this game, you will walk through the love journey from either groom or bride’s POV",
     playCta: "Play this story",
     chapterLabel: "Chapter {{number}}",
+    loadingMap: "Loading the next chapter…",
+    mapFailed: "Couldn’t load the next chapter.",
     loadingWorld: "Preparing the story...",
     loadErrorTitle: "Unable to load the story",
     loadErrorMessage:

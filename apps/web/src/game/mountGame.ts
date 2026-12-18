@@ -16,6 +16,27 @@ const hasCanvasSupport = (): boolean => {
   }
 };
 
+// The browser shares the in-flight module request with mountGame. Importing
+// the module alone does not create a game or start the asset loader.
+const loadEngine = () => import("./bootPhaserGame");
+
+export function prefetchGameEngine() {
+  const { connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  if (
+    !navigator.onLine ||
+    connection?.saveData ||
+    connection?.effectiveType === "slow-2g" ||
+    connection?.effectiveType === "2g" ||
+    !hasCanvasSupport()
+  )
+    return;
+
+  // Keep speculative failures off the picker. Only mountGame owns error UI.
+  void loadEngine().catch(() => {});
+}
+
 /**
  * Mounts the playable 2D Phaser world inside `container` (ADR 0003).
  *
@@ -69,7 +90,7 @@ export const mountGame = (
       settleFailed(hasEngineLoaded ? "assets" : "engine");
     }, GAME_STARTUP_TIMEOUT_MS);
 
-    void import("./bootPhaserGame")
+    void loadEngine()
       .then(({ bootPhaserGame }) => {
         if (isDestroyed || outcome !== "pending") return;
         hasEngineLoaded = true;

@@ -16,6 +16,7 @@ import { mountGame } from "../../game/mountGame";
 import type {
   GameInstance,
   GameLoadError,
+  MapNotice,
   InteractionTarget,
   MoveVector,
   StoryPov
@@ -55,6 +56,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
   const [npcsState, setNpcsState] = useState<NpcsFetchState | null>(null);
   const [mountAttempt, setMountAttempt] = useState(0);
   const [engineState, setEngineState] = useState<EngineLoadState | null>(null);
+  const [mapNotice, setMapNotice] = useState<MapNotice | null>(null);
   const [chapter, setChapter] = useState(1);
   const [activeInteraction, setActiveInteraction] =
     useState<InteractionTarget | null>(null);
@@ -159,6 +161,9 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
           if (isActive) {
             setEngineState({ key: currentMountKey, status: "error", reason });
           }
+        },
+        onMapNotice: (notice) => {
+          if (isActive) setMapNotice(notice);
         },
         onFootstep: footstep,
         onChapterChanged: (nextChapter) => {
@@ -371,6 +376,24 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
             onInteract={handleInteract}
             onSwitchPov={onSwitchPov}
           />
+          {mapNotice && !overlay && (
+            <div className="absolute inset-x-4 top-16 z-10 mx-auto flex w-fit max-w-full items-center gap-3 rounded-2xl bg-night/95 px-4 py-2 text-sm text-white">
+              <span role="status">
+                {mapNotice.status === "loading"
+                  ? t("game.loadingMap")
+                  : t("game.mapFailed")}
+              </span>
+              {mapNotice.status === "failed" && (
+                <button
+                  type="button"
+                  onClick={mapNotice.retry}
+                  className="min-h-11 rounded-full border px-4 font-semibold"
+                >
+                  {t("game.retryCta")}
+                </button>
+              )}
+            </div>
+          )}
           {overlay?.kind === "collectible" && (
             <FoundMemory id={overlay.id} onClose={close} />
           )}

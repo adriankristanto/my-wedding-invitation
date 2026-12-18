@@ -53,6 +53,7 @@ import {
   WORLD_WIDTH,
   type WorldRect,
   ZONE_HEIGHT,
+  ZONE_COUNT,
   type ZoneId
 } from "./worldConfig";
 
@@ -120,6 +121,9 @@ function getMap(pov: StoryPov) {
   };
 }
 
+// The first viewport can extend into the second map on tall phones.
+const INITIAL_ZONE_COUNT = 2;
+
 const IDLE_FRAME: Record<Direction, number> = {
   down: 0,
   up: 3,
@@ -171,6 +175,9 @@ export class WorldScene extends Phaser.Scene {
   private readonly pendingNotes: ReturnType<typeof getStoryTriggers>;
   private hasCalled = false;
   private hasLoadError = false;
+  private loadedThrough: ZoneId = INITIAL_ZONE_COUNT;
+  private mapLoad: "idle" | "loading" | "failed" = "idle";
+  private showingMapWait = false;
 
   constructor(config: GameMountConfig) {
     super(WORLD_SCENE_KEY);
@@ -189,8 +196,8 @@ export class WorldScene extends Phaser.Scene {
       this
     );
 
-    for (const { key, url } of this.map.textures) {
-      this.load.image(key, url);
+    for (const { zone, key, url } of this.map.textures) {
+      if (zone <= INITIAL_ZONE_COUNT) this.load.image(key, url);
     }
 
     for (const { id } of this.landmarks) {
@@ -223,64 +230,17 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
-    // Camera shows full floor down to WORLD_HEIGHT, while physics bounds keep
-    // the player's feet above the bottom HUD controls
-    this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_PLAYABLE_BOTTOM);
-
-    // 1. Floor + wall base layer (depth 0)
-    for (const floor of this.map.floors) {
-      this.add
-        .image(0, getZoneTopY(floor.zone), floor.key)
-        .setOrigin(0, 0)
-        .setDisplaySize(WORLD_WIDTH, ZONE_HEIGHT)
-        .setDepth(0);
+    for (const { zone } of this.map.floors) {
+      if (zone <= INITIAL_ZONE_COUNT) this.drawZone(zone);
     }
 
-    // 2. Y-sorted 2.5D furniture props (sliced from the 5 zone prop sheets)
-    for (const prop of this.map.props) {
-      const sheetKey = `zone-${prop.zone}-props`;
-      const texture = this.textures.get(sheetKey);
-      if (!texture.has(prop.id)) {
-        texture.add(
-          prop.id,
-          0,
-          prop.tex.x,
-          prop.tex.y,
-          prop.tex.width,
-          prop.tex.height
-        );
-      }
-
-      const worldX = prop.tex.x * MAP_WORLD_PER_TEX;
-      const worldY = getZoneTopY(prop.zone) + prop.tex.y * MAP_WORLD_PER_TEX;
-      const worldW = prop.tex.width * MAP_WORLD_PER_TEX;
-      const worldH = prop.tex.height * MAP_WORLD_PER_TEX;
-
-      this.add
-        .image(worldX, worldY, sheetKey, prop.id)
-        .setOrigin(0, 0)
-        .setDisplaySize(worldW, worldH)
-        .setDepth(prop.depthY);
-    }
-
-    // 3. Doorway wall layers — player stands in front of walls in the room,
-    //    then smoothly passes underneath the doorframe once stepping into the opening
-    for (const wall of this.map.walls) {
-      const topY = getZoneTopY(wall.zone);
-      this.add
-        .image(0, topY, wall.key)
-        .setOrigin(0, 0)
-        .setDisplaySize(WORLD_WIDTH, wall.worldHeight)
-        .setDepth(topY + wall.depthOffsetY);
-    }
-
-    // 4. Static Arcade Physics obstacle boxes
+    // Static Arcade Physics obstacle boxes
     const obstacles = this.physics.add.staticGroup();
     for (const rect of this.map.colliders) {
       this.addObstacle(obstacles, rect);
     }
 
-    // 5. Player sprite with tight shoe-level hitbox for 2.5D depth
+    // Player sprite with tight shoe-level hitbox for 2.5D depth
     this.registerWalkAnimations();
 
     this.player = this.physics.add.sprite(
@@ -303,7 +263,7 @@ export class WorldScene extends Phaser.Scene {
     this.addStory(this.player, obstacles);
     this.thread = new RedThreadEffect(this);
 
-    // 6. Keyboard controls (Arrows + WASD; enableCapture=false so UI navigation stays intact)
+    // Keyboard controls (Arrows + WASD; enableCapture=false so UI navigation stays intact)
     if (this.input.keyboard) {
       const { KeyCodes } = Phaser.Input.Keyboard;
       this.arrowKeys = {
@@ -320,8 +280,8 @@ export class WorldScene extends Phaser.Scene {
       };
     }
 
-    // 7. Smooth camera follow fitted cleanly to the 1080-unit corridor width
-    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    // Smooth camera follow fitted cleanly to the 1080-unit corridor width
+    this.updateMapBounds();
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
     this.applyCameraZoom(this.scale.width);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
@@ -332,6 +292,7 @@ export class WorldScene extends Phaser.Scene {
         this.handleFileLoadError,
         this
       );
+      this.load.off(Phaser.Loader.Events.COMPLETE, this.finishZone, this);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
     });
 
@@ -346,6 +307,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
+    this.prepareNextZone();
     const allowKeyboard = !isInteractiveUiFocused();
     const input = {
       up:
@@ -406,6 +368,130 @@ export class WorldScene extends Phaser.Scene {
       nextChapter,
       this.nearby?.target.kind === "proposal"
     );
+  }
+
+  // Keep collision and story coordinates stable. Only the artwork is streamed.
+  // Move the top boundary after every layer of the next zone is visible.
+  private updateMapBounds(): void {
+    const top = getZoneTopY(this.loadedThrough);
+    // Leave room for the chapter label and retry control above the sprite
+    // when the camera reaches the edge of the loaded world.
+    const limit = top === 0 ? 0 : top + 3 * PLAYER_DISPLAY_HEIGHT;
+    this.physics.world.setBounds(
+      0,
+      limit,
+      WORLD_WIDTH,
+      WORLD_PLAYABLE_BOTTOM - limit
+    );
+    this.cameras.main.setBounds(0, top, WORLD_WIDTH, WORLD_HEIGHT - top);
+  }
+
+  private prepareNextZone(): void {
+    if (this.loadedThrough === ZONE_COUNT || !this.player) return;
+    if (
+      this.mapLoad === "idle" &&
+      this.loadedThrough < this.currentChapter + 2
+    ) {
+      this.loadNextZone();
+    }
+    if (this.mapLoad !== "loading") return;
+    const nearBoundary =
+      this.player.body.y <
+      this.physics.world.bounds.top + PLAYER_DISPLAY_HEIGHT;
+    if (nearBoundary !== this.showingMapWait) {
+      this.showingMapWait = nearBoundary;
+      this.mountConfig.callbacks.onMapNotice?.(
+        nearBoundary ? { status: "loading" } : null
+      );
+    }
+  }
+
+  private loadNextZone(): void {
+    this.mapLoad = "loading";
+    for (const { zone, key, url } of this.map.textures) {
+      if (zone === this.loadedThrough + 1 && !this.textures.exists(key))
+        this.load.image(key, url);
+    }
+    this.load.once(Phaser.Loader.Events.COMPLETE, this.finishZone, this);
+    this.load.start();
+  }
+
+  private finishZone(): void {
+    const next = (this.loadedThrough + 1) as ZoneId;
+    this.showingMapWait = false;
+    if (
+      this.map.textures.some(
+        ({ zone, key }) => zone === next && !this.textures.exists(key)
+      )
+    ) {
+      this.mapLoad = "failed";
+      this.mountConfig.callbacks.onMapNotice?.({
+        status: "failed",
+        retry: () => {
+          if (this.mapLoad !== "failed" || !this.scene.isActive()) return;
+          this.mountConfig.callbacks.onMapNotice?.(null);
+          this.loadNextZone();
+        }
+      });
+      return;
+    }
+    this.drawZone(next);
+    this.loadedThrough = next;
+    this.updateMapBounds();
+    this.mapLoad = "idle";
+    this.mountConfig.callbacks.onMapNotice?.(null);
+  }
+
+  private drawZone(zone: ZoneId): void {
+    // 1. Floor + wall base layer (depth 0)
+    for (const floor of this.map.floors) {
+      if (floor.zone !== zone) continue;
+      this.add
+        .image(0, getZoneTopY(floor.zone), floor.key)
+        .setOrigin(0, 0)
+        .setDisplaySize(WORLD_WIDTH, ZONE_HEIGHT)
+        .setDepth(0);
+    }
+
+    // 2. Y-sorted 2.5D furniture props (sliced from the 5 zone prop sheets)
+    for (const prop of this.map.props) {
+      if (prop.zone !== zone) continue;
+      const sheetKey = `zone-${prop.zone}-props`;
+      const texture = this.textures.get(sheetKey);
+      if (!texture.has(prop.id)) {
+        texture.add(
+          prop.id,
+          0,
+          prop.tex.x,
+          prop.tex.y,
+          prop.tex.width,
+          prop.tex.height
+        );
+      }
+
+      const worldX = prop.tex.x * MAP_WORLD_PER_TEX;
+      const worldY = getZoneTopY(prop.zone) + prop.tex.y * MAP_WORLD_PER_TEX;
+      const worldW = prop.tex.width * MAP_WORLD_PER_TEX;
+      const worldH = prop.tex.height * MAP_WORLD_PER_TEX;
+
+      this.add
+        .image(worldX, worldY, sheetKey, prop.id)
+        .setOrigin(0, 0)
+        .setDisplaySize(worldW, worldH)
+        .setDepth(prop.depthY);
+    }
+
+    // 3. Doorway wall layers — player stands in front of walls in the room,
+    //    then smoothly passes underneath the doorframe once stepping into the opening
+    for (const wall of this.map.walls) {
+      if (wall.zone !== zone) continue;
+      const topY = getZoneTopY(wall.zone);
+      this.add
+        .image(0, topY, wall.key)
+        .setOrigin(0, 0)
+        .setDisplaySize(WORLD_WIDTH, wall.worldHeight)
+        .setDepth(topY + wall.depthOffsetY);
+    }
   }
 
   private addObstacle(
@@ -590,7 +676,9 @@ export class WorldScene extends Phaser.Scene {
 
   private areRequiredTexturesLoaded(): boolean {
     const requiredKeys = [
-      ...this.map.textures.map((asset) => asset.key),
+      ...this.map.textures
+        .filter(({ zone }) => zone <= INITIAL_ZONE_COUNT)
+        .map((asset) => asset.key),
       "partner",
       "prompt",
       ...this.landmarks.map(({ id }) => id),

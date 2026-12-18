@@ -71,6 +71,28 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     vi.restoreAllMocks();
   });
 
+  it("retries a missing map in place without restarting the story", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("heading", { name: /josephine’s pov/i });
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    const retry = vi.fn(() => callbacks.onMapNotice?.({ status: "loading" }));
+    act(() => {
+      callbacks.onChapterChanged?.(2);
+      callbacks.onMapNotice?.({ status: "failed", retry });
+    });
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(screen.getByText(/loading the next chapter/i)).toBeVisible();
+    act(() => callbacks.onMapNotice?.(null));
+    expect(screen.queryByText(/loading the next chapter/i)).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: /chapter 2/i })
+    ).toBeInTheDocument();
+    expect(mount).toHaveBeenCalledOnce();
+  });
+
   it("pauses for encounters, resumes on close and carries anonymous discoveries between POVs", async () => {
     vi.spyOn(apiClient, "getCharacters").mockResolvedValue({
       characters: [
