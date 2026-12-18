@@ -76,7 +76,7 @@ const VenueScheduleSection = () => {
             href={VENUE_MAPS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-ink/25 bg-surface/90 px-4 py-2 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="tap-area mt-4 inline-flex items-center gap-1.5 rounded-full border border-ink/25 bg-surface/90 px-4 py-2 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <span>{t("details.openMaps")}</span>
             <ExternalLink aria-hidden="true" className="size-3.5" />

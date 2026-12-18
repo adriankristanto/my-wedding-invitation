@@ -7,6 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss(), svgr()],
   server: {
+    host: process.env.DEV_LAN === "1",
     proxy: {
       "/api": {
         target: "http://localhost:3000"

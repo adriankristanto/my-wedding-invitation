@@ -2,6 +2,8 @@ import { RedThreadEffect } from "./redThread/RedThreadEffect";
 import speechUrl from "../assets/game/story/speech.webp?no-inline";
 import { mapArtwork } from "./memoryArt";
 import promptUrl from "../assets/game/story/prompt.webp?no-inline";
+import adrianSmileUrl from "../assets/game/story/adrian-smile.webp";
+import josephineSmileUrl from "../assets/game/story/josephine-smile.webp";
 import adrianUrl from "../assets/game/story/portrait.webp";
 import josephineUrl from "../assets/game/story/partner-josephine.webp";
 import {
@@ -16,7 +18,7 @@ import {
   type Encounter
 } from "./story";
 import Phaser from "phaser";
-import zone1ArchUrl from "../assets/game/maps/zone-1-arch.webp";
+import zone1ArchUrl from "../assets/game/maps/zone-1-arch.webp?no-inline";
 import zone1FloorUrl from "../assets/game/maps/zone-1-floor.webp";
 import zone1PropsUrl from "../assets/game/maps/zone-1-props.webp";
 import officeArchUrl from "../assets/game/maps/zone-2-adrian-arch.webp?no-inline";
@@ -28,7 +30,7 @@ import zone2PropsUrl from "../assets/game/maps/zone-2-props.webp";
 import zone3FloorUrl from "../assets/game/maps/zone-3-floor.webp";
 import zone3PropsUrl from "../assets/game/maps/zone-3-props.webp";
 import zone4ArchUrl from "../assets/game/maps/zone-4-arch.webp";
-import zone4FloorUrl from "../assets/game/maps/zone-4-floor.webp";
+import zone4FloorUrl from "../assets/game/maps/zone-4-floor.webp?no-inline";
 import zone4PropsUrl from "../assets/game/maps/zone-4-props.webp";
 import zone5FloorUrl from "../assets/game/maps/zone-5-floor.webp";
 import zone5PropsUrl from "../assets/game/maps/zone-5-props.webp";
@@ -36,6 +38,7 @@ import adrianWalkUrl from "../assets/game/sprites/adrian-walk.webp";
 import josephineWalkUrl from "../assets/game/sprites/josephine-walk.webp";
 import type { Direction, GameMountConfig, MoveVector, StoryPov } from "./types";
 import {
+  doorwayGeometry,
   getChapterForY,
   getPlayerFrameHitbox,
   getZoneTopY,
@@ -93,10 +96,8 @@ function getMap(pov: StoryPov) {
       zone: 1,
       key: "zone-1-arch",
       url: zone1ArchUrl,
-      worldHeight: 306.28,
-      // The classroom opening is shorter than the sprite. Draw the lintel
-      // over the player until their head clears its lower edge (texture row 44).
-      depthOffsetY: 44 * MAP_WORLD_PER_TEX + PLAYER_DISPLAY_HEIGHT
+      worldHeight: doorwayGeometry[1].height,
+      depthOffsetY: doorwayGeometry[1].height
     },
     {
       zone: 2,
@@ -108,8 +109,8 @@ function getMap(pov: StoryPov) {
       zone: 4,
       key: "zone-4-arch",
       url: zone4ArchUrl,
-      worldHeight: 392.51,
-      depthOffsetY: 380
+      worldHeight: doorwayGeometry[4].height,
+      depthOffsetY: doorwayGeometry[4].height
     }
   ];
 
@@ -408,9 +409,18 @@ export class WorldScene extends Phaser.Scene {
 
   private loadNextZone(): void {
     this.mapLoad = "loading";
+    const next = this.loadedThrough + 1;
     for (const { zone, key, url } of this.map.textures) {
-      if (zone === this.loadedThrough + 1 && !this.textures.exists(key))
+      if (zone === next && !this.textures.exists(key))
         this.load.image(key, url);
+    }
+    // Keep the smile optional so a missing expression cannot block the proposal.
+    if (next === ZONE_COUNT && !this.textures.exists("partner-smile")) {
+      this.load.image(
+        "partner-smile",
+        this.mountConfig.pov === "adrian" ? josephineSmileUrl : adrianSmileUrl,
+        { responseType: "blob", maxRetries: 0, timeout: 4000 }
+      );
     }
     this.load.once(Phaser.Loader.Events.COMPLETE, this.finishZone, this);
     this.load.start();
@@ -624,6 +634,14 @@ export class WorldScene extends Phaser.Scene {
     }
     const nearest = nearestEncounter(this.encounters.keys(), x, y);
     if (nearest !== this.nearby) {
+      if (
+        nearest?.target.kind === "proposal" &&
+        this.textures.exists("partner-smile")
+      ) {
+        this.encounters.get(nearest)?.setTexture("partner-smile");
+      } else if (this.nearby?.target.kind === "proposal") {
+        this.encounters.get(this.nearby)?.setTexture("partner");
+      }
       this.nearby = nearest;
       this.mountConfig.callbacks.onInteractionChanged?.(
         nearest?.target ?? null

@@ -54,15 +54,18 @@ const AccessoriesTab = ({
 
       <button
         type="button"
+        aria-busy={isSubmitting}
         disabled={isSubmitting}
         onClick={onSave}
         className="mt-8 w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-6 py-4 text-sm font-extrabold tracking-[0.12em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isSubmitting
-          ? t("avatar.savingCta")
-          : hasSavedAvatar
-            ? t("avatar.saveCta")
-            : t("avatar.createCta")}
+        <span className="inline-block">
+          {isSubmitting
+            ? t("avatar.savingCta")
+            : hasSavedAvatar
+              ? t("avatar.saveCta")
+              : t("avatar.createCta")}
+        </span>
       </button>
     </div>
   );

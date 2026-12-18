@@ -46,10 +46,12 @@ function ExitActions({
             : " border-[#353548] bg-[#353548] text-white")
         }
       >
-        {t(ending ? "game.rsvpNow" : "game.toRsvp")}
+        <span className="inline-block">
+          {t(ending ? "game.rsvpNow" : "game.toRsvp")}
+        </span>
       </Link>
       <button type="button" className={base} onClick={onClose}>
-        {t("game.return")}
+        <span className="inline-block">{t("game.return")}</span>
       </button>
     </div>
   );
@@ -92,7 +94,7 @@ function Dialogue({
     <button
       type="button"
       onClick={onNext}
-      className="mx-auto grid max-h-[min(65dvh,25rem)] min-h-44 w-[calc(100%-1.5rem)] cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-4 overflow-y-auto overscroll-contain rounded-3xl border-2 border-neutral-300 bg-white px-4 text-left shadow-lg min-[390px]:w-[92%] min-[390px]:gap-x-5 min-[390px]:px-5"
+      className="press-fade mx-auto grid max-h-[min(65dvh,25rem)] min-h-44 w-[calc(100%-1.5rem)] cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-4 overflow-y-auto overscroll-contain rounded-3xl border-2 border-neutral-300 bg-white px-4 text-left shadow-lg min-[390px]:w-[92%] min-[390px]:gap-x-5 min-[390px]:px-5"
     >
       {children}
       <span className="flex min-w-0 flex-col gap-2 wrap-anywhere">
@@ -279,7 +281,7 @@ export function VideoCall({
           <div className="flex justify-center py-3">
             <button
               type="button"
-              className="cursor-pointer rounded-full"
+              className="press-icon cursor-pointer rounded-full"
               aria-label={t("game.endCall")}
               onClick={endCall}
             >

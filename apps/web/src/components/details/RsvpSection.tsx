@@ -137,7 +137,7 @@ const RsvpSection = () => {
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
               } disabled:cursor-not-allowed disabled:opacity-60`}
             >
-              {t("rsvp.yesOption")}
+              <span className="inline-block">{t("rsvp.yesOption")}</span>
             </button>
 
             <button
@@ -155,7 +155,7 @@ const RsvpSection = () => {
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
               } disabled:cursor-not-allowed disabled:opacity-60`}
             >
-              {t("rsvp.noOption")}
+              <span className="inline-block">{t("rsvp.noOption")}</span>
             </button>
           </div>
         </fieldset>
@@ -227,14 +227,17 @@ const RsvpSection = () => {
         {isAttending !== null && (
           <button
             type="submit"
+            aria-busy={isSubmitting}
             disabled={isSubmitting}
             className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
-            {isSubmitting
-              ? t("rsvp.submitting")
-              : hasRsvp
-                ? t("rsvp.updateSubmit")
-                : t("rsvp.submit")}
+            <span className="inline-block">
+              {isSubmitting
+                ? t("rsvp.submitting")
+                : hasRsvp
+                  ? t("rsvp.updateSubmit")
+                  : t("rsvp.submit")}
+            </span>
           </button>
         )}
       </form>

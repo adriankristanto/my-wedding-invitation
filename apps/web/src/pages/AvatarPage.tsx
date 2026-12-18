@@ -160,7 +160,7 @@ const AvatarPage = () => {
         <Link
           to={confirmedTo}
           aria-label={t("avatar.closeLabel")}
-          className="absolute -top-3 -right-3 z-10 flex size-10 items-center justify-center rounded-full border-2 border-ink/15 bg-surface text-muted shadow-md transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+          className="press-icon absolute -top-3 -right-3 z-10 flex size-11 items-center justify-center rounded-full border-2 border-ink/15 bg-surface text-muted shadow-md transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
         >
           <X aria-hidden="true" className="size-5 stroke-[2.5]" />
         </Link>
@@ -192,13 +192,13 @@ const AvatarPage = () => {
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => setActiveTab(tab)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`shrink-0 cursor-pointer rounded-full border-2 border-[#353548] px-3 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353548] sm:px-3.5 sm:text-xs ${
+                  className={`tap-area press-option shrink-0 cursor-pointer rounded-full border-2 border-[#353548] px-3 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353548] sm:px-3.5 sm:text-xs ${
                     isSelected
                       ? "bg-[#353548] text-surface"
                       : "bg-transparent text-[#353548] hover:bg-[#353548]/10"
                   }`}
                 >
-                  {tabLabel(tab)}
+                  <span className="inline-block">{tabLabel(tab)}</span>
                 </button>
               );
             })}
@@ -217,7 +217,7 @@ const AvatarPage = () => {
             type="button"
             disabled={isSubmitting}
             onClick={handleRandomize}
-            className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-surface/25 bg-ink/35 px-3 py-1 text-[11px] font-bold tracking-wide text-surface/90 transition-colors hover:border-surface/50 hover:bg-ink/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-50"
+            className="tap-area mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-surface/25 bg-ink/35 px-3 py-1 text-[11px] font-bold tracking-wide text-surface/90 transition-colors hover:border-surface/50 hover:bg-ink/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Shuffle aria-hidden="true" className="size-3" />
             <span>{t("avatar.randomize")}</span>

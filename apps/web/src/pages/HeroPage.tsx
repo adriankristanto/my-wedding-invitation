@@ -67,14 +67,16 @@ const HeroPage = () => {
               to="play"
               className="block w-full rounded-2xl border-2 border-rosegold bg-ink px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-surface uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              {t("hero.playCta")}
+              <span className="inline-block">{t("hero.playCta")}</span>
             </Link>
 
             <Link
               to={hasRsvp ? "confirmed" : "details"}
               className="block w-full rounded-2xl border-2 border-ink bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              {hasRsvp ? t("hero.myRsvpCta") : t("hero.rsvpCta")}
+              <span className="inline-block">
+                {hasRsvp ? t("hero.myRsvpCta") : t("hero.rsvpCta")}
+              </span>
             </Link>
           </div>
 

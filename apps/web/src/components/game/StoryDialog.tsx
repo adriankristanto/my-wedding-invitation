@@ -44,7 +44,7 @@ export function FoundMemory({
     <StoryDialog label={title} onClose={onClose}>
       <button
         type="button"
-        className="flex min-h-dvh w-full cursor-pointer items-center justify-center px-[5.5%] py-6"
+        className="press-fade flex min-h-dvh w-full cursor-pointer items-center justify-center px-[5.5%] py-6"
         onClick={onClose}
       >
         <span className="block rounded-3xl border-2 border-neutral-300 bg-white px-6 py-6 text-center shadow-lg">

@@ -21,7 +21,7 @@ const PillLink = ({
   return (
     <Link
       {...props}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`tap-area inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${VARIANT_CLASSES[variant]} ${className}`}
     >
       {children}
     </Link>

@@ -122,14 +122,14 @@ const JoinGameSection = () => {
             to={`/i/${encodeURIComponent(token)}/avatar`}
             className="block w-full rounded-2xl border-2 border-surface bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
-            {avatarCtaLabel}
+            <span className="inline-block">{avatarCtaLabel}</span>
           </Link>
 
           <Link
             to={`/i/${encodeURIComponent(token)}/play`}
             className="block w-full rounded-2xl border-2 border-surface/80 bg-transparent px-6 py-3.5 text-center text-sm font-bold tracking-wide text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
-            {t("confirmed.playGameCta")}
+            <span className="inline-block">{t("confirmed.playGameCta")}</span>
           </Link>
         </div>
       </div>

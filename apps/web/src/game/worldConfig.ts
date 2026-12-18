@@ -262,11 +262,18 @@ const sharedProps: readonly WorldPropSpec[] = [
   table(prop(5, "z5-table-bottom-right", 507, 874, 194, 255), 1455, 225)
 ];
 
-// The narrow part of these doorways spans texture pixels 295–425 in
-// the classroom and 296–424 in both offices. Reserve the sprite overhang
-// on each side because Arcade Physics only sees the player's shoes.
-function doorwayWalls(zone: 1 | 2, height: number): WorldRect[] {
-  const openingWidth = (zone === 1 ? 130 : 128) * MAP_WORLD_PER_TEX;
+// Narrowest openings in the designer's 1080-wide maps. Share the wall
+// height between the foreground image, depth ordering and collision boxes.
+export const doorwayGeometry = {
+  1: { height: 461, openingWidth: 196 },
+  4: { height: 500, openingWidth: 344 }
+} as const;
+
+// Arcade Physics sees only the shoes. Reserve the sprite overhang on both sides.
+function doorwayWalls(
+  zone: 1 | 2 | 4,
+  { height, openingWidth }: { height: number; openingWidth: number }
+): WorldRect[] {
   const wallWidth = (WORLD_WIDTH - openingWidth) / 2 + PLAYER_OVERHANG;
   return [
     zoneRect(zone, 0, 0, wallWidth, height),
@@ -281,7 +288,7 @@ function doorwayWalls(zone: 1 | 2, height: number): WorldRect[] {
  */
 const sharedColliders: readonly WorldRect[] = [
   // --- Zone 1: Classroom (y = 7680..9600) ---
-  ...doorwayWalls(1, 306),
+  ...doorwayWalls(1, doorwayGeometry[1]),
 
   // --- Zone 3: Park & Parking (y = 3840..5760) ---
   // Top-left fence + Parking Area sign
@@ -299,9 +306,7 @@ const sharedColliders: readonly WorldRect[] = [
   zoneRect(3, 770, 1605, 245, 145), // Ramen & natto table
 
   // --- Zone 4: Concert / Night Market (y = 1920..3840) ---
-  // Top night-market wall + planters leaving arched opening at x = 380..700
-  zoneRect(4, 0, 0, 380, 390),
-  zoneRect(4, 700, 0, 380, 390),
+  ...doorwayWalls(4, doorwayGeometry[4]),
   // Flags, bins, cafe table, booths, pedestal, velvet ropes
   zoneRect(4, 48, 560, 155, 115), // Left banner + bin
   zoneRect(4, 760, 540, 270, 145), // Cafe table + right banner
@@ -336,7 +341,7 @@ const offices = {
       table(prop(2, "z2-office-r3", 491, 1000, 203, 181), 1590, 165)
     ],
     colliders: [
-      ...doorwayWalls(2, 461),
+      ...doorwayWalls(2, { height: 461, openingWidth: 192 }),
       zoneRect(2, 55, 461, 270, 95) // Code board
     ]
   },
@@ -351,7 +356,7 @@ const offices = {
       table(prop(2, "z2-coding-desk", 491, 927, 202, 244), 1500, 235)
     ],
     colliders: [
-      ...doorwayWalls(2, 520), // Includes the water cooler and cabinet
+      ...doorwayWalls(2, { height: 520, openingWidth: 192 }), // Includes the water cooler and cabinet
       // Studio furniture
       zoneRect(2, 84, 830, 224, 125), // Round pedestal table
       zoneRect(2, 940, 1220, 95, 145) // Paper roll tube

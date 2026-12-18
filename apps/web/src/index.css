@@ -19,6 +19,27 @@
     @apply bg-surface font-sans text-ink antialiased;
   }
 
+  /* Expand only compact controls. The hit area never changes during a press. */
+  .tap-area {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      /* Keep the hit target behind the artwork as it starts scaling.
+         Switching targets mid-press can trigger pointerleave in Chromium. */
+      z-index: -1;
+      inset: min(0px, 50% - 1.375rem);
+      border-radius: inherit;
+    }
+  }
+
+  /* Animate the contents while keeping the native button and focus ring still. */
+  :where(button, a[href]):not(.press-fade) > :where(span, svg, img) {
+    transition: scale 150ms ease-out;
+  }
+
   /* applied only when the user has indicated they prefer reduced motion */
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -30,6 +51,49 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Every native action gets feedback, including router links and disclosure
+   summaries. Keep these transitions together so hover utilities can't replace
+   the press or release timing. */
+@layer press {
+  :where(button, a[href], summary) {
+    transition-property:
+      color, background-color, border-color, opacity, box-shadow;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+
+  .press-icon {
+    --press-scale: 0.9;
+  }
+
+  .press-option {
+    --press-scale: 0.92;
+  }
+
+  .press-hud {
+    --press-scale: 0.95;
+  }
+
+  :where(button, a[href], summary):not(:disabled, [aria-disabled="true"]):is(
+      [data-pressed],
+      :focus-visible:active
+    ) {
+    opacity: 0.78;
+    transition-duration: 80ms;
+
+    &.press-hud {
+      box-shadow: 0 1px 2px #10111d26;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      &:not(.press-fade, summary) > :where(span, svg, img) {
+        scale: var(--press-scale, 0.97);
+        transition-duration: 80ms;
+      }
     }
   }
 }

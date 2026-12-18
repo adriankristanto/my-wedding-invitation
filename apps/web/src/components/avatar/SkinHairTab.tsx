@@ -84,7 +84,7 @@ const SkinHairTab = ({
               aria-label={style.label}
               aria-pressed={isSelected}
               onClick={() => onSelectHairStyle(style.id)}
-              className={`flex aspect-square cursor-pointer items-center justify-center rounded-2xl border-2 p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`press-option flex aspect-square cursor-pointer items-center justify-center rounded-2xl border-2 p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${
                 isSelected
                   ? "border-surface bg-[#f4eded]"
                   : "border-surface/45 bg-transparent hover:border-surface/75"
@@ -110,7 +110,7 @@ const SkinHairTab = ({
         onClick={onNext}
         className="mt-7 w-full cursor-pointer rounded-2xl border-2 border-surface/65 bg-transparent px-6 py-3.5 text-sm font-extrabold tracking-wide text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
       >
-        {t("avatar.nextCta")}
+        <span className="inline-block">{t("avatar.nextCta")}</span>
       </button>
     </div>
   );

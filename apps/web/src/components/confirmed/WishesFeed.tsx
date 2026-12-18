@@ -27,20 +27,15 @@ const formatWishTimestamp = (isoString: string): string => {
   return `${datePart.toUpperCase()} | ${timePart}`;
 };
 
-const getVisiblePages = (currentPage: number, totalPages: number): number[] => {
-  const maxButtons = 5;
-  if (totalPages <= maxButtons) {
-    return Array.from({ length: totalPages }, (_, index) => index + 1);
-  }
-
-  const half = Math.floor(maxButtons / 2);
-  let start = Math.max(1, currentPage - half);
-  const end = Math.min(totalPages, start + maxButtons - 1);
-  if (end - start + 1 < maxButtons) {
-    start = Math.max(1, end - maxButtons + 1);
-  }
-
-  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+const getVisiblePages = (
+  currentPage: number,
+  totalPages: number,
+  limit: number
+) => {
+  const count = Math.min(totalPages, limit);
+  const centered = currentPage - Math.floor(count / 2);
+  const start = Math.max(1, Math.min(centered, totalPages - count + 1));
+  return Array.from({ length: count }, (_, index) => start + index);
 };
 
 type WishesFeedResult =
@@ -125,7 +120,8 @@ const WishesFeed = ({
       ? feedResult.data.total
       : 0;
   const totalPages = Math.max(1, Math.ceil(totalWishes / WISHES_PER_PAGE));
-  const visiblePages = getVisiblePages(page, totalPages);
+  const visiblePages = getVisiblePages(page, totalPages, 5);
+  const compactPages = getVisiblePages(page, totalPages, 3);
   const hasFeedError = !isLoadingFeed && feedResult?.status === "error";
   const isFirstPage = page <= 1;
   const isLastPage = page >= totalPages;
@@ -256,7 +252,7 @@ const WishesFeed = ({
       {!hasFeedError && totalPages > 1 && (
         <nav
           aria-label="Guest wishes pagination"
-          className="mt-7 flex items-center justify-center gap-2"
+          className="@container mt-7 flex flex-wrap items-center justify-center gap-1"
         >
           <button
             type="button"
@@ -265,11 +261,12 @@ const WishesFeed = ({
             onClick={() => {
               if (!isFirstPage) handlePageSelect(Math.max(1, page - 1));
             }}
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
+            className="press-icon flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
           </button>
 
+          {/* Seven 2.75rem controls and six 0.25rem gaps need 20.75rem. */}
           {visiblePages.map((pageNumber) => {
             const isCurrent = pageNumber === page;
             return (
@@ -278,13 +275,13 @@ const WishesFeed = ({
                 type="button"
                 aria-current={isCurrent ? "page" : undefined}
                 onClick={() => handlePageSelect(pageNumber)}
-                className={`flex size-8 cursor-pointer items-center justify-center rounded-full text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                className={`press-icon ${compactPages.includes(pageNumber) ? "flex" : "hidden @[20.75rem]:flex"} size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                   isCurrent
                     ? "bg-surface text-ink shadow-xs"
                     : "text-muted hover:text-ink"
                 }`}
               >
-                {pageNumber}
+                <span>{pageNumber}</span>
               </button>
             );
           })}
@@ -296,7 +293,7 @@ const WishesFeed = ({
             onClick={() => {
               if (!isLastPage) handlePageSelect(Math.min(totalPages, page + 1));
             }}
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
+            className="press-icon flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
           >
             <ArrowRight aria-hidden="true" className="size-4" />
           </button>

@@ -51,7 +51,7 @@ const AvatarRenderer = ({ config, className, label }: AvatarRendererProps) => {
         <path d={BODY_PATHS.leftArm} fill={skin.hex} />
         <path d={BODY_PATHS.rightArm} fill={skin.hex} />
         <path d={BODY_PATHS.torsoAndLegs} fill={skin.hex} />
-        <path d={BODY_PATHS.neckShadow} fill={skin.shadowHex} />
+        <path d={BODY_PATHS.neckShadow} fill={skin.neckShadowHex} />
 
         {/* Bottom garment: Skirt or Trousers */}
         {config.bottomType === "skirt" ? (
@@ -73,15 +73,15 @@ const AvatarRenderer = ({ config, className, label }: AvatarRendererProps) => {
       {/* Head & Ears */}
       <g transform="translate(13.62, 18.36)">
         <path d={BODY_PATHS.head} fill={skin.hex} />
+        {/* Map the designer's 260 × 696 accessory onto the cropped head. */}
+        {hasBeard && !hasHelmet && (
+          <path
+            transform="scale(0.4853 0.4834) translate(-28.0684 0)"
+            d={ACCESSORY_PATHS.beard}
+            fill={hairHex}
+          />
+        )}
       </g>
-
-      {/* Beard (hugs jawline below mouth, matching hair color) */}
-      {hasBeard && !hasHelmet && (
-        <path
-          d="M24.2 82.5C25.4 103.8 42.2 117.6 63 117.6C83.8 117.6 100.6 103.8 101.8 82.5C96.8 86.2 91.5 91.5 85.4 94.2C78.8 97.1 71.1 98.2 63 98.2C54.9 98.2 47.2 97.1 40.6 94.2C34.5 91.5 29.2 86.2 24.2 82.5Z"
-          fill={hairHex}
-        />
-      )}
 
       {/* Facial features (eyes, eyebrows, nose, smile) */}
       <g>
@@ -120,12 +120,12 @@ const AvatarRenderer = ({ config, className, label }: AvatarRendererProps) => {
         <ellipse cx="78.6" cy="64.8" rx="5.3" ry="7.4" fill="#1E1D1C" />
 
         {/* Nose */}
-        <ellipse cx="63" cy="72.6" rx="4.4" ry="3.2" fill={skin.shadowHex} />
+        <ellipse cx="63" cy="72.6" rx="4.4" ry="3.2" fill={skin.noseHex} />
 
         {/* Smile */}
         <path
           d="M54.2 80.2C57.6 83.8 68.4 83.8 71.8 80.2"
-          stroke="#C86D52"
+          stroke={skin.smileHex}
           strokeWidth="2.8"
           strokeLinecap="round"
         />
