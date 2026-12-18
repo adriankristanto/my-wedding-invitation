@@ -28,7 +28,7 @@ const createWishesRouter = (pool: Pool) => {
           from wedding.guests
           inner join wedding.wishes 
           on wedding.guests.id = wedding.wishes.guest_id
-          where wedding.guests.revoked_at is null
+          where wedding.guests.revoked_at is null and wedding.wishes.hidden_at is null
           order by wedding.wishes.updated_at desc, wedding.wishes.id desc
           limit $1 offset $2
         `,
@@ -38,7 +38,9 @@ const createWishesRouter = (pool: Pool) => {
       const totalCount = await pool.query<{
         total: number;
       }>(`
-            select count(*)::int as total from wedding.wishes join wedding.guests on wedding.guests.id = wedding.wishes.guest_id where wedding.guests.revoked_at is null;
+          select count(*)::int as total from wedding.wishes
+          join wedding.guests on wedding.guests.id = wedding.wishes.guest_id
+          where wedding.guests.revoked_at is null and wedding.wishes.hidden_at is null;
           `);
 
       // check if empty on the client side, and render a custom message
@@ -84,13 +86,15 @@ const createWishesRouter = (pool: Pool) => {
         updated_at: Date;
       }>(
         `
-        insert into wedding.wishes (guest_id, message)
+        insert into wedding.wishes as current_wish (guest_id, message)
         values
           ($1, $2)
         on conflict (guest_id) do update 
         set 
           message = excluded.message,
-          updated_at = now()
+          revision = current_wish.revision + case when current_wish.message = excluded.message then 0 else 1 end,
+          read_at = case when current_wish.message = excluded.message then current_wish.read_at end,
+          updated_at = case when current_wish.message = excluded.message then current_wish.updated_at else now() end
         returning message, updated_at;
         `,
         [guest.id, message]

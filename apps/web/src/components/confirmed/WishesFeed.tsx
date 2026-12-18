@@ -93,14 +93,21 @@ const WishesFeed = ({
 
     getWishes(token, WISHES_PER_PAGE, offset)
       .then((data) => {
-        if (!isCancelled) {
-          setFeedResult({
-            token,
-            requestKey: feedRequestKey,
-            status: "loaded",
-            data
-          });
+        if (isCancelled) return;
+        // Moderation can remove the last page between navigation and the response.
+        const lastPage = Math.max(1, Math.ceil(data.total / WISHES_PER_PAGE));
+        if (page > lastPage) {
+          // Discard the previous result even if its key matches the fallback page.
+          setFeedResult(null);
+          onPageChange(lastPage);
+          return;
         }
+        setFeedResult({
+          token,
+          requestKey: feedRequestKey,
+          status: "loaded",
+          data
+        });
       })
       .catch(() => {
         if (!isCancelled) {
@@ -111,7 +118,7 @@ const WishesFeed = ({
     return () => {
       isCancelled = true;
     };
-  }, [token, page, feedRequestKey]);
+  }, [token, page, feedRequestKey, onPageChange]);
 
   const totalWishes =
     feedResult?.token === token && feedResult.status === "loaded"

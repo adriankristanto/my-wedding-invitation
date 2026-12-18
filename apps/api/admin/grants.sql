@@ -5,3 +5,5 @@ grant update (name, seat_limit, secret_token_hash, token_rotated_at, revoked_at,
   on wedding.guests to wedding_admin;
 grant insert on wedding.guest_audit to wedding_admin;
 grant select (guest_id, is_attending, dietary_restrictions) on wedding.rsvps to wedding_admin;
+grant select (guest_id, message, revision, updated_at, hidden_at, read_at),
+      update (hidden_at, read_at) on wedding.wishes to wedding_admin;
