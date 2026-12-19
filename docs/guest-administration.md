@@ -13,16 +13,21 @@ For local use, run the commands below from the repository root in a private term
 
 Keep demo guests out of production. Local demo seeding requires `ALLOW_DEMO_SEED=true` outside production. Seeding skips existing references or token hashes and only adds sample responses to newly created guests. If a rotated guest has a migration-style reference and no recorded admin creation, the seeder skips the whole batch. The original demo identity can no longer be verified. Use a fresh development database for sample data in that case.
 
+When upgrading a local setup to migration 008, reapply the admin grants in step 3 to allow language changes. The production deployment reapplies both API and admin grants automatically.
+
 ## Import from Google Sheets
 
-Use the exact header and download as UTF-8 CSV. Assign permanent references as plain values. Never recalculate them when sorting rows.
+Download as UTF-8 CSV. The fourth column is optional. Assign permanent references as plain values. Never recalculate them when sorting rows.
 
 ```csv
-reference,name,seat_limit
-G001,Ms. Alice Tan & Mr. Bob Lee,2
-G002,"Chen, Jamie",1
+reference,name,seat_limit,default_language
+G001,Ms. Alice Tan & Mr. Bob Lee,2,en
+G002,"Chen, Jamie",1,zh-Hant
+G004,Bapak Budi & Keluarga,4,id
 ```
 
+- Use `en` for English, `id` for Indonesian or `zh-Hant` for Traditional Chinese. Other codes fail the whole import.
+- An empty cell or a three-column file gives new invitations English and preserves the current language on existing invitations. Use `en` explicitly to reset a default.
 - Use uppercase G followed by at least three digits. Duplicate references fail the batch. Shared names produce warnings.
 - Names are trimmed and must contain 1–200 Unicode code points without control characters. Seat limits are integers from 1 to 20.
 - Use a private local directory outside the repository and a new output filename each time.
@@ -32,7 +37,7 @@ pnpm admin guests import guests.csv --dry-run
 pnpm admin guests import guests.csv --apply --output ~/private/batch-01.csv
 ```
 
-Preview again after editing the sheet. If existing names or seat limits differ, apply requires `--update-existing`. Changes preserve links and responses. Missing rows remain untouched. Revoked invitations are skipped. Only new invitations produce links. A repeat import with no changes creates no file.
+Preview again after editing the sheet. If existing names, seat limits or language defaults differ, apply requires `--update-existing`. Changes preserve links and responses. Missing rows remain untouched. Revoked invitations are skipped. Only new invitations produce links. A repeat import with no changes creates no file.
 
 ## Manage individual invitations
 
@@ -40,8 +45,9 @@ Preview again after editing the sheet. If existing names or seat limits differ, 
 pnpm admin guests list
 pnpm admin guests search Alice
 pnpm admin guests show G001
-pnpm admin guests add G003 --name 'Alex Lee' --seats 2 --output ~/private/alex.csv
+pnpm admin guests add G003 --name 'Alex Lee' --seats 2 --language id --output ~/private/alex.csv
 pnpm admin guests update G003 --seats 3
+pnpm admin guests update G003 --language zh-Hant
 pnpm admin guests rotate-token G003 --confirm G003 --output ~/private/replacement.csv
 pnpm admin guests revoke G003 --confirm G003
 pnpm admin guests restore G003 --confirm G003 --output ~/private/restored.csv

@@ -5,26 +5,33 @@ import {
   guest,
   csv,
   stageFile,
-  type Guest,
+  type GuestInput,
   type Invitation
 } from "./csv.js";
 
-type Row = Guest & { revoked_at: Date | null };
+type PlannedGuest = Required<GuestInput>;
+type Row = PlannedGuest & { revoked_at: Date | null };
 type Change = {
   action: "add" | "update" | "rotate-token" | "restore" | "revoke";
-  entry: Guest;
+  entry: PlannedGuest;
   fields: string[];
 };
 export type Operation =
-  | { kind: "import"; rows: Guest[]; updateExisting: boolean }
-  | { kind: "add"; entry: Guest }
-  | { kind: "update"; reference: string; name?: string; seats?: string }
+  | { kind: "import"; rows: GuestInput[]; updateExisting: boolean }
+  | { kind: "add"; entry: GuestInput }
+  | {
+      kind: "update";
+      reference: string;
+      name?: string;
+      seats?: string;
+      language?: string;
+    }
   | { kind: "restore" | "rotate-token" | "revoke"; reference: string };
 
 export async function listGuests(db: Pool | PoolClient) {
   return (
     await db.query<Row>(
-      "select reference,name,seat_limit,revoked_at from wedding.guests order by reference"
+      "select reference,name,seat_limit,default_language,revoked_at from wedding.guests order by reference"
     )
   ).rows;
 }
@@ -61,12 +68,17 @@ function plan(
     }
     if (row.revoked_at)
       throw new AdminError("Restore the invitation before editing");
-    if (op.name === undefined && op.seats === undefined)
-      throw new AdminError("Specify --name or --seats");
+    if (
+      op.name === undefined &&
+      op.seats === undefined &&
+      op.language === undefined
+    )
+      throw new AdminError("Specify --name, --seats or --language");
     const entry = guest(
       row.reference,
       op.name ?? row.name,
-      op.seats ?? String(row.seat_limit)
+      op.seats ?? String(row.seat_limit),
+      op.language
     );
     return plan(
       existing,
@@ -77,8 +89,13 @@ function plan(
   const names = new Map(
     existing.map((r) => [r.name.toLowerCase(), r.reference])
   );
-  for (const entry of op.kind === "add" ? [op.entry] : op.rows) {
-    const row = byRef.get(entry.reference);
+  for (const input of op.kind === "add" ? [op.entry] : op.rows) {
+    const row = byRef.get(input.reference);
+    // A blank or omitted CSV language must never reset an existing invitation.
+    const entry: PlannedGuest = {
+      ...input,
+      default_language: input.default_language ?? row?.default_language ?? "en"
+    };
     const key = entry.name.toLowerCase();
     const duplicate = names.get(key);
     if (duplicate && duplicate !== entry.reference)
@@ -88,7 +105,7 @@ function plan(
       changes.push({
         action: "add",
         entry,
-        fields: ["name", "seat_limit", "token"]
+        fields: ["name", "seat_limit", "default_language", "token"]
       });
       continue;
     }
@@ -97,7 +114,7 @@ function plan(
       log("Skipped revoked " + entry.reference);
       continue;
     }
-    const fields = (["name", "seat_limit"] as const).filter(
+    const fields = (["name", "seat_limit", "default_language"] as const).filter(
       (k) => entry[k] !== row[k]
     );
     if (fields.length) {
@@ -114,7 +131,7 @@ function plan(
 
 async function apply(db: PoolClient, change: Change, links: Invitation[]) {
   const { action, entry, fields } = change;
-  const { reference, name, seat_limit } = entry;
+  const { reference, name, seat_limit, default_language } = entry;
   const issue =
     action === "add" || action === "restore" || action === "rotate-token";
   let digest: Buffer | null = null;
@@ -136,16 +153,23 @@ async function apply(db: PoolClient, change: Change, links: Invitation[]) {
   const result =
     action === "add"
       ? await db.query<{ id: string }>(
-          "insert into wedding.guests(reference,name,seat_limit,secret_token_hash) values ($1,$2,$3,$4) returning id",
-          [reference, name, seat_limit, digest]
+          "insert into wedding.guests(reference,name,seat_limit,secret_token_hash,default_language) values ($1,$2,$3,$4,$5) returning id",
+          [reference, name, seat_limit, digest, default_language]
         )
       : await db.query<{ id: string }>(
-          `update wedding.guests set name=$2,seat_limit=$3,
+          `update wedding.guests set name=$2,seat_limit=$3,default_language=$6,
        secret_token_hash=coalesce($4,secret_token_hash),
        token_rotated_at=case when $4::bytea is null then token_rotated_at else now() end,
        revoked_at=case when $5 then now() else null end, updated_at=now()
        where reference=$1 returning id`,
-          [reference, name, seat_limit, digest, action === "revoke"]
+          [
+            reference,
+            name,
+            seat_limit,
+            digest,
+            action === "revoke",
+            default_language
+          ]
         );
   await db.query(
     "insert into wedding.guest_audit(guest_id,action,changed_fields) values($1,$2,$3)",

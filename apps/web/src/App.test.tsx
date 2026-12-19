@@ -7,7 +7,7 @@ import {
   within
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAudioStore } from "./stores/useAudioStore";
 import App from "./App";
@@ -55,6 +55,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -82,11 +83,81 @@ describe("App", () => {
     await expect(container).toHaveNoAccessibilityViolations();
   });
 
+  it("applies a link hint for this visit, then honours a saved choice when reopening", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Guest",
+      seatLimit: 2,
+      defaultLanguage: "en",
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    const visit = () =>
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token?lang=id"]}>
+          <App />
+        </MemoryRouter>
+      );
+    const first = visit();
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Ketuk untuk membuka undangan"
+      })
+    );
+    await user.click(await screen.findByRole("link", { name: "RSVP" }));
+    await screen.findByRole("heading", {
+      name: "Pernikahan Adrian & Josephine"
+    });
+    expect(localStorage.getItem("wedding.language")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ganti bahasa (ID)" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "繁體中文" }));
+    first.unmount();
+    visit();
+    await screen.findByRole("button", { name: "輕觸開啟邀請函" });
+    expect(apiClient.getInvite).toHaveBeenCalledTimes(2);
+    expect(apiClient.getInvite).toHaveBeenLastCalledWith("valid-token");
+  });
+
+  it("uses each invitation's default on the cover and ignores unsupported hints", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockImplementation(async (token) => ({
+      name: "Guest",
+      seatLimit: 2,
+      defaultLanguage: token === "first" ? "id" : "zh-Hant",
+      rsvp: null,
+      wish: null,
+      character: null
+    }));
+    render(
+      <MemoryRouter initialEntries={["/i/first?lang=unknown"]}>
+        <Link to="/i/second">Next</Link>
+        <App />
+      </MemoryRouter>
+    );
+    await screen.findByRole("button", { name: "Ketuk untuk membuka undangan" });
+    await user.click(screen.getByRole("link", { name: "Next" }));
+    await screen.findByRole("button", { name: "輕觸開啟邀請函" });
+    expect(localStorage.getItem("wedding.language")).toBeNull();
+  });
+
+  it("shows the requested language even if the invitation fails to load", async () => {
+    vi.spyOn(apiClient, "getInvite").mockRejectedValue(new Error("offline"));
+    render(
+      <MemoryRouter initialEntries={["/i/missing?lang=id"]}>
+        <App />
+      </MemoryRouter>
+    );
+    await screen.findByRole("button", { name: "Ganti bahasa (ID)" });
+    expect(document.documentElement.lang).toBe("id");
+  });
+
   it("lets guests choose silence before opening and unmute from the navigation bar", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -125,6 +196,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -177,6 +249,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -232,6 +305,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -289,6 +363,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -338,6 +413,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -373,6 +449,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -412,6 +489,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -451,6 +529,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -526,6 +605,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -593,6 +673,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "No peanuts",
@@ -652,6 +733,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "No peanuts",
@@ -722,6 +804,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice",
         seatLimit: 1,
+        defaultLanguage: "en",
         rsvp: {
           isAttending: true,
           dietaryRestrictions: null,
@@ -775,6 +858,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -867,6 +951,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -959,6 +1044,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -1013,6 +1099,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -1076,6 +1163,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -1162,6 +1250,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -1188,6 +1277,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -1215,6 +1305,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null

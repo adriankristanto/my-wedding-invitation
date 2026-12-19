@@ -66,6 +66,74 @@ it("validates CSV, handles commas and BOM, and rejects duplicate references", as
   await expect(readGuests(file)).rejects.toThrow(/Duplicate/);
   expect(csv([{ name: "=1+1" }], ["name"])).toContain("'=1+1");
 });
+it("validates the optional language column and defaults new blank entries to English", async () => {
+  const file = join(dir, "input.csv");
+  const header = "reference,name,seat_limit,default_language\n";
+  await writeFile(
+    file,
+    header + "G001,Alice,1,\nG002,Budi,2,id\nG003,王先生,1,zh-Hant"
+  );
+  const rows = await readGuests(file);
+  await manage(
+    pool,
+    { kind: "import", rows, updateExisting: false },
+    { output, log }
+  );
+  expect((await listGuests(pool)).map((row) => row.default_language)).toEqual([
+    "en",
+    "id",
+    "zh-Hant"
+  ]);
+  await writeFile(file, header + "G004,Alice,1,en\nG005,Budi,2,fr");
+  await expect(readGuests(file)).rejects.toThrow(
+    /Record 3: Expected default_language/
+  );
+  await expect(
+    pool.query("update wedding.guests set default_language='fr'")
+  ).rejects.toMatchObject({ code: "23514" });
+});
+
+it("previews and audits language changes without replacing links or resetting omitted values", async () => {
+  await manage(pool, { kind: "add", entry }, { output, log });
+  const path = await invite(output);
+  const change = {
+    kind: "import" as const,
+    rows: [guest("G001", entry.name, "2", "id")],
+    updateExisting: false
+  };
+  await manage(pool, change, { dryRun: true, log });
+  expect(log).toHaveBeenCalledWith("G001 default_language en → id");
+  await expect(manage(pool, change, { log })).rejects.toThrow(
+    /update-existing/
+  );
+  expect((await request(app).get(path)).body.defaultLanguage).toBe("en");
+  await manage(pool, { ...change, updateExisting: true }, { log });
+  expect(
+    (
+      await pool.query(
+        "select changed_fields from wedding.guest_audit where action='update'"
+      )
+    ).rows
+  ).toEqual([{ changed_fields: ["default_language"] }]);
+  for (const row of [
+    guest("G001", entry.name, "3"),
+    guest("G001", "New name", "3", " ")
+  ]) {
+    await manage(
+      pool,
+      { kind: "import", rows: [row], updateExisting: true },
+      { log }
+    );
+    expect((await request(app).get(path)).body.defaultLanguage).toBe("id");
+  }
+  await manage(
+    pool,
+    { kind: "update", reference: "G001", language: "zh-Hant" },
+    { log }
+  );
+  expect((await request(app).get(path)).body.defaultLanguage).toBe("zh-Hant");
+});
+
 it("enforces Unicode and seat limits in both CLI and PostgreSQL", async () => {
   const name = "𠮷".repeat(200);
   expect(guest("G002", name, "20").name).toBe(name);

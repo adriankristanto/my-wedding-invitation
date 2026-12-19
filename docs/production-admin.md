@@ -51,7 +51,7 @@ report="attending-$(date -u +%Y%m%dT%H%M%SZ).csv"
 wedding-admin rsvps export --status attending --output "/private/$report" && echo "$report"
 ```
 
-**For your own roster**, include revoked invitations and their revocation times. This export omits RSVP status and private links.
+**For your own roster**, include language defaults, revoked invitations and their revocation times. This export omits RSVP status and private links.
 
 ```sh
 report="roster-$(date -u +%Y%m%dT%H%M%SZ).csv"
@@ -115,13 +115,19 @@ wedding-admin guests list
 **Add one invitation** using an unused reference. Download and protect the resulting link CSV.
 
 ```sh
-wedding-admin guests add GXXX --name "Alex Lee" --seats 2 --output /private/GXXX-links-01.csv
+wedding-admin guests add GXXX --name "Alex Lee" --seats 2 --language id --output /private/GXXX-links-01.csv
 ```
 
 **Correct an active invitation** with either or both options. The link and existing responses stay valid. Update the source sheet too.
 
 ```sh
 wedding-admin guests update GXXX --name "Alex Lee & Family" --seats 3
+```
+
+Change only the opening language without issuing a new link. Use `en`, `id` or `zh-Hant`. The guest's [saved preference](localisation.md#opening-language) still takes priority.
+
+```sh
+wedding-admin guests update GXXX --language id
 ```
 
 **Change access** only after checking the reference with `guests show`. Replace both occurrences of `GXXX` with the same reference and use a fresh output path.

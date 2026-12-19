@@ -54,6 +54,7 @@ describe("language selection", () => {
     expect(i18n.language).toBe("zh-Hant");
     expect(document.documentElement.lang).toBe("zh-Hant");
     expect(document.title).toBe("Adrian & Josephine 的婚禮邀請函");
+    expect(initialLanguage("?lang=id", "en")).toBe("zh-Hant");
   });
 });
 

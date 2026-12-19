@@ -1,3 +1,8 @@
+import {
+  guestLanguages,
+  isGuestLanguage,
+  type GuestLanguage
+} from "@my-wedding-invitation/shared/languages";
 import { open, link, unlink, readFile, lstat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parse } from "csv-parse/sync";
@@ -5,6 +10,7 @@ import { stringify } from "csv-stringify/sync";
 
 export class AdminError extends Error {}
 export type Guest = { reference: string; name: string; seat_limit: number };
+export type GuestInput = Guest & { default_language?: GuestLanguage };
 export type Invitation = Guest & { url: string };
 
 export function reference(value: string) {
@@ -13,7 +19,12 @@ export function reference(value: string) {
     throw new AdminError("Expected a reference such as G001");
   return ref;
 }
-export function guest(ref: string, name: string, seats: string): Guest {
+export function guest(
+  ref: string,
+  name: string,
+  seats: string,
+  language?: string
+): GuestInput {
   name = name.trim();
   if (
     !name ||
@@ -26,7 +37,14 @@ export function guest(ref: string, name: string, seats: string): Guest {
     );
   if (!/^(?:[1-9]|1[0-9]|20)$/.test(seats.trim()))
     throw new AdminError("Seat limit must be an integer from 1 to 20");
-  return { reference: reference(ref), name, seat_limit: Number(seats) };
+  const entry = { reference: reference(ref), name, seat_limit: Number(seats) };
+  const code = language?.trim();
+  if (!code) return entry;
+  if (!isGuestLanguage(code))
+    throw new AdminError(
+      "Expected default_language to be one of " + guestLanguages.join(", ")
+    );
+  return { ...entry, default_language: code };
 }
 
 export async function readGuests(path: string) {
@@ -37,18 +55,21 @@ export async function readGuests(path: string) {
   } catch {
     throw new AdminError("Malformed CSV. Check quoting and column counts");
   }
+  const header = rows.shift() ?? [];
+  const columns = ["reference", "name", "seat_limit"];
+  if (header.length === 4) columns.push("default_language");
   if (
-    JSON.stringify(rows.shift()) !==
-      JSON.stringify(["reference", "name", "seat_limit"]) ||
-    !rows.length
+    !rows.length ||
+    header.length !== columns.length ||
+    columns.some((column, index) => header[index] !== column)
   )
     throw new AdminError(
-      "Expected reference,name,seat_limit and at least one guest"
+      "Expected reference,name,seat_limit with optional default_language and at least one guest"
     );
   const seen = new Set<string>();
-  return rows.map(([ref, name, seats], i) => {
+  return rows.map(([ref, name, seats, language], i) => {
     try {
-      const entry = guest(ref!, name!, seats!);
+      const entry = guest(ref!, name!, seats!, language);
       if (seen.has(entry.reference))
         throw new AdminError("Duplicate reference " + entry.reference);
       seen.add(entry.reference);

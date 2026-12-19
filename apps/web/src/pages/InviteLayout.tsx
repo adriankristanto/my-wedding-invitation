@@ -1,5 +1,12 @@
 import { mountSound, unlock } from "../audio/sound";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState
+} from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
@@ -15,6 +22,7 @@ import {
   upsertRsvp,
   upsertWish
 } from "../api/client";
+import { applyInitialLanguage } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
 import LoadingScreen from "../components/LoadingScreen";
@@ -97,7 +105,11 @@ const prefersReducedMotion = (): boolean =>
 
 const InviteLayout = () => {
   const { token } = useParams();
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, search } = useLocation();
+  // Resolve once per invitation. Internal links can drop the query string.
+  const applyGuestLanguage = useEffectEvent((guest: GuestDto) => {
+    applyInitialLanguage(search, guest.defaultLanguage);
+  });
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
@@ -209,6 +221,7 @@ const InviteLayout = () => {
     getInvite(token)
       .then((guest) => {
         if (!isCancelled) {
+          applyGuestLanguage(guest);
           setResult({
             requestKey,
             status: "loaded",

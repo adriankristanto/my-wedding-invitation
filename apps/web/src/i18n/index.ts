@@ -1,3 +1,7 @@
+import {
+  isGuestLanguage,
+  type GuestLanguage
+} from "@my-wedding-invitation/shared/languages";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { en } from "./locales/en";
@@ -11,7 +15,7 @@ export const resources = {
   en: { translation: en },
   id: { translation: id },
   "zh-Hant": { translation: zhHant }
-} as const;
+} as const satisfies Record<GuestLanguage, { translation: unknown }>;
 export type Resources = typeof resources;
 export type Language = keyof Resources;
 
@@ -23,14 +27,23 @@ export const LANGUAGE_OPTIONS = [
 
 const storageKey = "wedding.language";
 
-export function initialLanguage(): Language {
+let temporaryChoice: Language | undefined;
+
+export function initialLanguage(
+  search = "",
+  guestDefault?: Language
+): Language {
+  if (temporaryChoice) return temporaryChoice;
   try {
     const saved = localStorage.getItem(storageKey);
-    const option = LANGUAGE_OPTIONS.find(({ code }) => code === saved);
-    if (option) return option.code;
+    if (isGuestLanguage(saved)) return saved;
   } catch {
     // Private browsing can restrict storage.
   }
+  const hint = new URLSearchParams(search).get("lang");
+  if (isGuestLanguage(hint)) return hint;
+  if (isGuestLanguage(guestDefault)) return guestDefault;
+
   const preferences = navigator.languages?.length
     ? navigator.languages
     : [navigator.language];
@@ -42,12 +55,19 @@ export function initialLanguage(): Language {
   return "en";
 }
 
+// Only a deliberate menu selection should become a device preference.
+export function applyInitialLanguage(search: string, guestDefault?: Language) {
+  const language = initialLanguage(search, guestDefault);
+  if (i18n.language !== language) void i18n.changeLanguage(language);
+}
+
 export function selectLanguage(language: Language) {
   void i18n.changeLanguage(language);
   try {
     localStorage.setItem(storageKey, language);
+    temporaryChoice = undefined;
   } catch {
-    // The selection still works for the current visit.
+    temporaryChoice = language;
   }
 }
 
@@ -58,7 +78,7 @@ i18n.on("languageChanged", (language) => {
 
 void i18n.use(initReactI18next).init({
   resources,
-  lng: initialLanguage(),
+  lng: initialLanguage(window.location.search),
   fallbackLng: "en",
   defaultNS,
   interpolation: {

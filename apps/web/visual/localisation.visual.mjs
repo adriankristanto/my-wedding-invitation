@@ -43,7 +43,7 @@ const fonts = [
   ]
 ];
 
-async function mockInvitation(page) {
+async function mockInvitation(page, defaultLanguage) {
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.hostname === "fonts.googleapis.com") {
@@ -64,7 +64,7 @@ async function mockInvitation(page) {
         path: resolve("node_modules", fonts[Number(path.split("/").pop())][3])
       });
     if (path === "/api/invites/preview-token")
-      return route.fulfill({ json: guest });
+      return route.fulfill({ json: { ...guest, defaultLanguage } });
     if (path === "/" || path.startsWith("/i/"))
       return route.fulfill({ path: "dist/index.html" });
     if (path.startsWith("/assets/") || path === "/favicon.svg")
@@ -74,16 +74,17 @@ async function mockInvitation(page) {
 }
 
 for (const [locale, language] of [
-  ["en-GB", "en"],
-  ["id-ID", "id"],
-  ["zh-TW", "zh-Hant"]
+  // Deliberately disagree with the browser to verify invitation defaults.
+  ["id-ID", "en"],
+  ["zh-TW", "id"],
+  ["en-GB", "zh-Hant"]
 ]) {
   test.describe(language, () => {
     test.use({ locale });
     for (const width of [320, 390]) {
       test(`invitation at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 740 });
-        await mockInvitation(page);
+        await mockInvitation(page, language);
         const prefix = `${language}-${width}`;
         await page.goto(origin + "/i/preview-token");
         await expect(page.locator("html")).toHaveAttribute("lang", language);
@@ -125,7 +126,7 @@ test.describe("narrow screens with enlarged text", () => {
   test.use({ locale: "id-ID", viewport: { width: 320, height: 568 } });
   for (const scale of [150, 200]) {
     test(`language controls fit at ${scale}% text size`, async ({ page }) => {
-      await mockInvitation(page);
+      await mockInvitation(page, "id");
       for (const path of [
         "/i/preview-token",
         "/i/preview-token/details",

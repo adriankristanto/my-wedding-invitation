@@ -15,6 +15,7 @@ const makeInviteContext = (): InviteOutletContext => ({
   guest: {
     name: "Alice & Bob",
     seatLimit: 2,
+    defaultLanguage: "en",
     rsvp: null,
     wish: null,
     character: null
