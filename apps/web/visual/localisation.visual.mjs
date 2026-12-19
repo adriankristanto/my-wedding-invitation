@@ -185,3 +185,45 @@ test.describe("narrow screens with enlarged text", () => {
     });
   }
 });
+
+test("tap through the classroom and remember the tutorial choice across POVs", async ({
+  page
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  // An empty guest list must not prevent the tutorial from completing.
+  await page.route("**/characters*", (route) =>
+    route.fulfill({ json: { characters: [] } })
+  );
+  const play = origin + "/i/preview-token/play?pov=";
+  await page.goto(play + "adrian");
+  const canvas = page.locator("canvas");
+  const tip = page.locator(".game-guide");
+  await expect(tip).toContainText("Tap the path");
+  // The classroom is bottom-aligned here. Tap the aisle and then the camera
+  // on the left desk using CSS pixels relative to the actual canvas.
+  await canvas.tap({ position: { x: 195, y: 453 } });
+  await expect(
+    tip.getByText("Follow the arrow to find Josephine.")
+  ).toBeVisible();
+  await expect(tip).toContainText("Tap the camera", { timeout: 18000 });
+  await canvas.tap({ position: { x: 73, y: 397 } });
+  await expect(page.getByRole("dialog")).toContainText(
+    "You have found a collectible!"
+  );
+  await page.getByRole("button", { name: "Continue", exact: true }).tap();
+  await expect(tip).toContainText("Our Memories");
+  await page.getByRole("button", { name: "Skip tutorial" }).tap();
+  const replay = page.getByRole("button", { name: "Replay tutorial" });
+  await expect(replay).toBeVisible();
+  await page.goto(play + "josephine");
+  await expect(
+    page.getByRole("heading", { name: /Josephine’s POV/ })
+  ).toBeAttached();
+  await expect(tip.getByText("Follow the arrow to find Adrian.")).toBeVisible({
+    timeout: 16000
+  });
+  await replay.tap();
+  await expect(tip).toContainText("Tap the path");
+});
