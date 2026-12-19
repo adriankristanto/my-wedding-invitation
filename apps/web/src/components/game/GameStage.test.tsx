@@ -748,6 +748,25 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(externalButton).toHaveFocus();
   });
 
+  it("lets guests skip and replay guidance without restarting the game", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage("adrian");
+    await screen.findByRole("heading", { name: /adrian’s pov/i });
+    const guide = vi.spyOn(mount.mock.results[0]!.value, "guide");
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    act(() => callbacks.onGuide?.({ active: true, step: "thread" }));
+    expect(
+      screen.getByText(/follow the red thread to find Josephine/i)
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Skip tutorial" }));
+    expect(guide).toHaveBeenCalledWith("skip");
+    act(() => callbacks.onGuide?.({ active: false, step: null }));
+    fireEvent.click(screen.getByRole("button", { name: "Replay tutorial" }));
+    expect(guide).toHaveBeenCalledWith("replay");
+    expect(mount).toHaveBeenCalledTimes(1);
+  });
+
   it("wires analog joystick movement, chapter dating gradient transitions, and interact button to GameInstance", async () => {
     vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
 
@@ -853,6 +872,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
           pause() {},
           resume() {},
           setMoveVector() {},
+          guide() {},
           triggerInteract() {},
           setMuted() {},
           destroy: destroySpy
@@ -894,6 +914,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
           pause() {},
           resume() {},
           setMoveVector() {},
+          guide() {},
           triggerInteract() {},
           setMuted() {},
           destroy() {}
@@ -951,6 +972,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
           pause() {},
           resume() {},
           setMoveVector() {},
+          guide() {},
           triggerInteract() {},
           setMuted() {},
           destroy: destroySpy

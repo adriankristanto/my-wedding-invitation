@@ -270,19 +270,27 @@ export type Encounter = {
   target: InteractionTarget;
 };
 
+// Both the partner sprite and the approach from the aisle open the same scene.
+export function tappedEncounters(encounter: Encounter) {
+  return encounter.target.kind === "proposal"
+    ? [partnerEncounter, proposalEncounter]
+    : [encounter];
+}
+
 export function nearestEncounter(
   encounters: Iterable<Encounter>,
   x: number,
-  y: number
+  y: number,
+  inset = 0
 ) {
   let nearest: Encounter | null = null;
   let best = Infinity;
   for (const candidate of encounters) {
     const dx = x - candidate.x;
-    if (Math.abs(dx) > (candidate.horizontalReach ?? candidate.radius))
+    if (Math.abs(dx) > (candidate.horizontalReach ?? candidate.radius) - inset)
       continue;
     const distance = Math.hypot(dx, y - candidate.y);
-    if (distance <= candidate.radius && distance < best) {
+    if (distance <= candidate.radius - inset && distance < best) {
       best = distance;
       nearest = candidate;
     }

@@ -1,3 +1,11 @@
+import {
+  Guide,
+  guideTargets,
+  type GuideAction,
+  type GuideState
+} from "./guide";
+import { GuideMarker } from "./GuideMarker";
+import { walkPath } from "./navigation";
 import { StoryMarkers } from "./StoryMarkers";
 import { blocksGameKeyboard } from "./keyboard";
 import { RedThreadEffect } from "./redThread/RedThreadEffect";
@@ -16,6 +24,7 @@ import {
   getLandmarks,
   landmarkDepth,
   nearestEncounter,
+  tappedEncounters,
   partner,
   partnerEncounter,
   partnerFootprint,
@@ -61,6 +70,7 @@ import {
   WORLD_PLAYABLE_BOTTOM,
   WORLD_WIDTH,
   type WorldRect,
+  type MovementInput,
   ZONE_HEIGHT,
   ZONE_COUNT,
   type ZoneId
@@ -163,6 +173,10 @@ export class WorldScene extends Phaser.Scene {
   private wasdKeys: MovementKeys | null = null;
   private analogVector: MoveVector = { x: 0, y: 0 };
   private facing: Direction = "up";
+  private readonly obstacles: WorldRect[] = [];
+  private route: MoveVector[] = [];
+  private destination?: Phaser.GameObjects.Graphics;
+  private stalled = 0;
   private stepDistance = 0;
   private currentChapter: ZoneId = 1;
   private thread?: RedThreadEffect;
@@ -170,7 +184,18 @@ export class WorldScene extends Phaser.Scene {
   private isPaused = false;
   private isMuted: boolean;
   private readonly encounters = new Map<Encounter, Phaser.GameObjects.Image>();
+  private walkingTo?: Encounter;
+  private pendingTap?: {
+    event: PointerEvent;
+    point: MoveVector;
+    target?: Encounter;
+  };
+  private loadingGuests = 0;
+  private readonly prompts = new Map<Encounter, Phaser.GameObjects.Image>();
   private nearby: Encounter | null = null;
+  private readonly guide = new Guide();
+  private guideState?: GuideState;
+  private guideMarker?: GuideMarker;
   private markers?: StoryMarkers;
   private pendingNotes: ReturnType<typeof getStoryTriggers>;
   private readonly checkCall = createCallTrigger();
@@ -261,6 +286,18 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.player, obstacles);
 
     this.addStory(obstacles);
+    this.guideMarker = new GuideMarker(this);
+    this.destination = this.add
+      .graphics()
+      .setDepth(2)
+      .lineStyle(13, 0xffffff, 0.95)
+      .strokeCircle(0, 0, 32)
+      .lineStyle(7, 0xb32b40)
+      .strokeCircle(0, 0, 32)
+      .fillStyle(0xb32b40)
+      .fillCircle(0, 0, 10)
+      .setVisible(false);
+    this.listenForTaps();
     this.thread = new RedThreadEffect(this);
 
     // Keyboard controls (Arrows + WASD; enableCapture=false so UI navigation stays intact)
@@ -328,11 +365,16 @@ export class WorldScene extends Phaser.Scene {
           Boolean(this.wasdKeys?.right.isDown))
     };
 
-    const { vx, vy, facing } = resolveMovementVector(
+    let movement = resolveMovementVector(
       input,
       PLAYER_SPEED,
       this.analogVector
     );
+    if (this.route.length) {
+      if (movement.facing) this.cancelWalk();
+      else movement = this.followRoute(delta, input);
+    }
+    const { vx, vy, facing } = movement;
     this.player.body.setVelocity(vx, vy);
 
     if (facing !== null) {
@@ -362,11 +404,13 @@ export class WorldScene extends Phaser.Scene {
       this.mountConfig.callbacks.onChapterChanged?.(nextChapter);
     }
     this.checkStory(this.player.body.center.x, this.player.body.bottom);
+    this.updateGuide(delta, travelled > 0.1);
     this.thread?.update(
       delta,
       { x: this.player.x, y: this.player.y },
       nextChapter,
-      this.nearby?.target.kind === "proposal"
+      this.nearby?.target.kind === "proposal",
+      this.guideState?.step === "thread"
     );
   }
 
@@ -508,6 +552,7 @@ export class WorldScene extends Phaser.Scene {
     obstacles: Phaser.Physics.Arcade.StaticGroup,
     rect: WorldRect
   ): void {
+    this.obstacles.push(rect);
     const zone = this.add.zone(
       rect.x + rect.width / 2,
       rect.y + rect.height / 2,
@@ -541,6 +586,7 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.killTweensOf(item);
         item.setY(encounter.y);
         this.encounters.delete(encounter);
+        if (this.walkingTo === encounter) this.cancelWalk();
         if (this.nearby === encounter) {
           this.nearby = null;
           this.mountConfig.callbacks.onInteractionChanged?.(null);
@@ -559,6 +605,7 @@ export class WorldScene extends Phaser.Scene {
     const prompt = this.add.image(x, y - 350, "prompt").setDepth(y + 1);
     this.float(prompt);
     this.proposalPrompt = prompt;
+    this.prompts.set(partnerEncounter, prompt);
     this.addObstacle(obstacles, partnerFootprint);
     this.encounters.set(partnerEncounter, partnerSprite);
     this.encounters.set(proposalEncounter, partnerSprite);
@@ -570,23 +617,36 @@ export class WorldScene extends Phaser.Scene {
       const spot = guestSpots[index];
       if (!spot) return;
       const image = new Image(142, 384);
+      this.loadingGuests++;
+      image.onerror = () => {
+        this.loadingGuests--;
+      };
       image.onload = () => {
+        this.loadingGuests--;
         const key = "guest-" + index;
         if (!this.textures.addImage(key, image)) return;
         this.addObstacle(obstacles, guestFootprint(spot));
+        // An avatar can finish loading in the middle of a walk.
+        const goal = this.route.at(-1);
+        if (goal) this.walkTo(goal, this.walkingTo);
         const avatar = this.add
           .image(spot.x, spot.y, key)
           .setOrigin(0.5, 1)
           .setDisplaySize(100, 270)
           .setDepth(spot.y);
-        this.add.image(spot.x, spot.y - 300, "speech").setDepth(spot.y + 1);
-        this.encounters.set(
-          { ...spot, radius: 164, target: { kind: "npc", index } },
-          avatar
+        const guest: Encounter = {
+          ...spot,
+          radius: 164,
+          target: { kind: "npc", index }
+        };
+        this.prompts.set(
+          guest,
+          this.add.image(spot.x, spot.y - 300, "speech").setDepth(spot.y + 1)
         );
+        this.encounters.set(guest, avatar);
       };
       const detach = () => {
-        image.onload = null;
+        image.onload = image.onerror = null;
       };
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, detach);
       this.events.once(Phaser.Scenes.Events.DESTROY, detach);
@@ -604,6 +664,96 @@ export class WorldScene extends Phaser.Scene {
       yoyo: true,
       repeat: -1
     });
+  }
+
+  public guideAction(action: GuideAction) {
+    this.guide.action(action);
+  }
+
+  private updateGuide(delta: number, moved: boolean) {
+    if (!this.player || !this.guideMarker) return;
+    const { zoom, worldView } = this.cameras.main;
+    const { center, bottom } = this.player.body;
+    const { collectible, npc } =
+      this.guideState?.active === false
+        ? {}
+        : guideTargets(
+            this.encounters.keys(),
+            this.nearby,
+            center.x,
+            bottom,
+            (candidate) => {
+              const y =
+                this.prompts.get(candidate)?.y ??
+                this.encounters.get(candidate)!.y;
+              return (
+                y >= worldView.top + 102 / zoom &&
+                y <= worldView.bottom - 126 / zoom
+              );
+            }
+          );
+    const item = collectible === "offscreen" ? undefined : collectible;
+    const guest = npc === "offscreen" ? undefined : npc;
+    const camera =
+      item?.target.kind === "collectible" && item.target.id === "camera";
+    const state = this.guide.update(delta, {
+      moved,
+      guest: guest
+        ? true
+        : npc === "offscreen" || this.loadingGuests > 0
+          ? "offscreen"
+          : false,
+      collectible: item
+        ? camera
+          ? "camera"
+          : "collectible"
+        : collectible === "offscreen"
+          ? "offscreen"
+          : null,
+      partner: this.nearby?.target.kind === "proposal"
+    });
+    if (this.guideState !== state) {
+      this.guideState = state;
+      this.mountConfig.callbacks.onGuide?.(state);
+      if (state.step === "thread") this.thread?.prompt();
+    }
+    const marker = this.guideMarker;
+    marker.clear();
+    if (state.step === "move") {
+      const compact = worldView.height * zoom < 400;
+      const y = Math.max(
+        worldView.top + (compact ? 87 : 126) / zoom,
+        this.player.y - Math.min(385, worldView.height * 0.28)
+      );
+      marker.tap(
+        WORLD_WIDTH / 2,
+        y,
+        (compact ? 13 : 18) / zoom,
+        zoom,
+        this.time.now,
+        compact
+      );
+    }
+    const target =
+      state.step === "npc"
+        ? guest
+        : state.step === "camera" || state.step === "collectible"
+          ? item
+          : state.step === "partner"
+            ? partnerEncounter
+            : undefined;
+    if (target) {
+      const prompt = this.prompts.get(target);
+      const sprite = prompt?.visible ? prompt : this.encounters.get(target);
+      if (sprite)
+        marker.tap(
+          sprite.x,
+          sprite.y,
+          Math.max(18 / zoom, sprite.displayWidth * 0.6),
+          zoom,
+          this.time.now
+        );
+    }
   }
 
   private checkStory(x: number, y: number): void {
@@ -625,6 +775,7 @@ export class WorldScene extends Phaser.Scene {
     );
     const call = this.checkCall(y);
     if (call) {
+      this.cancelWalk();
       this.mountConfig.callbacks.onInteract?.(call);
       return;
     }
@@ -632,7 +783,11 @@ export class WorldScene extends Phaser.Scene {
     this.proposalPrompt?.setVisible(
       y >= partner.y || Math.abs(x - partner.x) >= 90
     );
-    const nearest = nearestEncounter(this.encounters.keys(), x, y);
+    // Reach the selected target even if another guest is closer to the player.
+    const selected =
+      this.walkingTo &&
+      nearestEncounter(tappedEncounters(this.walkingTo), x, y);
+    const nearest = selected ?? nearestEncounter(this.encounters.keys(), x, y);
     if (nearest !== this.nearby) {
       if (
         nearest?.target.kind === "proposal" &&
@@ -647,11 +802,24 @@ export class WorldScene extends Phaser.Scene {
         nearest?.target ?? null
       );
     }
+    if (!this.route.length) this.walkingTo = undefined;
+    if (selected) {
+      this.cancelWalk();
+      this.stopPlayerMotion();
+      this.interact(selected);
+    }
   }
 
   public triggerInteract(): void {
     if (this.isPaused || !this.nearby) return;
-    this.mountConfig.callbacks.onInteract?.(this.nearby.target);
+    this.cancelWalk();
+    this.interact(this.nearby);
+  }
+
+  private interact(encounter: Encounter) {
+    const { target } = encounter;
+    if (target.kind !== "video-call") this.guide.action(target.kind);
+    this.mountConfig.callbacks.onInteract?.(target);
   }
 
   public setMoveVector(vector: MoveVector): void {
@@ -662,6 +830,9 @@ export class WorldScene extends Phaser.Scene {
     this.isPaused = paused;
     this.input?.keyboard?.resetKeys();
     if (paused) {
+      this.guideMarker?.clear();
+      this.pendingTap = undefined;
+      this.cancelWalk();
       this.analogVector = { x: 0, y: 0 };
       this.stopPlayerMotion();
     }
@@ -669,6 +840,157 @@ export class WorldScene extends Phaser.Scene {
 
   public setMuted(muted: boolean): void {
     this.isMuted = muted;
+  }
+
+  private listenForTaps() {
+    // Listen on the canvas only. HUD gestures and dialog dismissals never
+    // start a walk, even if their controls disappear during the tap.
+    const canvas = this.game.canvas;
+    const cancel = () => {
+      this.pendingTap = undefined;
+    };
+    const start = (e: PointerEvent) => {
+      cancel();
+      if (this.isPaused || !e.isPrimary || e.button !== 0) return;
+      // The camera can scroll during a press. Resolve the original world
+      // point and sprite now, but wait for a valid release before walking.
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const point = this.cameras.main.getWorldPoint(
+        ((e.clientX - rect.left) * this.scale.width) / rect.width,
+        ((e.clientY - rect.top) * this.scale.height) / rect.height
+      );
+      const mark = this.guideMarker?.centerAt(point);
+      this.pendingTap =
+        mark && this.guideState?.step === "move"
+          ? { event: e, point: mark }
+          : { event: e, point, target: this.targetAt(mark ?? point) };
+    };
+    const move = (e: PointerEvent) => {
+      const first = this.pendingTap?.event;
+      if (
+        first &&
+        (first.pointerId !== e.pointerId ||
+          Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) > 12)
+      )
+        cancel();
+    };
+    const end = (e: PointerEvent) => {
+      move(e);
+      const tap = this.pendingTap;
+      cancel();
+      if (
+        this.isPaused ||
+        !tap ||
+        (tap.target && !this.encounters.has(tap.target))
+      )
+        return;
+      this.walkTo(tap.point, tap.target);
+    };
+    const blur = () => {
+      cancel();
+      this.cancelWalk();
+    };
+    canvas.addEventListener("pointerdown", start);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", blur);
+    const detach = () => {
+      canvas.removeEventListener("pointerdown", start);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", end);
+      canvas.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", blur);
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, detach);
+    this.events.once(Phaser.Scenes.Events.DESTROY, detach);
+  }
+
+  private targetAt(point: MoveVector) {
+    // Use the displayed sprite (including float), with forgiving touch
+    // padding. Prefer the actual artwork over a neighbouring padded area.
+    const padding = 10 / this.cameras.main.zoom;
+    let hit: Encounter | undefined;
+    let best = Infinity;
+    for (const [encounter, image] of this.encounters) {
+      if (encounter === proposalEncounter) continue;
+      for (const sprite of [image, this.prompts.get(encounter)]) {
+        if (!sprite?.visible) continue;
+        const bounds = sprite.getBounds();
+        const dx = Math.max(
+          0,
+          Math.abs(point.x - bounds.centerX) - bounds.width / 2
+        );
+        const dy = Math.max(
+          0,
+          Math.abs(point.y - bounds.centerY) - bounds.height / 2
+        );
+        const gap = Math.hypot(dx, dy);
+        if (gap <= padding && gap < best) {
+          hit = encounter;
+          best = gap;
+        }
+      }
+    }
+    return hit;
+  }
+
+  private walkTo(point: MoveVector, target?: Encounter) {
+    if (!this.player) return;
+    this.cancelWalk();
+    const { center, bottom } = this.player.body;
+    const choices = target && tappedEncounters(target);
+    this.route = walkPath(
+      { x: center.x, y: bottom },
+      target ?? point,
+      this.obstacles,
+      this.physics.world.bounds.top,
+      choices ? ({ x, y }) => !!nearestEncounter(choices, x, y, 6) : undefined
+    );
+    const goal = this.route.at(-1);
+    if (goal) {
+      this.walkingTo = target;
+      this.destination?.setPosition(goal.x, goal.y).setVisible(true);
+    }
+  }
+
+  private cancelWalk() {
+    this.walkingTo = undefined;
+    this.route = [];
+    this.stalled = 0;
+    this.destination?.setVisible(false);
+  }
+
+  private followRoute(delta: number, input: MovementInput) {
+    const body = this.player!.body;
+    const idle = resolveMovementVector(input);
+    // Stop rather than walking in place if physics blocks the route.
+    this.stalled =
+      Math.hypot(body.deltaX(), body.deltaY()) < 0.1 ? this.stalled + delta : 0;
+    if (this.stalled > 400) {
+      this.cancelWalk();
+      return idle;
+    }
+    while (this.route.length) {
+      const next = this.route[0]!;
+      const x = next.x - body.center.x,
+        y = next.y - body.bottom;
+      const length = Math.hypot(x, y);
+      if (length > 4) {
+        const speed = Math.min(
+          PLAYER_SPEED,
+          (length * 1000) / Math.max(17, delta)
+        );
+        return resolveMovementVector(input, speed, {
+          x: x / length,
+          y: y / length
+        });
+      }
+      this.route.shift();
+    }
+    this.destination?.setVisible(false);
+    return idle;
   }
 
   private stopPlayerMotion(): void {

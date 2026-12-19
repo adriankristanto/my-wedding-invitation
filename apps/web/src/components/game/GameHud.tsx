@@ -1,9 +1,12 @@
+import type { GuideState } from "../../game/guide";
+import type { StoryPov } from "../../game/types";
+import { wedding } from "../../wedding";
 import { useRef } from "react";
 import { DiscoveryFlight, StoryNotice } from "./DiscoveryFeedback";
 import type { Delivery, StoryAlert } from "./useDiscoveryFeedback";
 import { useUnread, type Discovery } from "../../stores/useMemories";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CircleHelp } from "lucide-react";
 import memoriesIcon from "../../assets/game/memories.svg";
 import rsvpIcon from "../../assets/game/rsvp.svg";
 import type { InteractionTarget, MoveVector } from "../../game/types";
@@ -11,6 +14,9 @@ import { isDatingChapter } from "../../game/worldConfig";
 import VirtualJoystick from "./VirtualJoystick";
 
 type GameHudProps = {
+  guide: GuideState;
+  onToggleGuide: () => void;
+  pov: StoryPov;
   chapter: number;
   activeInteraction: InteractionTarget | null;
   onQuit: () => void;
@@ -64,6 +70,9 @@ const SpeechBubbleIcon = ({ filled }: { filled: boolean }) => (
 );
 
 const GameHud = ({
+  guide,
+  onToggleGuide,
+  pov,
   chapter,
   activeInteraction,
   onQuit,
@@ -91,6 +100,14 @@ const GameHud = ({
   const visibleNotes = story?.ids.filter((id) => unread.includes(id));
   const isDating = isDatingChapter(chapter);
   const canInteract = activeInteraction !== null;
+  const { step } = guide;
+  const highlightInteract =
+    step === "npc"
+      ? activeInteraction?.kind === "npc"
+      : step === "camera" || step === "collectible"
+        ? activeInteraction?.kind === "collectible"
+        : step === "partner" && activeInteraction?.kind === "proposal";
+  const name = pov === "adrian" ? wedding.bride.first : wedding.groom.first;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between">
@@ -115,6 +132,43 @@ const GameHud = ({
           </span>
         </button>
 
+        <button
+          type="button"
+          onClick={onToggleGuide}
+          aria-label={
+            guide.active ? t("game.guide.skipLabel") : t("game.guide.replay")
+          }
+          className="pointer-events-auto press-icon absolute top-0 right-1 flex min-h-11 min-w-11 cursor-pointer items-center justify-center"
+        >
+          <span className="rounded-full border border-white/50 bg-ink/90 px-2 py-1.5 text-xs font-bold text-white shadow-sm">
+            {guide.active ? (
+              t("game.guide.skip")
+            ) : (
+              <CircleHelp aria-hidden="true" className="size-5" />
+            )}
+          </span>
+        </button>
+        <div
+          role="status"
+          className="game-guide absolute inset-x-2 top-12 flex justify-center"
+        >
+          {step && (
+            <span className="rounded-2xl border border-white/50 bg-ink/95 px-4 py-2 text-center text-sm leading-snug font-semibold text-white shadow-lg">
+              {step === "thread" ? (
+                <>
+                  <span className="motion-reduce:hidden">
+                    {t("game.guide.thread", { name })}
+                  </span>
+                  <span className="hidden motion-reduce:inline">
+                    {t("game.guide.arrow", { name })}
+                  </span>
+                </>
+              ) : (
+                t(`game.guide.${step}`, { name })
+              )}
+            </span>
+          )}
+        </div>
         {/* Chapter Island — dark for Chapters 1–2, warm dating gradient for Chapters 3–5 */}
         <div
           data-dating={isDating ? "true" : "false"}
@@ -130,7 +184,10 @@ const GameHud = ({
       </div>
 
       {/* Bottom HUD: Analog Joystick + Our Memories / RSVP pills + Interact button */}
-      <div className="hud-controls relative flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+      <div
+        data-guide={step}
+        className="hud-controls relative flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]"
+      >
         <div
           aria-live="polite"
           className="story-anchor absolute inset-x-4 bottom-full mb-3"
@@ -197,6 +254,7 @@ const GameHud = ({
         <button
           type="button"
           aria-keyshortcuts="E"
+          data-guided={highlightInteract}
           disabled={!canInteract}
           onClick={onInteract}
           className={`press-hud pointer-events-auto flex size-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[20px] border-2 px-1 text-center shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold min-[390px]:size-24 min-[390px]:gap-1 min-[390px]:rounded-[22px] min-[390px]:px-1.5 ${

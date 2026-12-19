@@ -1,3 +1,4 @@
+import type { GuideAction, GuideState } from "./guide";
 import type { MapMemory, Memory, Note } from "./story";
 
 export type StoryPov = "adrian" | "josephine";
@@ -27,6 +28,7 @@ export type GameInstance = {
   pause(): void;
   resume(): void;
   setMoveVector(vector: MoveVector): void;
+  guide(action: GuideAction): void;
   triggerInteract(): void;
   setMuted(isMuted: boolean): void;
   destroy(): void;
@@ -42,6 +44,7 @@ export type MapNotice =
  */
 export type GameCallbacks = {
   onMapNotice?: (notice: MapNotice | null) => void;
+  onGuide?: (state: GuideState) => void;
   onReady?: () => void;
   onLoadFailed?: (reason: GameLoadError) => void;
   onFootstep?: (chapter: number) => void;

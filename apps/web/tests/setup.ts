@@ -14,6 +14,7 @@ vi.mock("../src/game/bootPhaserGame", () => ({
       pause() {},
       resume() {},
       setMoveVector() {},
+      guide() {},
       triggerInteract() {},
       setMuted() {},
       destroy() {}

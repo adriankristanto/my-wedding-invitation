@@ -232,6 +232,19 @@ export const zhHant = {
     submitError: "無法儲存您的角色，請再試一次。"
   },
   game: {
+    guide: {
+      skip: "略過",
+      skipLabel: "略過教學",
+      replay: "重看教學",
+      move: "輕點地面或拖曳搖桿就能移動。",
+      arrow: "跟著箭頭去找 {{name}}。",
+      thread: "跟著紅線去找 {{name}}。",
+      camera: "輕點相機，收藏這段回憶。",
+      collectible: "輕點發光的物品，收藏回憶。",
+      npc: "輕點對話框，看看賓客的祝福。",
+      memories: "到「我們的回憶」看看剛才的發現。",
+      partner: "輕點 {{name}} 繼續。"
+    },
     found: "已找到 {{number}}/{{total}}",
     fallbackWish: "祝你們新婚快樂！",
     discovered: "你發現了一段新回憶！",
