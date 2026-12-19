@@ -1,3 +1,4 @@
+import { walkPath } from "./navigation";
 import { StoryMarkers } from "./StoryMarkers";
 import { blocksGameKeyboard } from "./keyboard";
 import { RedThreadEffect } from "./redThread/RedThreadEffect";
@@ -61,6 +62,7 @@ import {
   WORLD_PLAYABLE_BOTTOM,
   WORLD_WIDTH,
   type WorldRect,
+  type MovementInput,
   ZONE_HEIGHT,
   ZONE_COUNT,
   type ZoneId
@@ -163,6 +165,10 @@ export class WorldScene extends Phaser.Scene {
   private wasdKeys: MovementKeys | null = null;
   private analogVector: MoveVector = { x: 0, y: 0 };
   private facing: Direction = "up";
+  private readonly obstacles: WorldRect[] = [];
+  private route: MoveVector[] = [];
+  private destination?: Phaser.GameObjects.Graphics;
+  private stalled = 0;
   private stepDistance = 0;
   private currentChapter: ZoneId = 1;
   private thread?: RedThreadEffect;
@@ -261,6 +267,17 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.player, obstacles);
 
     this.addStory(obstacles);
+    this.destination = this.add
+      .graphics()
+      .setDepth(2)
+      .lineStyle(13, 0xffffff, 0.95)
+      .strokeCircle(0, 0, 32)
+      .lineStyle(7, 0xb32b40)
+      .strokeCircle(0, 0, 32)
+      .fillStyle(0xb32b40)
+      .fillCircle(0, 0, 10)
+      .setVisible(false);
+    this.listenForTaps();
     this.thread = new RedThreadEffect(this);
 
     // Keyboard controls (Arrows + WASD; enableCapture=false so UI navigation stays intact)
@@ -328,11 +345,16 @@ export class WorldScene extends Phaser.Scene {
           Boolean(this.wasdKeys?.right.isDown))
     };
 
-    const { vx, vy, facing } = resolveMovementVector(
+    let movement = resolveMovementVector(
       input,
       PLAYER_SPEED,
       this.analogVector
     );
+    if (this.route.length) {
+      if (movement.facing) this.cancelWalk();
+      else movement = this.followRoute(delta, input);
+    }
+    const { vx, vy, facing } = movement;
     this.player.body.setVelocity(vx, vy);
 
     if (facing !== null) {
@@ -508,6 +530,7 @@ export class WorldScene extends Phaser.Scene {
     obstacles: Phaser.Physics.Arcade.StaticGroup,
     rect: WorldRect
   ): void {
+    this.obstacles.push(rect);
     const zone = this.add.zone(
       rect.x + rect.width / 2,
       rect.y + rect.height / 2,
@@ -574,6 +597,9 @@ export class WorldScene extends Phaser.Scene {
         const key = "guest-" + index;
         if (!this.textures.addImage(key, image)) return;
         this.addObstacle(obstacles, guestFootprint(spot));
+        // An avatar can finish loading in the middle of a walk.
+        const goal = this.route.at(-1);
+        if (goal) this.walkTo(goal);
         const avatar = this.add
           .image(spot.x, spot.y, key)
           .setOrigin(0.5, 1)
@@ -662,6 +688,7 @@ export class WorldScene extends Phaser.Scene {
     this.isPaused = paused;
     this.input?.keyboard?.resetKeys();
     if (paused) {
+      this.cancelWalk();
       this.analogVector = { x: 0, y: 0 };
       this.stopPlayerMotion();
     }
@@ -669,6 +696,104 @@ export class WorldScene extends Phaser.Scene {
 
   public setMuted(muted: boolean): void {
     this.isMuted = muted;
+  }
+
+  private listenForTaps() {
+    // Listen on the canvas only. HUD gestures and dialog dismissals never
+    // start a walk, even if their controls disappear during the tap.
+    const canvas = this.game.canvas;
+    let down: PointerEvent | undefined;
+    const start = (e: PointerEvent) => {
+      down = !this.isPaused && e.isPrimary && e.button === 0 ? e : undefined;
+    };
+    const cancel = () => {
+      down = undefined;
+    };
+    const end = (e: PointerEvent) => {
+      const first = down;
+      cancel();
+      if (
+        this.isPaused ||
+        !first ||
+        e.pointerId !== first.pointerId ||
+        Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) > 12
+      )
+        return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const point = this.cameras.main.getWorldPoint(
+        ((e.clientX - rect.left) * this.scale.width) / rect.width,
+        ((e.clientY - rect.top) * this.scale.height) / rect.height
+      );
+      this.walkTo(point);
+    };
+    const blur = () => {
+      cancel();
+      this.cancelWalk();
+    };
+    canvas.addEventListener("pointerdown", start);
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", blur);
+    const detach = () => {
+      canvas.removeEventListener("pointerdown", start);
+      canvas.removeEventListener("pointerup", end);
+      canvas.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", blur);
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, detach);
+    this.events.once(Phaser.Scenes.Events.DESTROY, detach);
+  }
+
+  private walkTo(point: MoveVector) {
+    if (!this.player) return;
+    this.cancelWalk();
+    const { center, bottom } = this.player.body;
+    this.route = walkPath(
+      { x: center.x, y: bottom },
+      point,
+      this.obstacles,
+      this.physics.world.bounds.top
+    );
+    const goal = this.route.at(-1);
+    if (goal) this.destination?.setPosition(goal.x, goal.y).setVisible(true);
+  }
+
+  private cancelWalk() {
+    this.route = [];
+    this.stalled = 0;
+    this.destination?.setVisible(false);
+  }
+
+  private followRoute(delta: number, input: MovementInput) {
+    const body = this.player!.body;
+    const idle = resolveMovementVector(input);
+    // Stop rather than walking in place if physics blocks the route.
+    this.stalled =
+      Math.hypot(body.deltaX(), body.deltaY()) < 0.1 ? this.stalled + delta : 0;
+    if (this.stalled > 400) {
+      this.cancelWalk();
+      return idle;
+    }
+    while (this.route.length) {
+      const next = this.route[0]!;
+      const x = next.x - body.center.x,
+        y = next.y - body.bottom;
+      const length = Math.hypot(x, y);
+      if (length > 4) {
+        const speed = Math.min(
+          PLAYER_SPEED,
+          (length * 1000) / Math.max(17, delta)
+        );
+        return resolveMovementVector(input, speed, {
+          x: x / length,
+          y: y / length
+        });
+      }
+      this.route.shift();
+    }
+    this.cancelWalk();
+    return idle;
   }
 
   private stopPlayerMotion(): void {

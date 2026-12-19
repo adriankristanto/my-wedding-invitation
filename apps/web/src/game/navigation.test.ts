@@ -1,0 +1,49 @@
+import { describe, it, expect } from "vitest";
+import { walkPath, clearSegment } from "./navigation";
+import { getWorldLayout, WORLD_PLAYABLE_BOTTOM } from "./worldConfig";
+import { guestSlots, guestFootprint, partnerFootprint } from "./story";
+
+describe("walking to a tap", () => {
+  const start = { x: 540, y: 9000 };
+  it("walks directly across open ground and respects the loaded bounds", () => {
+    expect(walkPath(start, { x: 420, y: 100 }, [], 8000)).toEqual([
+      { x: 420, y: 8040 }
+    ]);
+    expect(walkPath(start, { x: 540, y: 9600 }, [], 0)).toEqual([
+      { x: 540, y: WORLD_PLAYABLE_BOTTOM }
+    ]);
+  });
+  it("chooses reachable ground when the tapped spot is inside furniture", () => {
+    const obstacles = [{ x: 400, y: 8500, width: 300, height: 200 }];
+    const route = walkPath(start, { x: 540, y: 8670 }, obstacles, 0);
+    expect(route.at(-1)?.y).toBe(8760);
+    expect(clearSegment(start, route.at(-1)!, obstacles)).toBe(true);
+  });
+  it.each(["adrian", "josephine"] as const)(
+    "routes through every doorway for %s",
+    (pov) => {
+      const obstacles = [
+        ...getWorldLayout(pov).colliders,
+        ...guestSlots.flat().map(guestFootprint),
+        partnerFootprint
+      ];
+      for (const y of [9000, 7100, 5300, 3400]) {
+        const goal = { x: 540, y: y - 1900 };
+        const route = walkPath({ x: 540, y }, goal, obstacles, 0);
+        expect(route.at(-1)).toEqual(goal);
+      }
+    }
+  );
+  it("turns around an obstacle without cutting its corners, even from contact", () => {
+    const obstacles = [{ x: 400, y: 8500, width: 300, height: 200 }];
+    const from = { x: 540, y: 8740 },
+      goal = { x: 540, y: 8400 };
+    const route = walkPath(from, goal, obstacles, 0);
+    expect(route.at(-1)).toEqual(goal);
+    let prev = from;
+    for (const p of route) {
+      expect(clearSegment(prev, p, obstacles)).toBe(true);
+      prev = p;
+    }
+  });
+});
