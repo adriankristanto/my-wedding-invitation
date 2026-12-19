@@ -1,7 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { walkPath, clearSegment } from "./navigation";
 import { getWorldLayout, WORLD_PLAYABLE_BOTTOM } from "./worldConfig";
-import { guestSlots, guestFootprint, partnerFootprint } from "./story";
+import {
+  guestSlots,
+  guestFootprint,
+  partnerFootprint,
+  getLandmarks,
+  collectibleEncounter,
+  partnerEncounter,
+  tappedEncounters,
+  nearestEncounter
+} from "./story";
 
 describe("walking to a tap", () => {
   const start = { x: 540, y: 9000 };
@@ -47,3 +56,44 @@ describe("walking to a tap", () => {
     }
   });
 });
+
+it.each(["adrian", "josephine"] as const)(
+  "can approach every tap target with all guest slots occupied for %s",
+  (pov) => {
+    const obstacles = [
+      ...getWorldLayout(pov).colliders,
+      ...guestSlots.flat().map(guestFootprint),
+      partnerFootprint
+    ];
+    const guests = guestSlots.flat().map((spot, index) => ({
+      ...spot,
+      radius: 164,
+      target: { kind: "npc" as const, index }
+    }));
+    for (const target of [
+      ...getLandmarks(pov).map(collectibleEncounter),
+      ...guests,
+      partnerEncounter
+    ]) {
+      const choices = tappedEncounters(target);
+      const start = { x: 540, y: Math.min(target.y + 620, 9230) };
+      const path = walkPath(
+        start,
+        target,
+        obstacles,
+        0,
+        ({ x, y }) => !!nearestEncounter(choices, x, y, 6)
+      );
+      const end = path.at(-1);
+      expect(end, JSON.stringify(target)).toBeDefined();
+      expect(nearestEncounter(choices, end!.x, end!.y)?.target).toEqual(
+        target.target
+      );
+      let prev = start;
+      for (const p of path) {
+        expect(clearSegment(prev, p, obstacles)).toBe(true);
+        prev = p;
+      }
+    }
+  }
+);

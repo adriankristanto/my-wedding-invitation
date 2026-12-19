@@ -17,6 +17,7 @@ import {
   getLandmarks,
   landmarkDepth,
   nearestEncounter,
+  tappedEncounters,
   partner,
   partnerEncounter,
   partnerFootprint,
@@ -176,6 +177,8 @@ export class WorldScene extends Phaser.Scene {
   private isPaused = false;
   private isMuted: boolean;
   private readonly encounters = new Map<Encounter, Phaser.GameObjects.Image>();
+  private walkingTo?: Encounter;
+  private readonly prompts = new Map<Encounter, Phaser.GameObjects.Image>();
   private nearby: Encounter | null = null;
   private markers?: StoryMarkers;
   private pendingNotes: ReturnType<typeof getStoryTriggers>;
@@ -564,6 +567,7 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.killTweensOf(item);
         item.setY(encounter.y);
         this.encounters.delete(encounter);
+        if (this.walkingTo === encounter) this.cancelWalk();
         if (this.nearby === encounter) {
           this.nearby = null;
           this.mountConfig.callbacks.onInteractionChanged?.(null);
@@ -582,6 +586,7 @@ export class WorldScene extends Phaser.Scene {
     const prompt = this.add.image(x, y - 350, "prompt").setDepth(y + 1);
     this.float(prompt);
     this.proposalPrompt = prompt;
+    this.prompts.set(partnerEncounter, prompt);
     this.addObstacle(obstacles, partnerFootprint);
     this.encounters.set(partnerEncounter, partnerSprite);
     this.encounters.set(proposalEncounter, partnerSprite);
@@ -599,17 +604,22 @@ export class WorldScene extends Phaser.Scene {
         this.addObstacle(obstacles, guestFootprint(spot));
         // An avatar can finish loading in the middle of a walk.
         const goal = this.route.at(-1);
-        if (goal) this.walkTo(goal);
+        if (goal) this.walkTo(goal, this.walkingTo);
         const avatar = this.add
           .image(spot.x, spot.y, key)
           .setOrigin(0.5, 1)
           .setDisplaySize(100, 270)
           .setDepth(spot.y);
-        this.add.image(spot.x, spot.y - 300, "speech").setDepth(spot.y + 1);
-        this.encounters.set(
-          { ...spot, radius: 164, target: { kind: "npc", index } },
-          avatar
+        const guest: Encounter = {
+          ...spot,
+          radius: 164,
+          target: { kind: "npc", index }
+        };
+        this.prompts.set(
+          guest,
+          this.add.image(spot.x, spot.y - 300, "speech").setDepth(spot.y + 1)
         );
+        this.encounters.set(guest, avatar);
       };
       const detach = () => {
         image.onload = null;
@@ -651,6 +661,7 @@ export class WorldScene extends Phaser.Scene {
     );
     const call = this.checkCall(y);
     if (call) {
+      this.cancelWalk();
       this.mountConfig.callbacks.onInteract?.(call);
       return;
     }
@@ -658,7 +669,11 @@ export class WorldScene extends Phaser.Scene {
     this.proposalPrompt?.setVisible(
       y >= partner.y || Math.abs(x - partner.x) >= 90
     );
-    const nearest = nearestEncounter(this.encounters.keys(), x, y);
+    // Reach the selected target even if another guest is closer to the player.
+    const selected =
+      this.walkingTo &&
+      nearestEncounter(tappedEncounters(this.walkingTo), x, y);
+    const nearest = selected ?? nearestEncounter(this.encounters.keys(), x, y);
     if (nearest !== this.nearby) {
       if (
         nearest?.target.kind === "proposal" &&
@@ -673,10 +688,17 @@ export class WorldScene extends Phaser.Scene {
         nearest?.target ?? null
       );
     }
+    if (!this.route.length) this.walkingTo = undefined;
+    if (selected) {
+      this.cancelWalk();
+      this.stopPlayerMotion();
+      this.mountConfig.callbacks.onInteract?.(selected.target);
+    }
   }
 
   public triggerInteract(): void {
     if (this.isPaused || !this.nearby) return;
+    this.cancelWalk();
     this.mountConfig.callbacks.onInteract?.(this.nearby.target);
   }
 
@@ -725,7 +747,7 @@ export class WorldScene extends Phaser.Scene {
         ((e.clientX - rect.left) * this.scale.width) / rect.width,
         ((e.clientY - rect.top) * this.scale.height) / rect.height
       );
-      this.walkTo(point);
+      this.walkTo(point, this.targetAt(point));
     };
     const blur = () => {
       cancel();
@@ -745,21 +767,56 @@ export class WorldScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, detach);
   }
 
-  private walkTo(point: MoveVector) {
+  private targetAt(point: MoveVector) {
+    // Use the displayed sprite (including float), with forgiving touch
+    // padding. Prefer the actual artwork over a neighbouring padded area.
+    const padding = 10 / this.cameras.main.zoom;
+    let hit: Encounter | undefined;
+    let best = Infinity;
+    for (const [encounter, image] of this.encounters) {
+      if (encounter === proposalEncounter) continue;
+      for (const sprite of [image, this.prompts.get(encounter)]) {
+        if (!sprite?.visible) continue;
+        const bounds = sprite.getBounds();
+        const dx = Math.max(
+          0,
+          Math.abs(point.x - bounds.centerX) - bounds.width / 2
+        );
+        const dy = Math.max(
+          0,
+          Math.abs(point.y - bounds.centerY) - bounds.height / 2
+        );
+        const gap = Math.hypot(dx, dy);
+        if (gap <= padding && gap < best) {
+          hit = encounter;
+          best = gap;
+        }
+      }
+    }
+    return hit;
+  }
+
+  private walkTo(point: MoveVector, target?: Encounter) {
     if (!this.player) return;
     this.cancelWalk();
     const { center, bottom } = this.player.body;
+    const choices = target && tappedEncounters(target);
     this.route = walkPath(
       { x: center.x, y: bottom },
-      point,
+      target ?? point,
       this.obstacles,
-      this.physics.world.bounds.top
+      this.physics.world.bounds.top,
+      choices ? ({ x, y }) => !!nearestEncounter(choices, x, y, 6) : undefined
     );
     const goal = this.route.at(-1);
-    if (goal) this.destination?.setPosition(goal.x, goal.y).setVisible(true);
+    if (goal) {
+      this.walkingTo = target;
+      this.destination?.setPosition(goal.x, goal.y).setVisible(true);
+    }
   }
 
   private cancelWalk() {
+    this.walkingTo = undefined;
     this.route = [];
     this.stalled = 0;
     this.destination?.setVisible(false);
@@ -792,7 +849,7 @@ export class WorldScene extends Phaser.Scene {
       }
       this.route.shift();
     }
-    this.cancelWalk();
+    this.destination?.setVisible(false);
     return idle;
   }
 

@@ -59,14 +59,17 @@ export function walkPath(
   start: Point,
   tap: Point,
   obstacles: readonly WorldRect[],
-  top: number
+  top: number,
+  inReach?: (point: Point) => boolean
 ): Point[] {
   const minY = top + PLAYER_HITBOX_HEIGHT;
   const goal = {
     x: Math.max(half, Math.min(WORLD_WIDTH - half, tap.x)),
     y: Math.max(minY, Math.min(WORLD_PLAYABLE_BOTTOM, tap.y))
   };
-  if (clearSegment(start, goal, obstacles, clearance)) return [goal];
+  if (inReach?.(start)) return [start];
+  if (!inReach && clearSegment(start, goal, obstacles, clearance))
+    return [goal];
   const cols = WORLD_WIDTH / step;
   const y0 =
     Math.ceil(Math.max(minY, Math.min(start.y, goal.y) - 640) / step) * step;
@@ -130,10 +133,15 @@ export function walkPath(
       if (distance(p, start) < step * 3 && clearSegment(start, p, obstacles))
         visit(index, distance(p, start), -1);
     }
-  while (open.size && closest > step * 0.72) {
+  let arrival = -1;
+  while (open.size && (inReach || closest > step * 0.72)) {
     let current = -1;
     for (const index of open)
       if (current < 0 || scores[index]! < scores[current]!) current = index;
+    if (inReach?.(point(current))) {
+      arrival = current;
+      break;
+    }
     open.delete(current);
     for (const next of [
       current - 1,
@@ -145,9 +153,10 @@ export function walkPath(
         visit(next, costs[current]! + step, current);
     }
   }
+  if (inReach) best = arrival;
   if (best < 0) return [];
   const path: Point[] = [];
-  if (clearSegment(point(best), goal, obstacles)) path.push(goal);
+  if (!inReach && clearSegment(point(best), goal, obstacles)) path.push(goal);
   for (let i = best; i >= 0; i = parent[i]!) path.push(point(i));
   // Straighten grid steps into natural diagonals, leaving room to turn.
   const route: Point[] = [];
