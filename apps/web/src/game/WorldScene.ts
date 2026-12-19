@@ -1,3 +1,5 @@
+import { Guide, type GuideAction, type GuideState } from "./guide";
+import { GuideMarker } from "./GuideMarker";
 import { walkPath } from "./navigation";
 import { StoryMarkers } from "./StoryMarkers";
 import { blocksGameKeyboard } from "./keyboard";
@@ -180,6 +182,9 @@ export class WorldScene extends Phaser.Scene {
   private walkingTo?: Encounter;
   private readonly prompts = new Map<Encounter, Phaser.GameObjects.Image>();
   private nearby: Encounter | null = null;
+  private readonly guide = new Guide();
+  private guideState?: GuideState;
+  private guideMarker?: GuideMarker;
   private markers?: StoryMarkers;
   private pendingNotes: ReturnType<typeof getStoryTriggers>;
   private readonly checkCall = createCallTrigger();
@@ -270,6 +275,7 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.player, obstacles);
 
     this.addStory(obstacles);
+    this.guideMarker = new GuideMarker(this);
     this.destination = this.add
       .graphics()
       .setDepth(2)
@@ -387,11 +393,13 @@ export class WorldScene extends Phaser.Scene {
       this.mountConfig.callbacks.onChapterChanged?.(nextChapter);
     }
     this.checkStory(this.player.body.center.x, this.player.body.bottom);
+    this.updateGuide(delta, travelled > 0.1);
     this.thread?.update(
       delta,
       { x: this.player.x, y: this.player.y },
       nextChapter,
-      this.nearby?.target.kind === "proposal"
+      this.nearby?.target.kind === "proposal",
+      this.guideState?.step === "thread"
     );
   }
 
@@ -642,6 +650,89 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  public guideAction(action: GuideAction) {
+    this.guide.action(action);
+  }
+
+  private updateGuide(delta: number, moved: boolean) {
+    if (!this.player || !this.guideMarker) return;
+    const { zoom, worldView } = this.cameras.main;
+    let item: Encounter | undefined;
+    let guest: Encounter | undefined;
+    if (this.guideState?.active !== false) {
+      for (const [candidate, sprite] of this.encounters) {
+        const y = this.prompts.get(candidate)?.y ?? sprite.y;
+        if (y < worldView.top + 102 / zoom || y > worldView.bottom - 126 / zoom)
+          continue;
+        if (
+          candidate.target.kind === "collectible" &&
+          (!item || candidate.y > item.y)
+        )
+          item = candidate;
+        if (
+          candidate.target.kind === "npc" &&
+          (!guest ||
+            Math.abs(candidate.y - this.player.y) <
+              Math.abs(guest.y - this.player.y))
+        )
+          guest = candidate;
+      }
+    }
+    const state = this.guide.update(delta, {
+      moved,
+      guest: !!guest,
+      collectible:
+        item?.target.kind === "collectible"
+          ? item.target.id === "camera"
+            ? "camera"
+            : "collectible"
+          : null,
+      partner: this.nearby?.target.kind === "proposal"
+    });
+    if (this.guideState !== state) {
+      this.guideState = state;
+      this.mountConfig.callbacks.onGuide?.(state);
+      if (state.step === "thread") this.thread?.prompt();
+    }
+    const marker = this.guideMarker;
+    marker.clear();
+    if (state.step === "move") {
+      const compact = worldView.height * zoom < 400;
+      const y = Math.max(
+        worldView.top + (compact ? 87 : 126) / zoom,
+        this.player.y - Math.min(385, worldView.height * 0.28)
+      );
+      marker.tap(
+        WORLD_WIDTH / 2,
+        y,
+        (compact ? 13 : 18) / zoom,
+        zoom,
+        this.time.now,
+        compact
+      );
+    }
+    const target =
+      state.step === "npc"
+        ? guest
+        : state.step === "camera" || state.step === "collectible"
+          ? item
+          : state.step === "partner"
+            ? partnerEncounter
+            : undefined;
+    if (target) {
+      const prompt = this.prompts.get(target);
+      const sprite = prompt?.visible ? prompt : this.encounters.get(target);
+      if (sprite)
+        marker.tap(
+          sprite.x,
+          sprite.y,
+          Math.max(18 / zoom, sprite.displayWidth * 0.6),
+          zoom,
+          this.time.now
+        );
+    }
+  }
+
   private checkStory(x: number, y: number): void {
     for (let i = this.pendingNotes.length - 1; i >= 0; i--) {
       const trigger = this.pendingNotes[i];
@@ -692,14 +783,20 @@ export class WorldScene extends Phaser.Scene {
     if (selected) {
       this.cancelWalk();
       this.stopPlayerMotion();
-      this.mountConfig.callbacks.onInteract?.(selected.target);
+      this.interact(selected);
     }
   }
 
   public triggerInteract(): void {
     if (this.isPaused || !this.nearby) return;
     this.cancelWalk();
-    this.mountConfig.callbacks.onInteract?.(this.nearby.target);
+    this.interact(this.nearby);
+  }
+
+  private interact(encounter: Encounter) {
+    const { target } = encounter;
+    if (target.kind !== "video-call") this.guide.action(target.kind);
+    this.mountConfig.callbacks.onInteract?.(target);
   }
 
   public setMoveVector(vector: MoveVector): void {
@@ -708,6 +805,7 @@ export class WorldScene extends Phaser.Scene {
 
   public setPaused(paused: boolean): void {
     this.isPaused = paused;
+    if (paused) this.guideMarker?.clear();
     this.input?.keyboard?.resetKeys();
     if (paused) {
       this.cancelWalk();
@@ -747,7 +845,9 @@ export class WorldScene extends Phaser.Scene {
         ((e.clientX - rect.left) * this.scale.width) / rect.width,
         ((e.clientY - rect.top) * this.scale.height) / rect.height
       );
-      this.walkTo(point, this.targetAt(point));
+      const mark = this.guideMarker?.centerAt(point);
+      if (mark && this.guideState?.step === "move") this.walkTo(mark);
+      else this.walkTo(point, this.targetAt(mark ?? point));
     };
     const blur = () => {
       cancel();

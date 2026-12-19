@@ -140,6 +140,9 @@ export const mountGame = (
       pendingMoveVector = vector;
       activeInstance?.setMoveVector(vector);
     },
+    guide(action) {
+      activeInstance?.guide(action);
+    },
     triggerInteract() {
       activeInstance?.triggerInteract();
     },

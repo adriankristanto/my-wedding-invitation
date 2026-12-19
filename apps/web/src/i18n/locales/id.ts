@@ -245,6 +245,19 @@ export const id = {
     submitError: "Avatar Anda belum bisa disimpan. Silakan coba lagi."
   },
   game: {
+    guide: {
+      skip: "Lewati",
+      skipLabel: "Lewati panduan",
+      replay: "Ulangi panduan",
+      move: "Ketuk jalan atau geser joystick untuk berjalan.",
+      arrow: "Ikuti arah panah untuk menemui {{name}}.",
+      thread: "Ikuti benang merah untuk menemui {{name}}.",
+      camera: "Ketuk kamera untuk mengumpulkan kenangan.",
+      collectible: "Ketuk benda yang bersinar untuk mengumpulkan kenangan.",
+      npc: "Ketuk balon percakapan untuk membaca ucapan tamu.",
+      memories: "Buka Kenangan untuk melihat yang sudah kamu temukan.",
+      partner: "Ketuk {{name}} untuk melanjutkan."
+    },
     found: "Ditemukan {{number}}/{{total}}",
     fallbackWish: "Selamat menempuh hidup baru!",
     discovered: "Kamu menemukan kenangan baru!",

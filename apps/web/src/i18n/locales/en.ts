@@ -244,6 +244,19 @@ export const en = {
     submitError: "We couldn't save your avatar right now. Please try again."
   },
   game: {
+    guide: {
+      skip: "Skip",
+      skipLabel: "Skip tutorial",
+      replay: "Replay tutorial",
+      move: "Tap the path to walk, or drag the joystick.",
+      arrow: "Follow the arrow to find {{name}}.",
+      thread: "Follow the red thread to find {{name}}.",
+      camera: "Tap the camera to collect a memory.",
+      collectible: "Tap the glowing item to collect a memory.",
+      npc: "Tap a speech bubble to read a guest’s wish.",
+      memories: "Find your discoveries in Our Memories.",
+      partner: "Tap {{name}} to continue."
+    },
     found: "Found {{number}}/{{total}}",
     fallbackWish: "Congratulations!",
     discovered: "You have found a collectible!",

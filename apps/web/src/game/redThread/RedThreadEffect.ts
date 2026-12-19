@@ -33,7 +33,17 @@ export class RedThreadEffect {
     this.graphics = scene.add.graphics().setDepth(floorDepth);
   }
 
-  update(delta: number, origin: Point, chapter: ZoneId, meeting: boolean) {
+  prompt() {
+    if (!this.finale) this.heartbeat.reset();
+  }
+
+  update(
+    delta: number,
+    origin: Point,
+    chapter: ZoneId,
+    meeting: boolean,
+    guiding = false
+  ) {
     this.graphics.clear();
     if (meeting) {
       // Pass behind the portrait when approaching from above the partner.
@@ -61,9 +71,9 @@ export class RedThreadEffect {
     );
     if (this.reduced.matches) {
       const latest = beats.at(-1);
-      if (!latest || latest.age > 1400) return;
+      if (!guiding && (!latest || latest.age > 1400)) return;
       // A short stationary cue, without a moving trail or a flash.
-      const alpha = Math.sin((Math.PI * latest.age) / 1400);
+      const alpha = guiding ? 1 : Math.sin((Math.PI * latest!.age) / 1400);
       const triangle = directionCue(origin, chapter);
       this.graphics
         .lineStyle(4, 0xffffff, 0.85 * alpha)

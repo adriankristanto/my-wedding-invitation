@@ -1,3 +1,4 @@
+import type { GuideState } from "../../game/guide";
 import { cue, dialogue, footstep, soundtrack } from "../../audio/sound";
 import {
   useCallback,
@@ -68,6 +69,7 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
   const [mountAttempt, setMountAttempt] = useState(0);
   const [engineState, setEngineState] = useState<EngineLoadState | null>(null);
   const [mapNotice, setMapNotice] = useState<MapNotice | null>(null);
+  const [guide, setGuide] = useState<GuideState>({ active: false, step: null });
   const [chapter, setChapter] = useState(1);
   const [activeInteraction, setActiveInteraction] =
     useState<InteractionTarget | null>(null);
@@ -172,6 +174,9 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
       watchDiscoveries,
       isMuted: isMutedRef.current,
       callbacks: {
+        onGuide: (state) => {
+          if (isActive) setGuide(state);
+        },
         onReady: () => {
           if (isActive) {
             setEngineState({ key: currentMountKey, status: "ready" });
@@ -258,8 +263,15 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
     return () => window.removeEventListener("keydown", interact);
   }, [isEngineReady, overlay]);
 
+  const guideCovered = !!(overlay || mapNotice || story || deliveries.length);
+  useLayoutEffect(() => {
+    if (isEngineReady)
+      gameRef.current?.guide(guideCovered ? "covered" : "uncovered");
+  }, [isEngineReady, guideCovered]);
+
   const close = () => setOverlay(null);
   const openMemories = (initial?: Discovery) => {
+    gameRef.current?.guide("memories");
     cue("book");
     clearFeedback();
     setOverlay({ kind: "memories", initial });
@@ -386,6 +398,11 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
           </h1>
 
           <GameHud
+            guide={guideCovered ? { active: guide.active, step: null } : guide}
+            onToggleGuide={() =>
+              gameRef.current?.guide(guide.active ? "skip" : "replay")
+            }
+            pov={pov}
             chapter={chapter}
             activeInteraction={activeInteraction}
             paused={paused}

@@ -206,3 +206,21 @@
     line-height: 1.25;
   }
 }
+
+.hud-controls[data-guide="move"] > [role="group"],
+.hud-controls[data-guide="memories"] div > .press-hud:first-of-type,
+.hud-controls [data-guided="true"] {
+  outline: 3px solid #b92e44;
+  box-shadow:
+    0 0 0 6px #fff,
+    0 0 18px 7px #ffb070;
+}
+@media (max-height: 450px) {
+  .game-guide {
+    top: 2.6rem;
+  }
+  .game-guide span {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+  }
+}

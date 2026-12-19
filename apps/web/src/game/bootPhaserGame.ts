@@ -51,6 +51,9 @@ export const bootPhaserGame = (
     setMoveVector(vector: MoveVector) {
       getScene()?.setMoveVector(vector);
     },
+    guide(action) {
+      getScene()?.guideAction(action);
+    },
     triggerInteract() {
       getScene()?.triggerInteract();
     },
