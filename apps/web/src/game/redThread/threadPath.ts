@@ -198,13 +198,14 @@ export function tracePath(start: Point, route: ReturnType<typeof createRoute>) {
 export function meetingPath(start: Point) {
   const curve = sampler(start);
   const clearance = start.y - PLAYER_DISPLAY_HEIGHT / 2 - partner.y;
-  // The loops extend 40 units either side of their centre at full size.
-  // Leave a little breathing room above the player and below the partner.
-  const scale = Math.min(1, Math.max(0, clearance) / 100);
+  // The loops extend up to 40 units above and below the centre. Leave
+  // space at both ends while keeping the two lobes broad at close range.
+  const scaleY = Math.min(1, Math.max(0, clearance) / 100);
+  const scaleX = Math.min(1, Math.max(0, clearance) / 80);
   const centerX = (start.x + destination.x) / 2;
   const centerY = partner.y + clearance / 2;
   function local(x: number, y: number): Point {
-    return { x: centerX + x * scale, y: centerY + y * scale };
+    return { x: centerX + x * scaleX, y: centerY + y * scaleY };
   }
   const { cubic } = curve;
   // Shared tangents carry the strand through each turn. Keep the right

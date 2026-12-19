@@ -105,8 +105,10 @@ export function collectibleEncounter({
 export const partner = { x: 540, y: 800 };
 export const proposalEncounter: Encounter = {
   x: partner.x,
-  y: partner.y + 335,
-  radius: 120,
+  y: partner.y + 310,
+  // Keep the prompt available from the same approach distance, clear of the bouquet.
+  radius: 145,
+  horizontalReach: 120,
   target: { kind: "proposal" }
 };
 // Arcade world bounds stop the top edge of the shoe hitbox.

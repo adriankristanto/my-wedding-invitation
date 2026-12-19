@@ -230,8 +230,7 @@ const sharedProps: readonly WorldPropSpec[] = [
 
   // Zone 3 — Park & Parking (Monas, cars + lamppost, museum, ramen & natto)
   prop(3, "z3-monas", 519, 179, 174, 262),
-  prop(3, "z3-slot-1", 27, 277, 202, 110),
-  prop(3, "z3-slot-2", 27, 407, 202, 110),
+  // All six bay markings are baked into the floor, including those under cars.
   prop(3, "z3-car-blue-1", 27, 537, 202, 110),
   prop(3, "z3-car-orange-lamp", 27, 667, 202, 224),
   prop(3, "z3-museum-table", 511, 723, 166, 188),

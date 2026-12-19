@@ -111,7 +111,8 @@ describe("red thread", () => {
     ).toBe(true);
   });
 
-  it.each([-proposalEncounter.radius, 0, proposalEncounter.radius])(
+  const reach = proposalEncounter.horizontalReach ?? proposalEncounter.radius;
+  it.each([-reach, 0, reach])(
     "fits both loops between the sprites at the closest approach (offset %i)",
     (offset) => {
       const shoes = getPlayerWorldFootprint(0, 0);
@@ -121,16 +122,21 @@ describe("red thread", () => {
       };
       const head = start.y - PLAYER_DISPLAY_HEIGHT / 2;
       const { samples } = meetingPath(start);
-      const middle = (start.x + destination.x) / 2;
-      // Only measure the outer loops, excluding the diagonal leads to each heart.
-      const left = samples.filter((p) => p.x < middle - 70);
-      const right = samples.filter((p) => p.x > middle + 70);
-      expect(left.length).toBeGreaterThan(0);
-      expect(right.length).toBeGreaterThan(0);
-      for (const point of [...left, ...right]) {
-        expect(point.y).toBeGreaterThan(partner.y);
-        expect(point.y).toBeLessThan(head);
-      }
+      // The top and bottom turns of each loop must stay clear of both sprites.
+      const turns = samples.filter((p, i) => {
+        const prev = samples[i - 1];
+        const next = samples[i + 1];
+        return prev && next && (p.y - prev.y) * (next.y - p.y) < 0;
+      });
+      expect(turns).toHaveLength(4);
+      const ys = turns.map((p) => p.y);
+      expect(Math.min(...ys)).toBeGreaterThan(partner.y);
+      expect(Math.max(...ys)).toBeLessThan(head);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(39, 0);
+      const xs = samples
+        .filter((p) => p.y > partner.y && p.y < head)
+        .map((p) => p.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(135, 0);
       expect(samples.at(-1)).toMatchObject(destination);
     }
   );
