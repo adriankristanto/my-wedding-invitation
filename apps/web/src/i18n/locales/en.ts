@@ -1,5 +1,6 @@
 import { storyNotes } from "./storyNotes";
 export const en = {
+  pageTitle: "Adrian & Josephine's Wedding Invitation",
   skipToContent: "Skip to main content",
   nav: {
     homeLinkLabel: "Back to invitation home",
@@ -11,14 +12,14 @@ export const en = {
     open: "Tap to open invitation",
     withMusic: "Opens with music",
     muted: "Opens muted",
-    mute: "Tap to mute",
-    unmute: "Tap to unmute",
     status: "Loading your invitation..."
   },
   hero: {
-    greeting: "Dear our friend,",
+    photoAlt: "Adrian and Josephine embracing on the beach at sunset",
+    shortcuts: "Invitation shortcuts",
+    greeting: "Dear",
     welcomeBody:
-      "We are so overjoyed to invite you to share in our happiness as we tie the knot, celebrate our love, and begin an exciting new chapter together for forever",
+      "We’re getting married! We’d love to have you with us as we promise to spend our lives together. It would mean so much to celebrate with you.",
     playCta: "Play our story",
     rsvpCta: "RSVP",
     myRsvpCta: "My RSVP & Wishes",
@@ -42,6 +43,12 @@ export const en = {
     retry: "Try again"
   },
   details: {
+    schedule: "Wedding schedule",
+    gallery: "Engagement photo gallery",
+    countdownLabel: "Countdown to wedding day",
+    sunsetAlt: "Adrian and Josephine embracing at sunset",
+    calendarDescription:
+      "Holy Matrimony at Palimanan Chapel (16:00 WIB) followed by Wedding Reception at Palimanan Ballroom (18:00 WIB). Google Maps Link: {{url}}",
     eyebrow: "You are invited to",
     title: "The Wedding of Adrian & Josephine",
     groomLabel: "The Groom",
@@ -52,6 +59,11 @@ export const en = {
     brideParents:
       "The beloved daughter of Mr. Iwandradi Lookman & Mrs. Wiwi Niarti",
     story: {
+      photo1Alt:
+        "Adrian and Josephine standing hand in hand beneath a waterfall",
+      photo2Alt: "Adrian and Josephine smiling forehead to forehead",
+      photo3Alt: "Adrian and Josephine's hands intertwined with a red thread",
+      photo4Alt: "Adrian and Josephine embracing in a sunlit rice terrace",
       caption1Line1: "Once miles apart",
       caption1Line2: "Now we are together",
       caption2Line1: "Two souls",
@@ -97,11 +109,13 @@ export const en = {
     yesOption: "YES!",
     noOption: "No",
     yesMessage: "Great, we can’t wait to see you!",
-    noMessage: "Oh no! However please leave a note for us later!",
-    seatsLabel: "Number of guests attending",
-    seatsReserved: "{{count}} pax",
-    seatsHint: "Reserved for up to {{count}} guest(s), including yourself",
-    dietaryLabel: "Allergies / Dietary",
+    noMessage:
+      "We’ll miss you! We’d still love to hear from you in the guestbook.",
+    seatsLabel: "Seats reserved for you",
+    seatsReserved: "{{count}}",
+    seatsHint:
+      "This invitation is for a party of up to {{count}}, including you.",
+    dietaryLabel: "Food allergies or dietary restrictions",
     dietaryPlaceholder: "Please write here (optional) ...",
     submit: "Submit your RSVP",
     updateSubmit: "Update your RSVP",
@@ -112,6 +126,7 @@ export const en = {
     submitError: "We couldn't save your RSVP right now. Please try again."
   },
   confirmed: {
+    pagination: "Guest wishes pagination",
     eyebrow: "RSVP",
     title: "Thank You for Confirming Your RSVP",
     updatingTitle: "Updating Your RSVP",
@@ -121,11 +136,11 @@ export const en = {
     rsvpErrorNotice:
       "Your latest RSVP update couldn't be saved. Please review and try again.",
     retryRsvpCta: "Review & retry RSVP",
-    responsePrefix: "Your response is:",
-    attendingYes: "Yes to come",
+    responsePrefix: "Your response:",
+    attendingYes: "Attending",
     attendingNo: "Unable to attend",
     notConfirmedYet: "Not yet confirmed",
-    seatsSummary: "Reserved for {{count}} pax",
+    seatsSummary: "Seats reserved for you: {{count}}",
     dietarySummary: "Dietary notes: {{notes}}",
     changePrompt: "Wish to change your response?",
     unconfirmedPrompt: "Haven’t responded yet?",
@@ -144,7 +159,7 @@ export const en = {
     wishValidationError: "Please write a message (up to 1,000 characters).",
     wishSubmitError:
       "We couldn't save your message right now. Please try again.",
-    guestsHeading: "Message from our guest(s)",
+    guestsHeading: "Wishes from our guests",
     wishesLoading: "Loading guest wishes...",
     wishesEmpty: "Be the first to leave us a wedding wish!",
     wishesLoadError: "We couldn't load guest wishes right now.",
@@ -166,6 +181,43 @@ export const en = {
       "Customizable wedding guest avatars parading across the stage"
   },
   avatar: {
+    tones: {
+      fair: "Fair",
+      peach: "Light peach",
+      warm: "Warm beige",
+      brown: "Medium brown",
+      deep: "Deep brown",
+      golden: "Golden tan"
+    },
+    colors: {
+      ivory: "Ivory",
+      sage: "Sage green",
+      gold: "Mustard gold",
+      pink: "Rose pink",
+      teal: "Ocean teal",
+      red: "Crimson red",
+      brown: "Chestnut brown",
+      charcoal: "Charcoal black"
+    },
+    hairStyles: {
+      spiky: "Spiky short",
+      pompadour: "Swept back",
+      curly: "Curly afro",
+      bob: "Shoulder bob",
+      long: "Long straight",
+      pigtails: "Twin pigtails",
+      parted: "Center parted",
+      buzz: "Short buzz",
+      bun: "Side bun"
+    },
+    accessories: {
+      flower: "Flower",
+      scarf: "Scarf",
+      glasses: "Glasses",
+      helmet: "Helmet",
+      beard: "Beard",
+      mustache: "Mustache"
+    },
     createTitle: "Create Your Avatar",
     editTitle: "Edit Your Avatar",
     closeLabel: "Close avatar customizer",
@@ -258,32 +310,31 @@ export const en = {
     ticket: "Ticket",
     ring: "Ring and bouquet",
     kiss: "Kiss",
-    quit: "Wish to leave the game and go to the RSVP page?",
+    quit: "Leave the game and go to the RSVP page?",
     toRsvp: "Go to RSVP page",
     return: "Back to the game",
     incoming: "Incoming video call...",
     receive: "Receive",
     endCall: "End call",
     callTitle: "LDR Video Call",
-    greeting: "Hi, how is Swiss?",
-    reply: "Swiss is so beautiful!",
+    greeting: "How’s Switzerland?",
+    reply: "It’s beautiful here!",
     invitation: "So jealous! Take me there!",
     wish: "Wish you were here too! 🇨🇭",
     proposal:
       "Surprise! Josephine, I love you and I want you to be my forever.\n\nWill you marry me?",
     thanks: "Thank you for playing",
     yes: "She said yes!",
-    ending: "Our love story doesn’t just end here",
-    completeStory: "Complete The Story\nat Our Wedding",
+    ending: "Our story continues",
+    completeStory: "Come celebrate with us\nat our wedding",
     rsvpNow: "RSVP Now",
     selectEyebrow: "Choose your",
-    selectTitle: "Character storyline",
+    selectTitle: "Perspective",
     adrianName: "Adrian",
     josephineName: "Josephine",
     adrianPov: "Adrian’s POV",
     josephinePov: "Josephine’s POV",
-    selectCaption:
-      "In this game, you will walk through the love journey from either groom or bride’s POV",
+    selectCaption: "Follow our story through Adrian’s or Josephine’s eyes.",
     playCta: "Play this story",
     chapterLabel: "Chapter {{number}}",
     loadingMap: "Loading the next chapter…",
@@ -309,3 +360,8 @@ export const en = {
     dpadLabel: "Movement controls"
   }
 } as const;
+
+type Translated<T> = {
+  [K in keyof T]: T[K] extends string ? string : Translated<T[K]>;
+};
+export type Translation = Translated<typeof en>;

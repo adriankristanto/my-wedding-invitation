@@ -6,7 +6,7 @@ import kiss from "../../assets/game/story/kiss.webp";
 import { useTranslation } from "react-i18next";
 import saveTheDateUrl from "../../assets/details/save-the-date.webp";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
-import { downloadWeddingCalendar } from "../../utils/calendar";
+import { downloadWeddingCalendar, VENUE_MAPS_URL } from "../../utils/calendar";
 import CountdownTimer from "./CountdownTimer";
 
 const SaveTheDateSection = () => {
@@ -36,7 +36,14 @@ const SaveTheDateSection = () => {
 
         <button
           type="button"
-          onClick={downloadWeddingCalendar}
+          onClick={() =>
+            downloadWeddingCalendar({
+              title: t("details.title"),
+              description: t("details.calendarDescription", {
+                url: VENUE_MAPS_URL
+              })
+            })
+          }
           className="relative z-10 mt-7 -mb-7 inline-flex cursor-pointer items-center gap-3 rounded-full bg-surface px-6 py-3 text-xs font-extrabold tracking-[0.18em] text-ink uppercase shadow-md transition-colors hover:bg-surface/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <WeddingLogo aria-hidden="true" className="h-5 w-auto" />
@@ -47,7 +54,7 @@ const SaveTheDateSection = () => {
       <div className="relative aspect-4/5 w-full overflow-hidden">
         <img
           src={saveTheDateUrl}
-          alt="Adrian and Josephine embracing at sunset"
+          alt={t("details.sunsetAlt")}
           loading="lazy"
           className="size-full object-cover"
         />

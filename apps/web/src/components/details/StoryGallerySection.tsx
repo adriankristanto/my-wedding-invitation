@@ -10,25 +10,25 @@ const StoryGallerySection = () => {
   const storyPhotos = [
     {
       src: story1Url,
-      alt: "Adrian and Josephine standing hand in hand beneath a waterfall",
+      alt: t("details.story.photo1Alt"),
       line1: t("details.story.caption1Line1"),
       line2: t("details.story.caption1Line2")
     },
     {
       src: story2Url,
-      alt: "Adrian and Josephine smiling forehead to forehead",
+      alt: t("details.story.photo2Alt"),
       line1: t("details.story.caption2Line1"),
       line2: t("details.story.caption2Line2")
     },
     {
       src: story3Url,
-      alt: "Adrian and Josephine's hands intertwined with a red thread",
+      alt: t("details.story.photo3Alt"),
       line1: t("details.story.caption3Line1"),
       line2: t("details.story.caption3Line2")
     },
     {
       src: story4Url,
-      alt: "Adrian and Josephine embracing in a sunlit rice terrace",
+      alt: t("details.story.photo4Alt"),
       line1: t("details.story.caption4Line1"),
       line2: t("details.story.caption4Line2")
     }
@@ -38,13 +38,13 @@ const StoryGallerySection = () => {
     <section
       id="gallery"
       tabIndex={-1}
-      aria-label="Engagement photo gallery"
+      aria-label={t("details.gallery")}
       className="scroll-mt-14 focus:outline-none"
     >
       <div className="flex flex-col">
         {storyPhotos.map((photo) => (
           <figure
-            key={photo.line1}
+            key={photo.src}
             className="relative aspect-1080/1000 w-full overflow-hidden bg-night"
           >
             <img

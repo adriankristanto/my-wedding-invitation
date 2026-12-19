@@ -85,7 +85,7 @@ const VenueScheduleSection = () => {
       </section>
 
       {/* Schedule Banners (Holy Matrimony & Wedding Reception) */}
-      <section aria-label="Wedding schedule" className="flex flex-col">
+      <section aria-label={t("details.schedule")} className="flex flex-col">
         <div className="relative flex min-h-44 items-center overflow-hidden bg-ink px-8 py-9 text-left text-surface">
           <img
             src={matrimonyUrl}

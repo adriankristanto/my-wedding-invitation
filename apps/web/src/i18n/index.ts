@@ -1,51 +1,70 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { en } from "./locales/en";
-
-export type Language = "en" | "zh" | "id";
-
-export type LanguageOption = {
-  code: Language;
-  shortLabel: string;
-  label: string;
-};
+import { id } from "./locales/id";
+import { zhHant } from "./locales/zh-Hant";
 
 export const defaultNS = "translation";
-
 export type DefaultNS = typeof defaultNS;
 
-export const LANGUAGE_OPTIONS: LanguageOption[] = [
-  { code: "en", shortLabel: "EN", label: "English" },
-  { code: "zh", shortLabel: "ZH", label: "中文" },
-  { code: "id", shortLabel: "ID", label: "Bahasa Indonesia" }
-];
-
 export const resources = {
-  en: {
-    translation: en
-  },
-  zh: {
-    translation: en
-  },
-  id: {
-    translation: en
-  }
+  en: { translation: en },
+  id: { translation: id },
+  "zh-Hant": { translation: zhHant }
 } as const;
-
 export type Resources = typeof resources;
+export type Language = keyof Resources;
 
-void i18n
-  .use(initReactI18next) // passes i18n down to react-i18next
-  .init({
-    resources,
-    lng: "en", // if you're using a language detector, do not define lng
-    fallbackLng: "en",
-    defaultNS,
-    interpolation: {
-      // React escapes what it renders; escape t() output yourself
-      // before dangerouslySetInnerHTML
-      escapeValue: false
-    }
-  });
+export const LANGUAGE_OPTIONS = [
+  { code: "en", shortLabel: "EN", label: "English" },
+  { code: "id", shortLabel: "ID", label: "Bahasa Indonesia" },
+  { code: "zh-Hant", shortLabel: "ZH", label: "繁體中文" }
+] as const;
+
+const storageKey = "wedding.language";
+
+export function initialLanguage(): Language {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    const option = LANGUAGE_OPTIONS.find(({ code }) => code === saved);
+    if (option) return option.code;
+  } catch {
+    // Private browsing can restrict storage.
+  }
+  const preferences = navigator.languages?.length
+    ? navigator.languages
+    : [navigator.language];
+  for (const locale of preferences) {
+    if (/^id(-|$)/i.test(locale)) return "id";
+    if (/^en(-|$)/i.test(locale)) return "en";
+    if (/^zh-(hant|tw|hk|mo)(-|$)/i.test(locale)) return "zh-Hant";
+  }
+  return "en";
+}
+
+export function selectLanguage(language: Language) {
+  void i18n.changeLanguage(language);
+  try {
+    localStorage.setItem(storageKey, language);
+  } catch {
+    // The selection still works for the current visit.
+  }
+}
+
+i18n.on("languageChanged", (language) => {
+  document.documentElement.lang = language;
+  document.title = i18n.t("pageTitle");
+});
+
+void i18n.use(initReactI18next).init({
+  resources,
+  lng: initialLanguage(),
+  fallbackLng: "en",
+  defaultNS,
+  interpolation: {
+    // React escapes text before rendering it.
+    escapeValue: false
+  }
+});
 
 export default i18n;

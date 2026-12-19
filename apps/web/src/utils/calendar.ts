@@ -34,7 +34,13 @@ const foldIcsLine = (line: string): string => {
   return folded.join("\r\n");
 };
 
-export const buildWeddingIcs = () => {
+type CalendarText = { title: string; description: string };
+
+// Escape text before folding so punctuation in translated copy is preserved.
+const escapeIcsText = (value: string) =>
+  value.replace(/[\\;,]/g, "\\$&").replace(/\r\n?|\n/g, "\\n");
+
+export const buildWeddingIcs = ({ title, description }: CalendarText) => {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -45,9 +51,9 @@ export const buildWeddingIcs = () => {
     "DTSTAMP:20261215T000000Z",
     "DTSTART:20270116T090000Z",
     "DTEND:20270116T140000Z",
-    "SUMMARY:The Wedding of Adrian & Josephine",
+    `SUMMARY:${escapeIcsText(title)}`,
     "LOCATION:Palimanan Surabaya\\, Jl. Citra Raya Utama\\, Lakarsantri\\, Surabaya\\, Jawa Timur 60219",
-    `DESCRIPTION:Holy Matrimony at Palimanan Chapel (16:00 WIB) followed by Wedding Reception at Palimanan Ballroom (18:00 WIB). Google Maps Link: ${VENUE_MAPS_URL}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
     `URL:${VENUE_MAPS_URL}`,
     "END:VEVENT",
     "END:VCALENDAR"
@@ -56,8 +62,8 @@ export const buildWeddingIcs = () => {
   return `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
 };
 
-export const downloadWeddingCalendar = () => {
-  const icsContent = buildWeddingIcs();
+export const downloadWeddingCalendar = (text: CalendarText) => {
+  const icsContent = buildWeddingIcs(text);
   const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

@@ -17,16 +17,20 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
 
   const isSubmitting = wishSubmission.status === "submitting";
   const [draftMessage, setDraftMessage] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<
+    "confirmed.wishValidationError" | null
+  >(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const isMountedRef = useRef(true);
 
   const submittedMessage =
     wishSubmission.status !== "idle" ? wishSubmission.payload.message : null;
   const message = draftMessage ?? submittedMessage ?? guest.wish?.message ?? "";
-  const formError =
-    validationError ??
-    (wishSubmission.status === "error" ? t("confirmed.wishSubmitError") : null);
+  const formError = validationError
+    ? t(validationError)
+    : wishSubmission.status === "error"
+      ? t("confirmed.wishSubmitError")
+      : null;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -41,7 +45,7 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
 
     const parsed = upsertWishRequestSchema.safeParse({ message });
     if (!parsed.success) {
-      setValidationError(t("confirmed.wishValidationError"));
+      setValidationError("confirmed.wishValidationError");
       setSavedFeedback(false);
       return;
     }

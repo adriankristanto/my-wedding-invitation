@@ -26,7 +26,9 @@ const RsvpSection = () => {
   const isSubmitting = rsvpSubmission.status === "submitting";
   const hasRsvp = guest.rsvp !== null;
   const [draft, setDraft] = useState<RsvpDraft | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<
+    "rsvp.validationError" | "rsvp.selectRequired" | null
+  >(null);
   const isMountedRef = useRef(true);
 
   const submittedPayload =
@@ -41,9 +43,11 @@ const RsvpSection = () => {
     : submittedPayload
       ? (submittedPayload.dietaryRestrictions ?? "")
       : (guest.rsvp?.dietaryRestrictions ?? "");
-  const errorMessage =
-    validationError ??
-    (rsvpSubmission.status === "error" ? t("rsvp.submitError") : null);
+  const errorMessage = validationError
+    ? t(validationError)
+    : rsvpSubmission.status === "error"
+      ? t("rsvp.submitError")
+      : null;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -58,7 +62,7 @@ const RsvpSection = () => {
     if (isSubmitting) return;
 
     if (isAttending === null) {
-      setValidationError(t("rsvp.selectRequired"));
+      setValidationError("rsvp.selectRequired");
       return;
     }
 
@@ -70,7 +74,7 @@ const RsvpSection = () => {
 
     const res = upsertRsvpRequestSchema.safeParse(rsvp);
     if (!res.success) {
-      setValidationError(t("rsvp.validationError"));
+      setValidationError("rsvp.validationError");
       return;
     }
 
@@ -131,7 +135,7 @@ const RsvpSection = () => {
                 setValidationError(null);
                 clearRsvpError();
               }}
-              className={`cursor-pointer rounded-2xl border-2 px-4 py-3 text-sm font-extrabold tracking-widest uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
+              className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === true
                   ? "border-rosegold bg-rosegold text-ink"
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
@@ -149,7 +153,7 @@ const RsvpSection = () => {
                 setValidationError(null);
                 clearRsvpError();
               }}
-              className={`cursor-pointer rounded-2xl border-2 px-4 py-3 text-sm font-extrabold tracking-widest uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
+              className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === false
                   ? "border-surface bg-surface text-ink"
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
@@ -229,7 +233,7 @@ const RsvpSection = () => {
             type="submit"
             aria-busy={isSubmitting}
             disabled={isSubmitting}
-            className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+            className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
             <span className="inline-block">
               {isSubmitting

@@ -1,0 +1,364 @@
+import type { Translation } from "./en";
+import { storyNotesId } from "./storyNotes.id";
+
+export const id = {
+  pageTitle: "Undangan Pernikahan Adrian & Josephine",
+  skipToContent: "Langsung ke isi undangan",
+  nav: {
+    homeLinkLabel: "Kembali ke halaman utama undangan",
+    languageButtonLabel: "Ganti bahasa",
+    muteLabel: "Matikan suara",
+    unmuteLabel: "Nyalakan suara"
+  },
+  loading: {
+    open: "Ketuk untuk membuka undangan",
+    withMusic: "Dibuka dengan musik",
+    muted: "Dibuka tanpa suara",
+    status: "Memuat undangan Anda…"
+  },
+  hero: {
+    photoAlt:
+      "Adrian dan Josephine berpelukan di pantai saat matahari terbenam",
+    shortcuts: "Pintasan undangan",
+    greeting: "Yth.",
+    welcomeBody:
+      "Dengan penuh sukacita, kami mengundang Anda untuk merayakan hari pernikahan kami. Kehadiran Anda akan membuat hari itu semakin istimewa.",
+    playCta: "Jelajahi kisah kami",
+    rsvpCta: "RSVP",
+    myRsvpCta: "RSVP & Ucapan Saya",
+    weddingDetailsLink: "Detail Acara",
+    galleryLink: "Galeri"
+  },
+  errors: {
+    missingTokenTitle: "Buka Undangan Pribadi Anda",
+    missingTokenBody:
+      "Silakan buka tautan yang kami kirimkan kepada Anda untuk melihat undangan pernikahan kami.",
+    notFoundTitle: "Undangan Tidak Ditemukan",
+    notFoundBody:
+      "Kami tidak dapat menemukan undangan ini. Mohon periksa kembali tautan yang Anda terima.",
+    genericTitle: "Terjadi Kesalahan",
+    genericBody: "Undangan Anda belum bisa dimuat. Silakan coba lagi.",
+    routeLoadBody:
+      "Halaman ini belum bisa dimuat. Silakan muat ulang atau kembali ke undangan.",
+    reload: "Muat ulang",
+    backHome: "Kembali ke undangan",
+    retry: "Coba lagi"
+  },
+  details: {
+    schedule: "Jadwal acara pernikahan",
+    gallery: "Galeri foto pranikah",
+    countdownLabel: "Hitung mundur menuju hari pernikahan",
+    sunsetAlt: "Adrian dan Josephine berpelukan saat matahari terbenam",
+    calendarDescription:
+      "Pemberkatan nikah di Palimanan Chapel (16.00 WIB) dilanjutkan dengan resepsi di Palimanan Ballroom (18.00 WIB). Lihat lokasi di Google Maps {{url}}",
+    eyebrow: "Kami mengundang Anda untuk menghadiri",
+    title: "Pernikahan Adrian & Josephine",
+    groomLabel: "Mempelai Pria",
+    groomName: "Adrian Kristanto",
+    groomParents: "Putra dari Bapak Sungkono Kristanto dan Ibu Linawati",
+    brideLabel: "Mempelai Wanita",
+    brideName: "Josephine Widyatmadja Lookman",
+    brideParents: "Putri dari Bapak Iwandradi Lookman dan Ibu Wiwi Niarti",
+    story: {
+      photo1Alt: "Adrian dan Josephine bergandengan tangan di bawah air terjun",
+      photo2Alt: "Adrian dan Josephine tersenyum sambil menempelkan dahi",
+      photo3Alt: "Benang merah melilit tangan Adrian dan Josephine",
+      photo4Alt:
+        "Adrian dan Josephine berpelukan di tengah sawah bertingkat yang bermandikan cahaya matahari",
+      caption1Line1: "Dulu terpisah jarak",
+      caption1Line2: "Kini berdampingan",
+      caption2Line1: "Dua jiwa",
+      caption2Line2: "Satu cinta",
+      caption3Line1: "Seutas benang merah",
+      caption3Line2: "Menautkan takdir kita",
+      caption4Line1: "Merayakan cinta",
+      caption4Line2: "Untuk selamanya"
+    },
+    celebrateEyebrow: "Rayakan bersama kami",
+    weddingDayTitle: "Hari Pernikahan Kami",
+    quote:
+      "“Di sinilah kami akan mengucap janji dan merayakan cinta bersama orang-orang terkasih.”",
+    venueTitle: "Lokasi Acara",
+    venueName: "Palimanan Surabaya",
+    venueAddress:
+      "Jl. Citra Raya Utama, Lakarsantri, Kec. Lakarsantri, Surabaya, Jawa Timur 60219",
+    openMaps: "Buka di Google Maps",
+    matrimonyTitle: "Pemberkatan Nikah",
+    matrimonyLocation: "Palimanan Chapel",
+    matrimonyTime: "16.00 WIB",
+    receptionTitle: "Resepsi Pernikahan",
+    receptionLocation: "Palimanan Ballroom",
+    receptionTime: "18.00 WIB",
+    saveTheDateEyebrow: "Catat tanggalnya",
+    weddingDate: "16 Januari 2027",
+    countdown: {
+      days: "Hari",
+      hours: "Jam",
+      mins: "Menit",
+      secs: "Detik",
+      today: "Hari yang kami nantikan telah tiba!",
+      past: "Terima kasih sudah ikut merayakan hari pernikahan kami!"
+    },
+    saveToCalendar: "Simpan ke kalender"
+  },
+  rsvp: {
+    eyebrow: "RSVP",
+    title: "Konfirmasi Kehadiran",
+    confirmedTitle: "Konfirmasi Anda Sudah Kami Terima",
+    confirmedSubtitle:
+      "Ada perubahan? Silakan perbarui jawaban Anda di bawah ini.",
+    question: "Apakah Anda akan hadir?",
+    yesOption: "Hadir",
+    noOption: "Tidak hadir",
+    yesMessage: "Sampai jumpa di hari pernikahan kami!",
+    noMessage:
+      "Sayang sekali kita belum bisa bertemu. Kami tetap menantikan ucapan Anda!",
+    seatsLabel: "Jumlah kursi yang disediakan",
+    seatsReserved: "{{count}} orang",
+    seatsHint:
+      "Undangan ini berlaku untuk maksimal {{count}} orang, termasuk Anda.",
+    dietaryLabel: "Alergi atau pantangan makanan",
+    dietaryPlaceholder: "Tulis di sini (opsional)…",
+    submit: "Kirim konfirmasi",
+    updateSubmit: "Perbarui konfirmasi",
+    submitting: "Mengirim…",
+    viewConfirmedLink: "Lihat ucapan & avatar",
+    selectRequired: "Silakan pilih apakah Anda akan hadir.",
+    validationError: "Mohon periksa kembali isian Anda dan coba lagi.",
+    submitError: "Konfirmasi Anda belum bisa disimpan. Silakan coba lagi."
+  },
+  confirmed: {
+    pagination: "Halaman ucapan tamu",
+    eyebrow: "RSVP",
+    title: "Terima Kasih atas Konfirmasi Anda",
+    updatingTitle: "Memperbarui Konfirmasi Anda",
+    errorTitle: "Perubahan Belum Tersimpan",
+    unconfirmedTitle: "Kami Menantikan Kabar Anda",
+    rsvpPendingNotice: "Menyimpan perubahan…",
+    rsvpErrorNotice:
+      "Perubahan Anda belum bisa disimpan. Mohon periksa kembali dan coba lagi.",
+    retryRsvpCta: "Periksa dan kirim ulang",
+    responsePrefix: "Jawaban Anda:",
+    attendingYes: "Hadir",
+    attendingNo: "Tidak dapat hadir",
+    notConfirmedYet: "Belum dikonfirmasi",
+    seatsSummary: "Kami menyediakan tempat untuk {{count}} orang.",
+    dietarySummary: "Alergi atau pantangan makanan Anda: {{notes}}",
+    changePrompt: "Ingin mengubah jawaban?",
+    unconfirmedPrompt: "Belum mengonfirmasi kehadiran?",
+    changeCta: "Ubah konfirmasi",
+    rsvpNowCta: "Konfirmasi sekarang",
+    wishEyebrow: "Tinggalkan pesan untuk kami",
+    wishTitle: "Doa dan Ucapan",
+    wishSubtitle:
+      "Kami ingin menyimpan doa dan ucapan Anda sebagai bagian dari kisah kami.",
+    wishLabel: "Ucapan Anda untuk kedua mempelai",
+    wishPlaceholder: "Tulis doa dan ucapan Anda di sini…",
+    wishSubmit: "Kirim ucapan",
+    wishUpdate: "Perbarui ucapan",
+    wishSubmitting: "Mengirim…",
+    wishSaved: "Terima kasih! Ucapan Anda sudah tersimpan.",
+    wishValidationError: "Silakan tulis ucapan Anda (maksimal 1.000 karakter).",
+    wishSubmitError: "Ucapan Anda belum bisa disimpan. Silakan coba lagi.",
+    guestsHeading: "Ucapan dari para tamu",
+    wishesLoading: "Memuat ucapan…",
+    wishesEmpty: "Jadilah yang pertama memberi ucapan untuk kami!",
+    wishesLoadError: "Ucapan dari para tamu belum bisa dimuat.",
+    previousPage: "Halaman sebelumnya",
+    nextPage: "Halaman berikutnya",
+    avatarEyebrow: "Buat avatar Anda",
+    avatarTitle: "Ikut Bermain Bersama Kami",
+    avatarBody:
+      "Avatar dan ucapan Anda akan muncul di dalam permainan. Anda pun ikut menjadi bagian dari kisah kami.",
+    createAvatarCta: "Buat avatar saya",
+    editAvatarCta: "Ubah avatar saya",
+    retryAvatarCta: "Periksa dan simpan ulang",
+    avatarPendingNotice: "Menyimpan avatar…",
+    avatarErrorNotice:
+      "Avatar Anda belum bisa disimpan. Silakan periksa kembali dan coba lagi.",
+    playGameCta: "Langsung bermain",
+    yourAvatarBadge: "Anda",
+    avatarShelfLabel: "Deretan avatar para tamu yang berjalan melintasi layar"
+  },
+  avatar: {
+    tones: {
+      fair: "Cerah",
+      peach: "Persik muda",
+      warm: "Krem hangat",
+      brown: "Cokelat sedang",
+      deep: "Cokelat tua",
+      golden: "Sawo matang keemasan"
+    },
+    colors: {
+      ivory: "Putih gading",
+      sage: "Hijau sage",
+      gold: "Kuning keemasan",
+      pink: "Merah muda",
+      teal: "Biru kehijauan",
+      red: "Merah tua",
+      brown: "Cokelat kastanye",
+      charcoal: "Hitam arang"
+    },
+    hairStyles: {
+      spiky: "Pendek berdiri",
+      pompadour: "Disisir ke belakang",
+      curly: "Keriting afro",
+      bob: "Bob sebahu",
+      long: "Panjang lurus",
+      pigtails: "Kuncir dua",
+      parted: "Belah tengah",
+      buzz: "Cepak",
+      bun: "Cepol samping"
+    },
+    accessories: {
+      flower: "Bunga",
+      scarf: "Syal",
+      glasses: "Kacamata",
+      helmet: "Helm",
+      beard: "Janggut",
+      mustache: "Kumis"
+    },
+    createTitle: "Buat Avatar Anda",
+    editTitle: "Ubah Avatar Anda",
+    closeLabel: "Tutup pengaturan avatar",
+    tabsLabel: "Kategori pengaturan avatar",
+    tabSkinHair: "Kulit & Rambut",
+    tabOutfit: "Busana",
+    tabAccessories: "Aksesori",
+    previewLabel: "Pratinjau avatar Anda",
+    randomize: "Acak tampilan",
+    skinToneHeading: "Pilih warna kulit",
+    hairHeading: "Pilih gaya dan warna rambut",
+    hairStyleGroupLabel: "Gaya rambut",
+    hairColorGroupLabel: "Warna rambut",
+    topColorHeading: "Pilih warna atasan",
+    bottomHeading: "Pilih model dan warna bawahan",
+    bottomTypeGroupLabel: "Model bawahan",
+    bottomTrousers: "Celana",
+    bottomSkirt: "Rok",
+    bottomColorGroupLabel: "Warna bawahan",
+    shoesColorHeading: "Pilih warna sepatu",
+    accessoriesHeading: "Pilih aksesori",
+    accessoriesHint:
+      "Pilih sesuka Anda. Jika memakai helm, aksesori wajah akan dilepas.",
+    nextCta: "Lanjut",
+    createCta: "Buat avatar saya",
+    saveCta: "Simpan avatar saya",
+    savingCta: "Menyimpan…",
+    validationError: "Mohon periksa pilihan avatar Anda dan coba lagi.",
+    submitError: "Avatar Anda belum bisa disimpan. Silakan coba lagi."
+  },
+  game: {
+    found: "Ditemukan {{number}}/{{total}}",
+    fallbackWish: "Selamat menempuh hidup baru!",
+    discovered: "Kamu menemukan kenangan baru!",
+    secretFound: "Kamu menemukan kenangan RAHASIA!",
+    discoverHint:
+      "Buka “Kenangan” untuk melihat koleksimu. Masih ada kenangan lain yang menanti di sepanjang kisah Adrian dan Josephine!",
+    continue: "Ketuk di mana saja untuk lanjut",
+    next: "Ketuk untuk lanjut",
+    collectibles: "Koleksi",
+    storyNotes: "Catatan",
+    wishes: "Ucapan",
+    close: "Tutup",
+    back: "Kembali",
+    locked: "Belum terbuka",
+    secret: "Rahasia",
+    notesHint:
+      "Teruslah berjalan untuk menemukan lebih banyak catatan tentang perjalanan kami berdua.",
+    wishesHint:
+      "Di sini kamu bisa membaca ucapan dari para tamu yang ada di permainan ini.",
+    stories: storyNotesId,
+    unread: "Ada catatan yang belum dibaca",
+    newNote: "Baru",
+    discoveredNotes: "Catatan ditemukan",
+    perspective: "Sudut pandang",
+    chapters: {
+      ch1: "Awal Pertemuan",
+      ch2: "Sebelum Jadian",
+      ch3: "Akhirnya Jadian",
+      ch4: "Hubungan Jarak Jauh",
+      ch5: "Lamaran"
+    },
+    encounterStory:
+      "Waktu pertama kali bertemu, kami berdua sama sekali nggak menyangka pertemuan itu akan begitu berarti. Awalnya cuma saling menyapa. Lalu kami mulai mengobrol, tertawa bersama, dan ingin tahu lebih banyak tentang satu sama lain. Ternyata dari sapaan sederhana itu, kisah kami dimulai.",
+    collectibleStories: {
+      camera: { title: "Pertemuan Pertama", body: "$t(game.encounterStory)" },
+      laptop: {
+        title: "Ajari Aku Coding, Dong",
+        body: "Waktu Adrian di Australia, Josephine minta diajari coding. Tak lama kemudian, kami hampir tiap hari ketemu di Discord dan main gim sampai larut malam. Kalau ditanya seberapa banyak yang kami pelajari soal coding, kami juga kurang yakin."
+      },
+      car: {
+        title: "Di Mobil Josephine",
+        body: "Tanggal 16 Januari 2025, kami berdua ada di parkiran hotel tempat keluarga Adrian menginap. Adrian sudah latihan mau bilang apa. Begitu duduk di sebelah Josephine di mobilnya, semua yang dilatih langsung hilang dari ingatan. Entah bagaimana, Adrian akhirnya berhasil mengajak Josephine pacaran. Dan Josephine bilang iya."
+      },
+      ticket: {
+        title: "Dua Tiket YOASOBI",
+        body: "Saat Adrian memberinya dua tiket konser YOASOBI sebagai hadiah Natal, Josephine nggak tahu kalau Adrian berencana menyatakan perasaannya di konser itu. Lalu Adrian sadar, beberapa hari setelah konser dia sudah harus kembali ke Australia. Jadi dia memajukan rencananya ke bulan Januari. Waktu kami nonton YOASOBI di Jakarta, kami sudah pacaran."
+      },
+      ring: {
+        title: "Kali Ini Ada Bunganya",
+        body: "Hampir seharian pada 31 Mei 2026, Josephine bertanya-tanya kenapa Adrian belum menelepon. Padahal Adrian sudah mendarat di Taiwan pagi itu dan sedang berusaha merahasiakan kedatangannya. Malamnya, dengan latar Taipei 101, Adrian melamar Josephine. Kali ini dia ingat membawa bunga."
+      },
+      kiss: {
+        title: "Ciuman Pengantin",
+        body: "Sudah nggak terhitung berapa kali kami mengucapkan selamat malam lewat layar. Pada 16 Januari 2027, tepat dua tahun setelah obrolan di mobil itu, akhirnya kami bisa berciuman sebagai suami istri. Terima kasih sudah jadi bagian dari kisah kami."
+      }
+    },
+    camera: "Kamera",
+    laptop: "Laptop",
+    car: "Mobil merah",
+    ticket: "Tiket",
+    ring: "Cincin dan buket bunga",
+    kiss: "Ciuman",
+    quit: "Keluar dari permainan dan buka halaman RSVP?",
+    toRsvp: "Buka halaman RSVP",
+    return: "Kembali bermain",
+    incoming: "Panggilan video masuk…",
+    receive: "Angkat",
+    endCall: "Akhiri panggilan",
+    callTitle: "Panggilan video jarak jauh",
+    greeting: "Gimana di Swiss?",
+    reply: "Bagus banget!",
+    invitation: "Jadi iri! Ajak aku, dong!",
+    wish: "Andai kamu di sini 🇨🇭",
+    proposal:
+      "Kejutan! Josephine, aku cinta kamu. Aku ingin menghabiskan sisa hidupku bersamamu.\n\nMaukah kamu menikah denganku?",
+    thanks: "Terima kasih sudah bermain",
+    yes: "Dia bilang iya!",
+    ending: "Kisah kami masih berlanjut",
+    completeStory: "Mari rayakan bersama\ndi hari pernikahan kami",
+    rsvpNow: "RSVP sekarang",
+    selectEyebrow: "Pilih",
+    selectTitle: "Sudut pandang",
+    adrianName: "Adrian",
+    josephineName: "Josephine",
+    adrianPov: "Sudut pandang Adrian",
+    josephinePov: "Sudut pandang Josephine",
+    selectCaption:
+      "Ikuti kisah cinta kami dari sudut pandang Adrian atau Josephine.",
+    playCta: "Mulai bermain",
+    chapterLabel: "Bab {{number}}",
+    loadingMap: "Memuat bab berikutnya…",
+    mapFailed: "Bab berikutnya gagal dimuat.",
+    loadingWorld: "Menyiapkan cerita…",
+    loadErrorTitle: "Cerita gagal dimuat",
+    loadErrorMessage:
+      "Sebagian gambar belum bisa dimuat. Periksa koneksi internetmu dan coba lagi.",
+    engineErrorMessage:
+      "Permainan belum bisa dimuat. Silakan muat ulang halaman ini.",
+    unsupportedTitle: "Peramban tidak didukung",
+    unsupportedMessage:
+      "Perambanmu belum mendukung grafis permainan ini. Kamu tetap bisa melihat detail acara dan mengisi RSVP.",
+    retryCta: "Coba lagi",
+    reloadCta: "Muat ulang",
+    goToRsvpCta: "Buka RSVP",
+    stageHeading: "{{pov}} — Bab {{number}}",
+    switchPovCta: "Ganti tokoh",
+    ourMemories: "Kenangan",
+    rsvp: "RSVP",
+    interact: "Interaksi",
+    noInteraction: "Belum ada interaksi",
+    dpadLabel: "Kontrol gerak"
+  }
+} satisfies Translation;

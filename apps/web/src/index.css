@@ -14,6 +14,11 @@
   --font-sans: "Mona Sans", system-ui, -apple-system, sans-serif;
 }
 
+/* Keep Chinese text at its natural spacing in uppercase Latin layouts. */
+:lang(zh-Hant).uppercase {
+  letter-spacing: normal;
+}
+
 @layer base {
   body {
     @apply bg-surface font-sans text-ink antialiased;

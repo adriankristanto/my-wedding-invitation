@@ -87,7 +87,7 @@ const CountdownTimer = () => {
   return (
     <div
       className="mt-6 grid w-full max-w-xs grid-cols-4 gap-2"
-      aria-label="Countdown to wedding day"
+      aria-label={t("details.countdownLabel")}
     >
       {units.map((unit) => (
         <div
