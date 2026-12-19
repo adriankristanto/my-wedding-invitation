@@ -111,7 +111,7 @@ describe("red thread", () => {
     ).toBe(true);
   });
 
-  it.each([-90, 0, 90])(
+  it.each([-proposalEncounter.radius, 0, proposalEncounter.radius])(
     "fits both loops between the sprites at the closest approach (offset %i)",
     (offset) => {
       const shoes = getPlayerWorldFootprint(0, 0);
@@ -122,8 +122,9 @@ describe("red thread", () => {
       const head = start.y - PLAYER_DISPLAY_HEIGHT / 2;
       const { samples } = meetingPath(start);
       const middle = (start.x + destination.x) / 2;
-      const left = samples.filter((p) => p.x < middle - 60);
-      const right = samples.filter((p) => p.x > middle + 60);
+      // Only measure the outer loops, excluding the diagonal leads to each heart.
+      const left = samples.filter((p) => p.x < middle - 70);
+      const right = samples.filter((p) => p.x > middle + 70);
       expect(left.length).toBeGreaterThan(0);
       expect(right.length).toBeGreaterThan(0);
       for (const point of [...left, ...right]) {

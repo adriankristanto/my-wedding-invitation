@@ -158,16 +158,21 @@ describe.each(["adrian", "josephine"] as const)(
         expect(nearestEncounter(items, WORLD_WIDTH / 2, item.y)).toBeNull();
       });
     });
-    it("keeps the proposal, nearby guest and bouquet distinct", () => {
+    it("keeps the proposal active while stepping right, then clears it before the bouquet", () => {
       const feetY = proposalTop + PLAYER_HITBOX_HEIGHT;
-      expect(nearestEncounter(targets, partner.x, feetY)).toBe(
-        proposalEncounter
-      );
+      for (let x = partner.x; x <= 650; x += 5) {
+        expect(nearestEncounter(targets, x, feetY)).toBe(proposalEncounter);
+      }
       expect(nearestEncounter(targets, partner.x, feetY + 90)).toBe(
         proposalEncounter
       );
-      expect(nearestEncounter(targets, 735, feetY)).toBe(items[4]);
-      expect(nearestEncounter(targets, 735, 1195)).toBe(items[4]);
+      expect(nearestEncounter(targets, 640, 1200)).toBe(proposalEncounter);
+      expect(nearestEncounter(targets, 670, feetY)).toBeNull();
+    });
+    it("leaves the side of the bouquet table clear even with every guest slot occupied", () => {
+      for (const y of [1135, 1195, 1218, 1240, 1300]) {
+        expect(nearestEncounter(targets, 735, y)).toBe(items[4]);
+      }
       expect(nearestEncounter(targets, 680, 1420)?.target.kind).toBe("npc");
     });
     it("provides a clear horizontal approach from the aisle for each item", () => {
