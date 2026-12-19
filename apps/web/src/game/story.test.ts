@@ -52,7 +52,9 @@ describe.each(["adrian", "josephine"] as const)(
       );
       expect(triggers.map((t) => t.ids)).toContainEqual(["lunch", "dinner"]);
       expect(new Set(triggers.map((t) => t.y)).size).toBe(triggers.length);
-      for (const { y } of triggers) {
+      for (const { x, y } of triggers) {
+        expect(x).toBeGreaterThan(0);
+        expect(x).toBeLessThan(WORLD_WIDTH);
         expect(y).toBeGreaterThan(partner.y);
         expect(y).toBeLessThan(WORLD_PLAYABLE_BOTTOM);
       }

@@ -1,10 +1,12 @@
-export type Cue = "ring" | "guest" | "connect" | "disconnect" | "pop" | "chime";
+export type Cue =
+  "ring" | "guest" | "connect" | "disconnect" | "pop" | "chime" | "story";
 const lengths = {
   ring: 4,
   guest: 0.55,
   connect: 0.65,
   disconnect: 0.65,
   pop: 0.5,
+  story: 0.8,
   chime: 1.2
 };
 
@@ -43,6 +45,9 @@ export async function renderCue(id: Cue) {
       tone(t, 293.66, 1.1, 0.09, 0.014);
       tone(t + 0.82, 440, 0.84, 0.055, 0.014);
     }
+  } else if (id === "story") {
+    tone(0, 739.99, 0.46, 0.18);
+    tone(0.1, 1108.73, 0.65, 0.14);
   } else if (id === "chime") {
     [587.33, 739.99, 880, 1174.66].forEach((hz, i) => {
       const t = [0, 0.089, 0.178, 0.32][i]!,
