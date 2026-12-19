@@ -953,152 +953,84 @@ describe("App", () => {
     ).toHaveAttribute("href", "/i/valid-token/avatar");
   });
 
-  it("waits for wishes to settle before scrolling to #avatar on both success and failure", async () => {
-    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
-      name: "Alice & Bob",
-      seatLimit: 2,
-      defaultLanguage: "en",
-      rsvp: {
-        isAttending: true,
-        dietaryRestrictions: null,
-        updatedAt: "2026-12-15T00:00:00.000Z"
-      },
-      wish: null,
-      character: null
-    });
-
-    let resolveWishes:
-      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
-      | undefined;
-    vi.spyOn(apiClient, "getWishes").mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveWishes = resolve;
-        })
-    );
-
-    const { unmount } = render(
-      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
-        <App />
-      </MemoryRouter>
-    );
-
-    const avatarHeading = await screen.findByRole("heading", {
-      name: "Join Us in The Game"
-    });
-    const avatarSection = avatarHeading.closest("section");
-    if (!avatarSection) throw new Error("Expected #avatar section");
-    const scrollIntoViewMock = vi.fn();
-    avatarSection.scrollIntoView = scrollIntoViewMock;
-
-    // Still loading wishes -> should not scroll yet
-    expect(scrollIntoViewMock).not.toHaveBeenCalled();
-
-    await act(async () => {
-      resolveWishes?.({
-        wishes: [
-          {
-            name: "Charlie",
-            message: "Long wish message",
-            updatedAt: "2026-12-15T00:00:00.000Z"
-          }
-        ],
-        total: 1,
-        limit: 3,
-        offset: 0
+  it.each(["success", "failure", "manual scroll"] as const)(
+    "handles #avatar scrolling after the initial wishes request (%s)",
+    async (scenario) => {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        defaultLanguage: "en",
+        rsvp: {
+          isAttending: true,
+          dietaryRestrictions: null,
+          updatedAt: "2026-12-15T00:00:00.000Z"
+        },
+        wish: null,
+        character: null
       });
-      await Promise.resolve();
-    });
 
-    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
-    expect(avatarSection).toHaveFocus();
-    unmount();
-
-    // Now verify failed wishes request also scrolls to #avatar once settled
-    let rejectWishes: ((reason?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, "getWishes").mockImplementation(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectWishes = reject;
-        })
-    );
-
-    render(
-      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
-        <App />
-      </MemoryRouter>
-    );
-
-    const errorAvatarHeading = await screen.findByRole("heading", {
-      name: "Join Us in The Game"
-    });
-    const errorAvatarSection = errorAvatarHeading.closest("section");
-    if (!errorAvatarSection) throw new Error("Expected #avatar section");
-    const errorScrollMock = vi.fn();
-    errorAvatarSection.scrollIntoView = errorScrollMock;
-
-    await act(async () => {
-      rejectWishes?.(new Error("Network error"));
-      await Promise.resolve();
-    });
-
-    expect(errorScrollMock).toHaveBeenCalledTimes(1);
-    expect(errorAvatarSection).toHaveFocus();
-  });
-
-  it("does not override intentional user scrolling while wishes are loading for #avatar", async () => {
-    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
-      name: "Alice & Bob",
-      seatLimit: 2,
-      defaultLanguage: "en",
-      rsvp: {
-        isAttending: true,
-        dietaryRestrictions: null,
-        updatedAt: "2026-12-15T00:00:00.000Z"
-      },
-      wish: null,
-      character: null
-    });
-
-    let resolveWishes:
-      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
-      | undefined;
-    vi.spyOn(apiClient, "getWishes").mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveWishes = resolve;
-        })
-    );
-
-    render(
-      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
-        <App />
-      </MemoryRouter>
-    );
-
-    const avatarHeading = await screen.findByRole("heading", {
-      name: "Join Us in The Game"
-    });
-    const avatarSection = avatarHeading.closest("section");
-    if (!avatarSection) throw new Error("Expected #avatar section");
-    const scrollIntoViewMock = vi.fn();
-    avatarSection.scrollIntoView = scrollIntoViewMock;
-
-    // Simulate the guest scrolling intentionally before wishes finish loading
-    window.dispatchEvent(new Event("wheel"));
-
-    await act(async () => {
-      resolveWishes?.({
-        wishes: [],
-        total: 0,
-        limit: 3,
-        offset: 0
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
       });
-      await Promise.resolve();
-    });
+      const getWishes = vi
+        .spyOn(apiClient, "getWishes")
+        .mockImplementation(async () => {
+          await pending;
+          if (scenario === "failure") throw new Error("Network error");
+          return {
+            wishes: [
+              {
+                name: "Charlie",
+                message: "Long wish message",
+                updatedAt: "2026-12-15T00:00:00.000Z"
+              }
+            ],
+            total: 1,
+            limit: 3,
+            offset: 0
+          };
+        });
 
-    expect(scrollIntoViewMock).not.toHaveBeenCalled();
-  });
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      const avatar = await screen.findByRole("region", {
+        name: "Join Us in The Game"
+      });
+      const scroll = vi.fn();
+      avatar.scrollIntoView = scroll;
+
+      // The section can render before the effect that starts the request.
+      await waitFor(() => expect(getWishes).toHaveBeenCalledOnce());
+      expect(scroll).not.toHaveBeenCalled();
+      expect(avatar).not.toHaveFocus();
+
+      if (scenario === "manual scroll") fireEvent.wheel(window);
+      await act(async () => {
+        release();
+      });
+
+      // A missing response must not make the manual scroll case pass.
+      expect(
+        screen.getByText(
+          scenario === "failure"
+            ? "We couldn't load guest wishes right now."
+            : "Long wish message"
+        )
+      ).toBeInTheDocument();
+      if (scenario === "manual scroll") {
+        expect(scroll).not.toHaveBeenCalled();
+        expect(avatar).not.toHaveFocus();
+      } else {
+        expect(scroll).toHaveBeenCalledTimes(1);
+        expect(avatar).toHaveFocus();
+      }
+    }
+  );
 
   it("shows pending and failed avatar submission states in JoinGameSection when closed mid-save", async () => {
     const user = userEvent.setup();
