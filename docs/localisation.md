@@ -13,7 +13,7 @@ The first available language wins in this order.
 3. The [invitation default](guest-administration.md#import-from-google-sheets) from the API. Migration 008 assigns English to existing invitations.
 4. Browser preferences, then English, when invitation data is unavailable.
 
-Only choosing a language in the menu saves a preference. With storage blocked the choice lasts for the current visit. The supported codes are `en`, `id` and `zh-Hant`. Unknown hints are ignored.
+Only choosing a language in the menu saves a preference. With storage blocked the choice lasts for the current visit. The supported codes are `en`, `id` and `zh-Hant`. Internal links carry a valid `lang` hint so refreshing a page keeps the same language. Unknown hints are ignored.
 
 Generated links omit the hint so an admin can change a default without resending a link. To test a changed default, open the original link in a fresh private browser session.
 

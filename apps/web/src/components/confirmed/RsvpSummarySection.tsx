@@ -5,7 +5,7 @@ import { useInviteContext } from "../../hooks/useInviteContext";
 
 const RsvpSummarySection = () => {
   const { t } = useTranslation();
-  const { guest, token, rsvpSubmission } = useInviteContext();
+  const { guest, paths, rsvpSubmission } = useInviteContext();
 
   const hasRsvp = guest.rsvp !== null;
   const isUpdatingRsvp = rsvpSubmission.status === "submitting";
@@ -94,7 +94,7 @@ const RsvpSummarySection = () => {
       </p>
 
       <Link
-        to={`/i/${encodeURIComponent(token)}/details#rsvp`}
+        to={`${paths.details}#rsvp`}
         className="mt-4 inline-block w-full max-w-xs rounded-2xl border-2 border-surface/80 bg-transparent px-6 py-3.5 text-center text-sm font-bold tracking-wide text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
       >
         <span className="inline-block">{ctaLabel}</span>

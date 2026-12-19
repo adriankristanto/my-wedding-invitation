@@ -43,7 +43,7 @@ const fonts = [
   ]
 ];
 
-async function mockInvitation(page, defaultLanguage) {
+async function mockInvitation(page, defaultLanguage, rsvp = guest.rsvp) {
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.hostname === "fonts.googleapis.com") {
@@ -64,7 +64,7 @@ async function mockInvitation(page, defaultLanguage) {
         path: resolve("node_modules", fonts[Number(path.split("/").pop())][3])
       });
     if (path === "/api/invites/preview-token")
-      return route.fulfill({ json: { ...guest, defaultLanguage } });
+      return route.fulfill({ json: { ...guest, rsvp, defaultLanguage } });
     if (path === "/" || path.startsWith("/i/"))
       return route.fulfill({ path: "dist/index.html" });
     if (path.startsWith("/assets/") || path === "/favicon.svg")
@@ -72,6 +72,28 @@ async function mockInvitation(page, defaultLanguage) {
     return route.abort();
   });
 }
+
+test("the link language survives an RSVP reload and yields to an explicit choice", async ({
+  page
+}) => {
+  await mockInvitation(page, "en", null);
+  await page.goto(origin + "/i/preview-token?lang=id&source=family");
+  await page
+    .getByRole("button", { name: /ketuk untuk membuka undangan/i })
+    .tap();
+  await page.getByRole("link", { name: "RSVP" }).tap();
+  await expect(page).toHaveURL(origin + "/i/preview-token/details?lang=id");
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Pernikahan Adrian & Josephine" })
+  ).toBeVisible();
+  await page.getByRole("button", { name: /ganti bahasa/i }).tap();
+  await page.getByRole("menuitemradio", { name: "繁體中文" }).tap();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Adrian & Josephine 的婚禮" })
+  ).toBeVisible();
+});
 
 for (const [locale, language] of [
   // Deliberately disagree with the browser to verify invitation defaults.

@@ -22,7 +22,8 @@ import {
   upsertRsvp,
   upsertWish
 } from "../api/client";
-import { applyInitialLanguage } from "../i18n";
+import { createInvitePaths } from "../invitePaths";
+import { applyInitialLanguage, languageHint } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
 import LoadingScreen from "../components/LoadingScreen";
@@ -106,7 +107,7 @@ const prefersReducedMotion = (): boolean =>
 const InviteLayout = () => {
   const { token } = useParams();
   const { pathname, hash, search } = useLocation();
-  // Resolve once per invitation. Internal links can drop the query string.
+  // Read the current hint without refetching the invitation on POV changes.
   const applyGuestLanguage = useEffectEvent((guest: GuestDto) => {
     applyInitialLanguage(search, guest.defaultLanguage);
   });
@@ -418,11 +419,12 @@ const InviteLayout = () => {
     );
   }
 
-  const homeTo = `/i/${encodeURIComponent(token)}`;
+  const paths = createInvitePaths(token, languageHint(search));
   const outletContext: InviteOutletContext | null = loadedGuest
     ? {
         guest: loadedGuest,
         token,
+        paths,
         isIntroActive: isSplashActive,
         updateGuest,
         rsvpSubmission,
@@ -453,7 +455,7 @@ const InviteLayout = () => {
             {t("skipToContent")}
           </a>
           <div className="flex min-h-dvh flex-col">
-            <NavigationBar homeTo={homeTo} />
+            <NavigationBar homeTo={paths.home} />
             <main
               ref={mainRef}
               id="main-content"
@@ -461,7 +463,7 @@ const InviteLayout = () => {
               className="flex flex-1 flex-col focus:outline-none"
             >
               {/* require pathname to reset the error boundary. without it, clicking "back to home" button will just change the outlet, but never unmount the error boundary since the error boundary is the parent of the outlet */}
-              <RouteErrorBoundary homeTo={homeTo} resetKey={pathname}>
+              <RouteErrorBoundary homeTo={paths.home} resetKey={pathname}>
                 <Suspense
                   key={pathname}
                   fallback={

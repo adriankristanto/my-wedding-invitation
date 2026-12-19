@@ -29,6 +29,11 @@ const storageKey = "wedding.language";
 
 let temporaryChoice: Language | undefined;
 
+export function languageHint(search: string) {
+  const hint = new URLSearchParams(search).get("lang");
+  return isGuestLanguage(hint) ? hint : undefined;
+}
+
 export function initialLanguage(
   search = "",
   guestDefault?: Language
@@ -40,8 +45,8 @@ export function initialLanguage(
   } catch {
     // Private browsing can restrict storage.
   }
-  const hint = new URLSearchParams(search).get("lang");
-  if (isGuestLanguage(hint)) return hint;
+  const hint = languageHint(search);
+  if (hint) return hint;
   if (isGuestLanguage(guestDefault)) return guestDefault;
 
   const preferences = navigator.languages?.length

@@ -26,7 +26,7 @@ const AvatarPage = () => {
   const navigate = useNavigate();
   const {
     guest,
-    token,
+    paths,
     characterSubmission,
     submitCharacter,
     clearCharacterError
@@ -123,6 +123,8 @@ const AvatarPage = () => {
     }
   };
 
+  const confirmedTo = `${paths.confirmed}#avatar`;
+
   const handleSave = async () => {
     const parsed = upsertCharacterRequestSchema.safeParse({
       customisations: serializeAvatarConfig(config)
@@ -138,7 +140,7 @@ const AvatarPage = () => {
     if (saved) {
       if (isMountedRef.current) {
         setDraft(null);
-        void navigate(`/i/${encodeURIComponent(token)}/confirmed#avatar`);
+        void navigate(confirmedTo);
       }
     } else if (isMountedRef.current) {
       setDraft(null);
@@ -150,8 +152,6 @@ const AvatarPage = () => {
     if (tab === "outfit") return t("avatar.tabOutfit");
     return t("avatar.tabAccessories");
   };
-
-  const confirmedTo = `/i/${encodeURIComponent(token)}/confirmed#avatar`;
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col bg-ink px-4 pt-6 pb-12">

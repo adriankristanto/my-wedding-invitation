@@ -136,6 +136,9 @@ describe("App", () => {
       </MemoryRouter>
     );
     await screen.findByRole("button", { name: "Ketuk untuk membuka undangan" });
+    expect(
+      screen.getByRole("link", { name: "RSVP", hidden: true })
+    ).toHaveAttribute("href", "/i/first/details");
     await user.click(screen.getByRole("link", { name: "Next" }));
     await screen.findByRole("button", { name: "輕觸開啟邀請函" });
     expect(localStorage.getItem("wedding.language")).toBeNull();
@@ -623,7 +626,7 @@ describe("App", () => {
     });
 
     const { container } = render(
-      <MemoryRouter initialEntries={["/i/valid-token/details"]}>
+      <MemoryRouter initialEntries={["/i/valid-token/details?lang=en"]}>
         <App />
       </MemoryRouter>
     );
@@ -666,6 +669,9 @@ describe("App", () => {
         name: "Thank You for Confirming Your RSVP"
       })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /change your rsvp here/i })
+    ).toHaveAttribute("href", "/i/valid-token/details?lang=en#rsvp");
   });
 
   it("switches the language of errors without replacing guests' wishes or drafts", async () => {
@@ -1186,7 +1192,7 @@ describe("App", () => {
       });
 
     const { container } = render(
-      <MemoryRouter initialEntries={["/i/valid-token/play"]}>
+      <MemoryRouter initialEntries={["/i/valid-token/play?lang=en"]}>
         <App />
       </MemoryRouter>
     );
@@ -1231,7 +1237,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: /^rsvp$/i }));
     expect(
       screen.getByRole("link", { name: /go to rsvp page/i })
-    ).toHaveAttribute("href", "/i/valid-token/details#rsvp");
+    ).toHaveAttribute("href", "/i/valid-token/details?lang=en#rsvp");
     await user.click(screen.getByRole("button", { name: /back to the game/i }));
     expect(
       screen.getByRole("button", { name: /no interaction/i })

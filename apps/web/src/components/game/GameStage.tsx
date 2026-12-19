@@ -40,7 +40,6 @@ const NPC_FETCH_TIMEOUT_MS = 5000;
 
 type GameStageProps = {
   pov: StoryPov;
-  homeTo: string;
   onSwitchPov: () => void;
   onReload?: () => void;
 };
@@ -54,9 +53,9 @@ type EngineLoadState =
   | { key: string; status: "ready" }
   | { key: string; status: "error"; reason: GameLoadError };
 
-const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
+const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
   const { t } = useTranslation();
-  const { guest, token } = useInviteContext();
+  const { guest, token, paths } = useInviteContext();
   useSyncMemories();
   const isMuted = useAudioStore((state) => state.isMuted);
   const [npcsState, setNpcsState] = useState<NpcsFetchState | null>(null);
@@ -264,7 +263,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
 
   const povLabel =
     pov === "adrian" ? t("game.adrianPov") : t("game.josephinePov");
-  const rsvpTo = guest.rsvp ? `${homeTo}/confirmed` : `${homeTo}/details#rsvp`;
+  const rsvpTo = guest.rsvp ? paths.confirmed : `${paths.details}#rsvp`;
 
   return (
     <div className="relative mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-md flex-col overflow-hidden bg-night text-surface">
@@ -341,7 +340,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
                 </button>
               )}
               <Link
-                to={homeTo}
+                to={paths.home}
                 className="mt-1 text-xs font-bold tracking-wider text-surface/75 underline underline-offset-4 transition-colors hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
               >
                 {t("errors.backHome")}
