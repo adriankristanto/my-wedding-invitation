@@ -341,7 +341,25 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(
       screen.getByRole("dialog").querySelector(".lucide-mic, .lucide-video")
     ).toBeNull();
-    fireEvent.click(dialog.getByRole("button", { name: "End call" }));
+    const hangup = dialog.getByRole("button", { name: "End call" });
+    expect(hangup).toBeEnabled();
+    const lastMessage = screen.getByText(/Wish you were here/).closest("li")!;
+    // React uses the prefixed event in jsdom without AnimationEvent.
+    const finish = (message: HTMLElement) =>
+      fireEvent(
+        message,
+        new Event(
+          "AnimationEvent" in window ? "animationend" : "webkitAnimationEnd",
+          { bubbles: true }
+        )
+      );
+    for (const message of messages) {
+      if (message !== lastMessage) finish(message);
+    }
+    expect(hangup).toHaveAttribute("data-complete", "false");
+    finish(lastMessage);
+    expect(hangup).toHaveAttribute("data-complete", "true");
+    fireEvent.click(hangup);
     expect(checkCall(callY + 10)).toBeNull();
     expect(checkCall(callY)).toBeNull();
     act(() => config?.callbacks.onInteract?.({ kind: "proposal" }));

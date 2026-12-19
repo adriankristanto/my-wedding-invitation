@@ -1,5 +1,9 @@
 import { partner } from "../story";
-import { getZoneTopY, WORLD_WIDTH } from "../worldConfig";
+import {
+  getZoneTopY,
+  PLAYER_DISPLAY_HEIGHT,
+  WORLD_WIDTH
+} from "../worldConfig";
 
 export type Point = { x: number; y: number };
 // Both front-facing portraits are 300 units tall, anchored at the feet.
@@ -190,22 +194,17 @@ export function tracePath(start: Point, route: ReturnType<typeof createRoute>) {
 }
 
 // One strand runs up from the player, enters the larger right loop, crosses to the left
-// and continues to the partner. Rotate the sketch for side approaches.
+// and continues to the partner. Keep the loops upright even off-centre.
 export function meetingPath(start: Point) {
   const curve = sampler(start);
-  const dx = start.x - destination.x,
-    dy = start.y - destination.y;
-  const gap = Math.hypot(dx, dy);
-  if (gap < 1) return tracePath(start, []);
-  const scale = Math.min(1, gap / 360);
-  const centerDistance = Math.min(gap * 0.5, 222);
+  const clearance = start.y - PLAYER_DISPLAY_HEIGHT / 2 - partner.y;
+  // The loops extend 40 units either side of their centre at full size.
+  // Leave a little breathing room above the player and below the partner.
+  const scale = Math.min(1, Math.max(0, clearance) / 100);
+  const centerX = (start.x + destination.x) / 2;
+  const centerY = partner.y + clearance / 2;
   function local(x: number, y: number): Point {
-    const along = (centerDistance + y * scale) / gap;
-    const across = (x * scale) / gap;
-    return {
-      x: destination.x + dx * along + dy * across,
-      y: destination.y + dy * along - dx * across
-    };
+    return { x: centerX + x * scale, y: centerY + y * scale };
   }
   const { cubic } = curve;
   // Shared tangents carry the strand through each turn. Keep the right

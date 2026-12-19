@@ -209,9 +209,11 @@ function Caller({
 
 function CallMessage({
   turn,
+  onShown,
   children
 }: {
   turn: number;
+  onShown?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -219,6 +221,7 @@ function CallMessage({
       onAnimationStart={() => {
         if (turn > 1) cue("pop");
       }}
+      onAnimationEnd={onShown}
       style={{ animationDelay: (turn - 1) * 1200 + "ms" }}
     >
       <div>
@@ -234,6 +237,7 @@ export function VideoCall({
 }: CloseProps & { onReceive: () => void }) {
   const { t } = useTranslation();
   const [received, receive] = useState(false);
+  const [conversationOver, setConversationOver] = useState(false);
   useLayoutEffect(() => {
     if (received) {
       cue("connect");
@@ -269,7 +273,9 @@ export function VideoCall({
             />
             <ol className="call-messages [&_span]:bg-yellow-100">
               <CallMessage turn={2}>{t("game.reply")}</CallMessage>
-              <CallMessage turn={4}>{t("game.wish")}</CallMessage>
+              <CallMessage turn={4} onShown={() => setConversationOver(true)}>
+                {t("game.wish")}
+              </CallMessage>
             </ol>
           </Caller>
           <Caller name={t("game.josephineName")} src={josephine}>
@@ -281,7 +287,8 @@ export function VideoCall({
           <div className="flex justify-center py-3">
             <button
               type="button"
-              className="press-icon cursor-pointer rounded-full"
+              className="end-call press-icon cursor-pointer rounded-full"
+              data-complete={conversationOver}
               aria-label={t("game.endCall")}
               onClick={endCall}
             >

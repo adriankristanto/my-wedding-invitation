@@ -2,6 +2,7 @@ import type { InteractionTarget, StoryPov } from "./types";
 import {
   getZoneTopY,
   MAP_WORLD_PER_TEX,
+  PLAYER_HITBOX_HEIGHT,
   type WorldRect,
   type WorldPropSpec,
   type ZoneId
@@ -82,7 +83,31 @@ export function landmarkDepth(
   return support.depthY + 1;
 }
 
+// Encounters use the bottom of the player's shoes. Allow room for the
+// desk and chair between the player and the laptop (277 units).
+export function collectibleEncounter({
+  id,
+  x,
+  y,
+  zone
+}: ReturnType<typeof getLandmarks>[number]): Encounter {
+  return {
+    x,
+    y: getZoneTopY(zone) + y,
+    radius: 320,
+    target: { kind: "collectible", id }
+  };
+}
+
 export const partner = { x: 540, y: 800 };
+export const proposalEncounter: Encounter = {
+  x: partner.x,
+  y: partner.y + 335,
+  radius: 95,
+  target: { kind: "proposal" }
+};
+// Arcade world bounds stop the top edge of the shoe hitbox.
+export const proposalTop = proposalEncounter.y - PLAYER_HITBOX_HEIGHT;
 export const callY = getZoneTopY(3) + 940;
 
 // Dismissing a call consumes this crossing only. Answering consumes the call
@@ -173,7 +198,7 @@ const positions = {
     [685, 1680]
   ],
   5: [
-    [395, 1120],
+    [395, 1170],
     [680, 1370],
     [396, 1510],
     [680, 1760],

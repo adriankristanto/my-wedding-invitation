@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectibleEncounter,
   getStoryTriggers,
   notes,
   guestSlots,
@@ -10,6 +11,8 @@ import {
   memories,
   nearestEncounter,
   partner,
+  proposalEncounter,
+  proposalTop,
   type Encounter
 } from "./story";
 import {
@@ -49,7 +52,7 @@ describe.each(["adrian", "josephine"] as const)(
       expect(triggers.map((t) => t.ids)).toContainEqual(["lunch", "dinner"]);
       expect(new Set(triggers.map((t) => t.y)).size).toBe(triggers.length);
       for (const { y } of triggers) {
-        expect(y).toBeGreaterThan(partner.y);
+        expect(y).toBeGreaterThan(proposalTop + PLAYER_HITBOX_HEIGHT);
         expect(y).toBeLessThan(WORLD_PLAYABLE_BOTTOM);
       }
     });
@@ -116,7 +119,8 @@ describe.each(["adrian", "josephine"] as const)(
           Math.abs(x - WORLD_WIDTH / 2) - feet.width / 2
         ).toBeGreaterThanOrEqual(80);
         expect(y).toBeLessThan(WORLD_PLAYABLE_BOTTOM);
-        expect(Math.hypot(x - partner.x, y - partner.y)).toBeGreaterThan(255);
+        expect(feet.y).toBeGreaterThanOrEqual(proposalTop);
+        expect(nearestEncounter([proposalEncounter], x, y)).toBeNull();
         expect(
           colliders.some(
             (r) =>
@@ -128,9 +132,50 @@ describe.each(["adrian", "josephine"] as const)(
         ).toBe(false);
       }
     });
+    const items = landmarks.map(collectibleEncounter);
+    const targets = [
+      ...items,
+      proposalEncounter,
+      ...allGuests.map((spot, index): Encounter => ({
+        ...spot,
+        radius: 164,
+        target: { kind: "npc", index }
+      }))
+    ];
+    it("reaches each item from below without taking over the centre aisle", () => {
+      // Standing positions just past the desk, chair or pedestal in each map.
+      const approaches = [
+        [215, 1115],
+        [200, pov === "adrian" ? 890 : 1010],
+        [894, 1100],
+        [179, 1010],
+        [930, 1360]
+      ] as const;
+      approaches.forEach(([x, localY], index) => {
+        const item = items[index]!;
+        const y = getZoneTopY(landmarks[index]!.zone) + localY;
+        expect(nearestEncounter(targets, x, y)).toBe(item);
+        expect(nearestEncounter(items, WORLD_WIDTH / 2, item.y)).toBeNull();
+      });
+    });
+    it("keeps the proposal, nearby guest and bouquet distinct", () => {
+      const feetY = proposalTop + PLAYER_HITBOX_HEIGHT;
+      expect(nearestEncounter(targets, partner.x, feetY)).toBe(
+        proposalEncounter
+      );
+      expect(nearestEncounter(targets, partner.x, feetY + 90)).toBe(
+        proposalEncounter
+      );
+      expect(nearestEncounter(targets, 735, feetY)).toBe(items[4]);
+      expect(nearestEncounter(targets, 735, 1195)).toBe(items[4]);
+      expect(nearestEncounter(targets, 680, 1420)?.target.kind).toBe("npc");
+    });
     it("provides a clear horizontal approach from the aisle for each item", () => {
       for (const item of landmarks) {
-        const y = getZoneTopY(item.zone) + item.y;
+        const y = Math.max(
+          getZoneTopY(item.zone) + item.y,
+          proposalTop + PLAYER_HITBOX_HEIGHT
+        );
         const direction = Math.sign(item.x - WORLD_WIDTH / 2);
         for (
           let x = WORLD_WIDTH / 2;
