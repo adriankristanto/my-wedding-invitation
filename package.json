@@ -42,6 +42,7 @@
     "format:fix": "prettier --write .",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
+    "test:visual": "pnpm -C packages/shared build && pnpm -C apps/web build && pnpm -C apps/web test:visual",
     "test": "pnpm -F @my-wedding-invitation/shared build && pnpm -r test"
   }
 }
