@@ -2,7 +2,13 @@ import type Phaser from "phaser";
 import { partner } from "../story";
 import { type ZoneId } from "../worldConfig";
 import { Heartbeat, meetingFrame, echoDelay, trailLength } from "./heartbeat";
-import { meetingPath, pointAt, type Point, tracePath } from "./threadPath";
+import {
+  destination,
+  meetingPath,
+  pointAt,
+  type Point,
+  tracePath
+} from "./threadPath";
 
 const floorDepth = 1;
 const red = 0xd93448;
@@ -29,8 +35,9 @@ export class RedThreadEffect {
   update(delta: number, origin: Point, chapter: ZoneId, meeting: boolean) {
     this.graphics.clear();
     if (meeting) {
-      // Between the partner (feet at partner.y) and the approaching player.
-      if (!this.finale) this.graphics.setDepth(partner.y + 0.5);
+      // Pass behind the portrait when approaching from above the partner.
+      const depth = partner.y + (origin.y < destination.y ? -0.5 : 0.5);
+      if (this.graphics.depth !== depth) this.graphics.setDepth(depth);
       this.finish(delta, origin);
       return;
     }
@@ -96,7 +103,7 @@ export class RedThreadEffect {
       const p = pointAt(path, distance);
       const behind = end - distance;
       const taper = final
-        ? Math.min(1, distance / 120)
+        ? Math.min(1, distance / Math.min(120, path.length / 2))
         : Math.min(1, (distance - from) / trailLength);
       const light = Math.exp(-((behind / 39) ** 2));
       const alpha = opacity * taper;

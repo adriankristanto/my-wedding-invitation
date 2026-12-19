@@ -1,9 +1,5 @@
 import { partner } from "../story";
-import {
-  getZoneTopY,
-  PLAYER_DISPLAY_HEIGHT,
-  WORLD_WIDTH
-} from "../worldConfig";
+import { getZoneTopY, WORLD_WIDTH } from "../worldConfig";
 
 export type Point = { x: number; y: number };
 // Both front-facing portraits are 300 units tall, anchored at the feet.
@@ -11,17 +7,16 @@ export type Point = { x: number; y: number };
 export const destination = { x: partner.x + 12, y: partner.y - 167 };
 const center = WORLD_WIDTH / 2;
 
-const patterns = ["heart", "heartbeat", "loops", "pair"] as const;
+const patterns = ["heart", "heartbeat", "loops", "pair", "wedding"] as const;
 type Motif = (typeof patterns)[number];
 
 // Keep the same bends for a whole playthrough. The doorway sections stay straight.
 export function createRoute(random = Math.random) {
-  // Deal one flourish per chapter without repeating until all four have appeared.
+  // Shuffle the five motifs across the five chapters, one of each per walk.
   const remaining = [...patterns];
   return ([1, 2, 3, 4, 5] as const)
     .flatMap((zone) => {
       const top = getZoneTopY(zone);
-      if (!remaining.length) remaining.push(...patterns);
       // Give walkers a clear view ahead in the first two rooms.
       const motifOffset = zone <= 2 ? 560 : 960;
       const [pattern] = remaining.splice(
@@ -96,6 +91,26 @@ function heart({ cubic }: Curve, local: Local) {
   cubic(local(116, 64), local(36, 51), local(0, 0));
 }
 
+// Keep the logo upright and scale both axes together so the loops fit the pulse.
+function wedding(
+  { cubic }: Curve,
+  local: Local,
+  enter: Point,
+  exit: Point,
+  end: Point
+) {
+  cubic(enter, local(-11, 46), local(7, 10));
+  cubic(local(25, -26), local(42, -40), local(67, -40));
+  cubic(local(92, -40), local(111, -24), local(111, -3));
+  cubic(local(111, 21), local(91, 38), local(64, 38));
+  cubic(local(37, 38), local(22, 24), local(2, 6));
+  cubic(local(-18, -12), local(-35, -24), local(-61, -24));
+  cubic(local(-87, -24), local(-105, -13), local(-105, 4));
+  cubic(local(-105, 21), local(-87, 32), local(-63, 32));
+  cubic(local(-39, 32), local(-15, 22), local(-12, -14));
+  cubic(local(-9, -50), exit, end);
+}
+
 function flourish(curve: Curve, motif: Motif, endY: number, sign: number) {
   const { last, cubic } = curve;
   const mid = (last.y + endY) / 2;
@@ -104,6 +119,15 @@ function flourish(curve: Curve, motif: Motif, endY: number, sign: number) {
   const exit = { x: center, y: endY + 65 };
   const end = { x: center, y: endY };
   switch (motif) {
+    case "wedding":
+      wedding(
+        curve,
+        (x, y) => ({ x: center + x * 0.65, y: mid + y * 0.65 }),
+        enter,
+        exit,
+        end
+      );
+      break;
     case "heartbeat":
       cubic(enter, p(44, 60), p(44, 46));
       cubic(p(44, 30), p(-91, 44), p(-91, 22));
@@ -193,34 +217,16 @@ export function tracePath(start: Point, route: ReturnType<typeof createRoute>) {
   return curve.path();
 }
 
-// One strand runs up from the player, enters the larger right loop, crosses to the left
-// and continues to the partner. Keep the loops upright even off-centre.
+// A direct strand works from either side, including above the partner.
 export function meetingPath(start: Point) {
-  const curve = sampler(start);
-  const clearance = start.y - PLAYER_DISPLAY_HEIGHT / 2 - partner.y;
-  // The loops extend up to 40 units above and below the centre. Leave
-  // space at both ends while keeping the two lobes broad at close range.
-  const scaleY = Math.min(1, Math.max(0, clearance) / 100);
-  const scaleX = Math.min(1, Math.max(0, clearance) / 80);
-  const centerX = (start.x + destination.x) / 2;
-  const centerY = partner.y + clearance / 2;
-  function local(x: number, y: number): Point {
-    return { x: centerX + x * scaleX, y: centerY + y * scaleY };
-  }
-  const { cubic } = curve;
-  // Shared tangents carry the strand through each turn. Keep the right
-  // loop fuller and slightly higher, with two distinct bridge crossings.
-  cubic(local(-26, 106), local(-11, 46), local(7, 10));
-  cubic(local(25, -26), local(42, -40), local(67, -40));
-  cubic(local(92, -40), local(111, -24), local(111, -3));
-  cubic(local(111, 21), local(91, 38), local(64, 38));
-  cubic(local(37, 38), local(22, 24), local(2, 6));
-  cubic(local(-18, -12), local(-35, -24), local(-61, -24));
-  cubic(local(-87, -24), local(-105, -13), local(-105, 4));
-  cubic(local(-105, 21), local(-87, 32), local(-63, 32));
-  cubic(local(-39, 32), local(-15, 22), local(-12, -14));
-  cubic(local(-9, -50), local(-19, -116), destination);
-  return curve.path();
+  const length = Math.hypot(destination.x - start.x, destination.y - start.y);
+  return {
+    samples: [
+      { ...start, distance: 0 },
+      { ...destination, distance: length }
+    ],
+    length
+  };
 }
 
 export function pointAt(

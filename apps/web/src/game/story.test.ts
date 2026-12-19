@@ -12,7 +12,8 @@ import {
   nearestEncounter,
   partner,
   proposalEncounter,
-  proposalTop,
+  partnerEncounter,
+  partnerFootprint,
   type Encounter
 } from "./story";
 import {
@@ -52,7 +53,7 @@ describe.each(["adrian", "josephine"] as const)(
       expect(triggers.map((t) => t.ids)).toContainEqual(["lunch", "dinner"]);
       expect(new Set(triggers.map((t) => t.y)).size).toBe(triggers.length);
       for (const { y } of triggers) {
-        expect(y).toBeGreaterThan(proposalTop + PLAYER_HITBOX_HEIGHT);
+        expect(y).toBeGreaterThan(partner.y);
         expect(y).toBeLessThan(WORLD_PLAYABLE_BOTTOM);
       }
     });
@@ -111,7 +112,19 @@ describe.each(["adrian", "josephine"] as const)(
       expect(nearestEncounter([npc, item], 70, 270)).toBeNull();
     });
     const allGuests = guestSlots.flat();
-    const obstacles = [...colliders, ...allGuests.map(guestFootprint)];
+    const obstacles = [
+      ...colliders,
+      partnerFootprint,
+      ...allGuests.map(guestFootprint)
+    ];
+    const blocked = (x: number, y: number) =>
+      obstacles.some(
+        (r) =>
+          x + PLAYER_HITBOX_WIDTH / 2 > r.x &&
+          x - PLAYER_HITBOX_WIDTH / 2 < r.x + r.width &&
+          y > r.y &&
+          y - PLAYER_HITBOX_HEIGHT < r.y + r.height
+      );
     it("keeps guest feet off furniture, outside the meeting point and within the playable map", () => {
       for (const { x, y } of allGuests) {
         const feet = guestFootprint({ x, y });
@@ -119,8 +132,10 @@ describe.each(["adrian", "josephine"] as const)(
           Math.abs(x - WORLD_WIDTH / 2) - feet.width / 2
         ).toBeGreaterThanOrEqual(80);
         expect(y).toBeLessThan(WORLD_PLAYABLE_BOTTOM);
-        expect(feet.y).toBeGreaterThanOrEqual(proposalTop);
-        expect(nearestEncounter([proposalEncounter], x, y)).toBeNull();
+        expect(feet.y).toBeGreaterThan(partner.y);
+        expect(
+          nearestEncounter([partnerEncounter, proposalEncounter], x, y)
+        ).toBeNull();
         expect(
           colliders.some(
             (r) =>
@@ -135,6 +150,7 @@ describe.each(["adrian", "josephine"] as const)(
     const items = landmarks.map(collectibleEncounter);
     const targets = [
       ...items,
+      partnerEncounter,
       proposalEncounter,
       ...allGuests.map((spot, index): Encounter => ({
         ...spot,
@@ -158,9 +174,24 @@ describe.each(["adrian", "josephine"] as const)(
         expect(nearestEncounter(items, WORLD_WIDTH / 2, item.y)).toBeNull();
       });
     });
+    it("allows a full lap around the partner with the proposal still available", () => {
+      function check(x: number, y: number) {
+        expect(blocked(x, y)).toBe(false);
+        expect(nearestEncounter(targets, x, y)?.target.kind).toBe("proposal");
+      }
+      for (let x = partner.x - 110; x <= partner.x + 110; x += 5) {
+        check(x, 640);
+        check(x, 1070);
+      }
+      for (let y = 640; y <= 1070; y += 5) {
+        check(partner.x - 110, y);
+        check(partner.x + 110, y);
+      }
+      expect(blocked(partner.x, 1069)).toBe(true);
+      expect(blocked(partner.x, partner.y)).toBe(true);
+    });
     it("keeps the proposal active while stepping right, then clears it before the bouquet", () => {
-      const feetY = proposalTop + PLAYER_HITBOX_HEIGHT;
-      expect(feetY).toBe(partner.y + 310);
+      const feetY = proposalEncounter.y;
       for (let x = partner.x; x <= 660; x += 5) {
         expect(nearestEncounter(targets, x, feetY)).toBe(proposalEncounter);
       }
@@ -178,25 +209,14 @@ describe.each(["adrian", "josephine"] as const)(
     });
     it("provides a clear horizontal approach from the aisle for each item", () => {
       for (const item of landmarks) {
-        const y = Math.max(
-          getZoneTopY(item.zone) + item.y,
-          proposalTop + PLAYER_HITBOX_HEIGHT
-        );
+        const y = getZoneTopY(item.zone) + item.y;
         const direction = Math.sign(item.x - WORLD_WIDTH / 2);
         for (
           let x = WORLD_WIDTH / 2;
           Math.abs(item.x - x) > 190;
           x += direction * 10
         ) {
-          expect(
-            obstacles.some(
-              (r) =>
-                x + PLAYER_HITBOX_WIDTH / 2 > r.x &&
-                x - PLAYER_HITBOX_WIDTH / 2 < r.x + r.width &&
-                y > r.y &&
-                y - PLAYER_HITBOX_HEIGHT < r.y + r.height
-            )
-          ).toBe(false);
+          expect(blocked(x, y)).toBe(false);
         }
       }
     });

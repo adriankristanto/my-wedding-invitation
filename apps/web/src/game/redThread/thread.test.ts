@@ -1,12 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { partner, proposalEncounter } from "../story";
-import {
-  PLAYER_DISPLAY_HEIGHT,
-  getPlayerWorldFootprint,
-  PLAYER_SPAWN,
-  getZoneTopY,
-  WORLD_WIDTH
-} from "../worldConfig";
+import { PLAYER_SPAWN, getZoneTopY, WORLD_WIDTH } from "../worldConfig";
 import {
   meetingPath,
   createRoute,
@@ -17,17 +10,18 @@ import {
 import { Heartbeat, intervals, meetingFrame } from "./heartbeat";
 
 describe("red thread", () => {
-  it("mixes the four sketches with ordinary bends and keeps them within the aisle", () => {
+  it("mixes the five sketches with ordinary bends and keeps them within the aisle", () => {
     const route = createRoute(() => 0.25);
     const motifs = route.flatMap((section) =>
       section.motif ? [section.motif] : []
     );
     expect(motifs).toHaveLength(5);
-    expect(motifs.slice(0, 4).sort()).toEqual([
+    expect(motifs.sort()).toEqual([
       "heart",
       "heartbeat",
       "loops",
-      "pair"
+      "pair",
+      "wedding"
     ]);
     for (const section of route) {
       if (!section.motif) continue;
@@ -97,64 +91,37 @@ describe("red thread", () => {
     }
   });
 
-  it("draws the two lobes of the final knot in a single pass between hearts", () => {
-    const start = { x: destination.x, y: destination.y + 400 };
-    const { samples } = meetingPath(start);
-    expect(samples[0]).toMatchObject(start);
-    expect(samples.at(-1)).toMatchObject(destination);
-    const left = samples.findIndex((p) => p.x < destination.x - 85);
-    const right = samples.findIndex((p) => p.x > destination.x + 85);
-    expect(right).toBeGreaterThan(0);
-    expect(left).toBeGreaterThan(right);
-    expect(
-      samples.every((p, i) => i === 0 || p.distance > samples[i - 1]!.distance)
-    ).toBe(true);
+  it("moves the wedding logo between chapters and traces its right loop first", () => {
+    const first = createRoute(() => 0.99).find((s) => s.motif === "wedding")!;
+    const last = createRoute(() => 0).find((s) => s.motif === "wedding")!;
+    expect(first.y).toBeGreaterThan(getZoneTopY(1));
+    expect(last.y).toBeLessThan(getZoneTopY(4));
+    for (const section of [first, last]) {
+      const x = WORLD_WIDTH / 2;
+      const { samples } = tracePath({ x, y: section.y + 400 }, [section]);
+      const right = samples.findIndex((p) => p.x > x + 70);
+      const left = samples.findIndex((p) => p.x < x - 65);
+      expect(right).toBeGreaterThan(0);
+      expect(left).toBeGreaterThan(right);
+    }
   });
 
-  const reach = proposalEncounter.horizontalReach ?? proposalEncounter.radius;
-  it.each([-reach, 0, reach])(
-    "fits both loops between the sprites at the closest approach (offset %i)",
-    (offset) => {
-      const shoes = getPlayerWorldFootprint(0, 0);
-      const start = {
-        x: partner.x + offset,
-        y: proposalEncounter.y - shoes.y - shoes.height
-      };
-      const head = start.y - PLAYER_DISPLAY_HEIGHT / 2;
-      const { samples } = meetingPath(start);
-      // The top and bottom turns of each loop must stay clear of both sprites.
-      const turns = samples.filter((p, i) => {
-        const prev = samples[i - 1];
-        const next = samples[i + 1];
-        return prev && next && (p.y - prev.y) * (next.y - p.y) < 0;
-      });
-      expect(turns).toHaveLength(4);
-      const ys = turns.map((p) => p.y);
-      expect(Math.min(...ys)).toBeGreaterThan(partner.y);
-      expect(Math.max(...ys)).toBeLessThan(head);
-      expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(39, 0);
-      const xs = samples
-        .filter((p) => p.y > partner.y && p.y < head)
-        .map((p) => p.x);
-      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(135, 0);
-      expect(samples.at(-1)).toMatchObject(destination);
-    }
-  );
-
-  it("rounds the outside turns without tight corners", () => {
-    const path = meetingPath({ x: destination.x, y: destination.y + 400 });
-    // Check the bend over a fixed length of thread regardless of sample density.
-    let maxDeviation = 0;
-    for (let d = 7; d < path.length - 7; d++) {
-      const a = pointAt(path, d - 7),
-        b = pointAt(path, d),
-        c = pointAt(path, d + 7);
-      maxDeviation = Math.max(
-        maxDeviation,
-        Math.hypot((a.x + c.x) / 2 - b.x, (a.y + c.y) / 2 - b.y)
-      );
-    }
-    expect(maxDeviation).toBeLessThan(1.5);
+  it.each([
+    { x: 540, y: 942 },
+    { x: 430, y: 672 },
+    { x: 650, y: 672 },
+    { x: 540, y: 512 }
+  ])("connects the hearts directly from $x, $y without reversing", (start) => {
+    const path = meetingPath(start);
+    expect(pointAt(path, 0)).toMatchObject(start);
+    expect(pointAt(path, path.length)).toMatchObject(destination);
+    expect(pointAt(path, path.length / 2)).toMatchObject({
+      x: (start.x + destination.x) / 2,
+      y: (start.y + destination.y) / 2
+    });
+    expect(path.length).toBeCloseTo(
+      Math.hypot(destination.x - start.x, destination.y - start.y)
+    );
   });
 
   it("travels the full length of a loop even when it crosses itself", () => {

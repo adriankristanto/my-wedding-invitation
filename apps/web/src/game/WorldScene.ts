@@ -16,8 +16,9 @@ import {
   landmarkDepth,
   nearestEncounter,
   partner,
+  partnerEncounter,
+  partnerFootprint,
   proposalEncounter,
-  proposalTop,
   getStoryTriggers,
   type Encounter
 } from "./story";
@@ -164,6 +165,7 @@ export class WorldScene extends Phaser.Scene {
   private stepDistance = 0;
   private currentChapter: ZoneId = 1;
   private thread?: RedThreadEffect;
+  private proposalPrompt?: Phaser.GameObjects.Image;
   private isPaused = false;
   private isMuted: boolean;
   private readonly encounters = new Map<Encounter, Phaser.GameObjects.Image>();
@@ -372,9 +374,8 @@ export class WorldScene extends Phaser.Scene {
     const top = getZoneTopY(this.loadedThrough);
     // Leave room for the chapter label and retry control above the sprite
     // when the camera reaches the edge of the loaded world.
-    // Keep the full restaurant in view, but stop the player across the
-    // entire aisle so they cannot walk around the partner.
-    const limit = top === 0 ? proposalTop : top + 3 * PLAYER_DISPLAY_HEIGHT;
+    // Once the restaurant is loaded its counter is the only upper boundary.
+    const limit = top === 0 ? 0 : top + 3 * PLAYER_DISPLAY_HEIGHT;
     this.physics.world.setBounds(
       0,
       limit,
@@ -551,6 +552,9 @@ export class WorldScene extends Phaser.Scene {
     partnerSprite.setScale(300 / partnerSprite.height);
     const prompt = this.add.image(x, y - 350, "prompt").setDepth(y + 1);
     this.float(prompt);
+    this.proposalPrompt = prompt;
+    this.addObstacle(obstacles, partnerFootprint);
+    this.encounters.set(partnerEncounter, partnerSprite);
     this.encounters.set(proposalEncounter, partnerSprite);
 
     // Optional avatars decode independently. One broken image cannot delay
@@ -609,6 +613,10 @@ export class WorldScene extends Phaser.Scene {
       this.mountConfig.callbacks.onInteract?.(call);
       return;
     }
+    // The floating marker would otherwise cover the player's face behind the partner.
+    this.proposalPrompt?.setVisible(
+      y >= partner.y || Math.abs(x - partner.x) >= 90
+    );
     const nearest = nearestEncounter(this.encounters.keys(), x, y);
     if (nearest !== this.nearby) {
       if (
