@@ -1,13 +1,27 @@
 import { describe, it, expect } from "vitest";
-import { PLAYER_SPAWN, getZoneTopY, WORLD_WIDTH } from "../worldConfig";
+import {
+  PLAYER_SPAWN,
+  PLAYER_SPEED,
+  getChapterForY,
+  getPlayerWorldFootprint,
+  getZoneTopY,
+  WORLD_WIDTH
+} from "../worldConfig";
 import {
   meetingPath,
   createRoute,
   tracePath,
   pointAt,
-  destination
+  destination,
+  directionCue
 } from "./threadPath";
-import { Heartbeat, intervals, meetingFrame } from "./heartbeat";
+import {
+  Heartbeat,
+  intervals,
+  meetingFrame,
+  echoDelay,
+  trailLength
+} from "./heartbeat";
 
 describe("red thread", () => {
   it("mixes the five sketches with ordinary bends and keeps them within the aisle", () => {
@@ -159,6 +173,75 @@ describe("red thread", () => {
       expect(beats[1]?.path.samples[0]).toMatchObject(moved);
     }
   );
+  it.each([
+    // Waiting 4.5s at spawn used to leave both Chapter 2 passes above the screen.
+    { seed: 0.78, x: 540, height: 1866, wait: 4500 },
+    { seed: 0.99, x: 540, height: 1200, wait: 0 },
+    { seed: 0.7, x: 320, height: 1400, wait: 500 },
+    { seed: 0.5, x: 540, height: 1600, wait: 2500 },
+    { seed: 0, x: 930, height: 1200, wait: 3000 }
+  ])(
+    "shows both loops on screen before the player passes them (seed $seed)",
+    ({ seed, x, height, wait }) => {
+      const route = createRoute(() => seed);
+      const logoY = route.find((s) => s.motif === "wedding")!.logoY!;
+      const clock = new Heartbeat(route);
+      const delta = 16;
+      for (let time = 0; time < 35000; time += delta) {
+        const y =
+          PLAYER_SPAWN.y - (Math.max(0, time - wait) * PLAYER_SPEED) / 1000;
+        if (y < logoY + 172) break;
+        const shoes = getPlayerWorldFootprint(x, y);
+        const chapter = getChapterForY(shoes.y + shoes.height);
+        const viewTop = y - height / 2 + 155;
+        const pulses = clock.advance(delta, chapter, { x, y }, viewTop);
+        if (logoY - 40 < viewTop) continue;
+        for (const { path, age } of pulses) {
+          const { logo } = path;
+          if (!logo) continue;
+          for (const head of [age, age - echoDelay]) {
+            if (head < logo.to || head - trailLength > logo.from) continue;
+            expect(pointAt(path, logo.from).y).toBeCloseTo(logoY + 6.5);
+            expect(pointAt(path, logo.to).y).toBeCloseTo(logoY - 9.1);
+            return;
+          }
+        }
+      }
+      throw new Error("The wedding logo never fit inside the visible trail");
+    }
+  );
+
+  it("does not launch extra beats after a visible logo or when using the stationary cue", () => {
+    const route = createRoute(() => 0.99);
+    const clock = new Heartbeat(route);
+    const first = clock.advance(650, 1, PLAYER_SPAWN, 8000)[0]!;
+    clock.advance(first.path.logo!.to, 1, PLAYER_SPAWN, 8000);
+    const closer = { x: 540, y: 8800 };
+    expect(clock.advance(10, 1, closer, 8000)).toHaveLength(1);
+    clock.reset();
+    expect(clock.advance(10, 1, closer, 8000)).toHaveLength(0);
+    expect(new Heartbeat(route).advance(10, 1, closer)).toHaveLength(0);
+  });
+
+  it.each([
+    [735, 650, -1, 1],
+    [345, 650, 1, 1],
+    [735, 800, -1, 0],
+    [540, 1400, 0, -1]
+  ])(
+    "aims the reduced-motion cue toward the partner from (%i, %i)",
+    (x, feet, dx, dy) => {
+      const shoes = getPlayerWorldFootprint(0, 0);
+      const origin = { x, y: feet - shoes.y - shoes.height };
+      const [tx, ty, ax, ay, bx, by] = directionCue(origin, 5);
+      expect(Math.sign(tx - (ax + bx) / 2)).toBe(dx);
+      expect(Math.sign(ty - (ay + by) / 2)).toBe(dy);
+      const [upX, upY, , baseY] = directionCue(origin, 4);
+      expect(upX).toBe(x);
+      expect(upY).toBeLessThan(baseY);
+    }
+  );
+
   it("retires completed pulses", () => {
     const clock = new Heartbeat();
     clock.advance(650, 5, { x: 540, y: 1100 });
