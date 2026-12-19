@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { partner, proposalEncounter } from "../story";
 import {
-  PLAYER_DISPLAY_HEIGHT,
-  getPlayerWorldFootprint,
   PLAYER_SPAWN,
+  PLAYER_SPEED,
+  getChapterForY,
+  getPlayerWorldFootprint,
   getZoneTopY,
   WORLD_WIDTH
 } from "../worldConfig";
@@ -12,22 +12,30 @@ import {
   createRoute,
   tracePath,
   pointAt,
-  destination
+  destination,
+  directionCue
 } from "./threadPath";
-import { Heartbeat, intervals, meetingFrame } from "./heartbeat";
+import {
+  Heartbeat,
+  intervals,
+  meetingFrame,
+  echoDelay,
+  trailLength
+} from "./heartbeat";
 
 describe("red thread", () => {
-  it("mixes the four sketches with ordinary bends and keeps them within the aisle", () => {
+  it("mixes the five sketches with ordinary bends and keeps them within the aisle", () => {
     const route = createRoute(() => 0.25);
     const motifs = route.flatMap((section) =>
       section.motif ? [section.motif] : []
     );
     expect(motifs).toHaveLength(5);
-    expect(motifs.slice(0, 4).sort()).toEqual([
+    expect(motifs.sort()).toEqual([
       "heart",
       "heartbeat",
       "loops",
-      "pair"
+      "pair",
+      "wedding"
     ]);
     for (const section of route) {
       if (!section.motif) continue;
@@ -97,58 +105,37 @@ describe("red thread", () => {
     }
   });
 
-  it("draws the two lobes of the final knot in a single pass between hearts", () => {
-    const start = { x: destination.x, y: destination.y + 400 };
-    const { samples } = meetingPath(start);
-    expect(samples[0]).toMatchObject(start);
-    expect(samples.at(-1)).toMatchObject(destination);
-    const left = samples.findIndex((p) => p.x < destination.x - 85);
-    const right = samples.findIndex((p) => p.x > destination.x + 85);
-    expect(right).toBeGreaterThan(0);
-    expect(left).toBeGreaterThan(right);
-    expect(
-      samples.every((p, i) => i === 0 || p.distance > samples[i - 1]!.distance)
-    ).toBe(true);
+  it("moves the wedding logo between chapters and traces its right loop first", () => {
+    const first = createRoute(() => 0.99).find((s) => s.motif === "wedding")!;
+    const last = createRoute(() => 0).find((s) => s.motif === "wedding")!;
+    expect(first.y).toBeGreaterThan(getZoneTopY(1));
+    expect(last.y).toBeLessThan(getZoneTopY(4));
+    for (const section of [first, last]) {
+      const x = WORLD_WIDTH / 2;
+      const { samples } = tracePath({ x, y: section.y + 400 }, [section]);
+      const right = samples.findIndex((p) => p.x > x + 70);
+      const left = samples.findIndex((p) => p.x < x - 65);
+      expect(right).toBeGreaterThan(0);
+      expect(left).toBeGreaterThan(right);
+    }
   });
 
-  it.each([-proposalEncounter.radius, 0, proposalEncounter.radius])(
-    "fits both loops between the sprites at the closest approach (offset %i)",
-    (offset) => {
-      const shoes = getPlayerWorldFootprint(0, 0);
-      const start = {
-        x: partner.x + offset,
-        y: proposalEncounter.y - shoes.y - shoes.height
-      };
-      const head = start.y - PLAYER_DISPLAY_HEIGHT / 2;
-      const { samples } = meetingPath(start);
-      const middle = (start.x + destination.x) / 2;
-      // Only measure the outer loops, excluding the diagonal leads to each heart.
-      const left = samples.filter((p) => p.x < middle - 70);
-      const right = samples.filter((p) => p.x > middle + 70);
-      expect(left.length).toBeGreaterThan(0);
-      expect(right.length).toBeGreaterThan(0);
-      for (const point of [...left, ...right]) {
-        expect(point.y).toBeGreaterThan(partner.y);
-        expect(point.y).toBeLessThan(head);
-      }
-      expect(samples.at(-1)).toMatchObject(destination);
-    }
-  );
-
-  it("rounds the outside turns without tight corners", () => {
-    const path = meetingPath({ x: destination.x, y: destination.y + 400 });
-    // Check the bend over a fixed length of thread regardless of sample density.
-    let maxDeviation = 0;
-    for (let d = 7; d < path.length - 7; d++) {
-      const a = pointAt(path, d - 7),
-        b = pointAt(path, d),
-        c = pointAt(path, d + 7);
-      maxDeviation = Math.max(
-        maxDeviation,
-        Math.hypot((a.x + c.x) / 2 - b.x, (a.y + c.y) / 2 - b.y)
-      );
-    }
-    expect(maxDeviation).toBeLessThan(1.5);
+  it.each([
+    { x: 540, y: 942 },
+    { x: 430, y: 672 },
+    { x: 650, y: 672 },
+    { x: 540, y: 512 }
+  ])("connects the hearts directly from $x, $y without reversing", (start) => {
+    const path = meetingPath(start);
+    expect(pointAt(path, 0)).toMatchObject(start);
+    expect(pointAt(path, path.length)).toMatchObject(destination);
+    expect(pointAt(path, path.length / 2)).toMatchObject({
+      x: (start.x + destination.x) / 2,
+      y: (start.y + destination.y) / 2
+    });
+    expect(path.length).toBeCloseTo(
+      Math.hypot(destination.x - start.x, destination.y - start.y)
+    );
   });
 
   it("travels the full length of a loop even when it crosses itself", () => {
@@ -186,6 +173,75 @@ describe("red thread", () => {
       expect(beats[1]?.path.samples[0]).toMatchObject(moved);
     }
   );
+  it.each([
+    // Waiting 4.5s at spawn used to leave both Chapter 2 passes above the screen.
+    { seed: 0.78, x: 540, height: 1866, wait: 4500 },
+    { seed: 0.99, x: 540, height: 1200, wait: 0 },
+    { seed: 0.7, x: 320, height: 1400, wait: 500 },
+    { seed: 0.5, x: 540, height: 1600, wait: 2500 },
+    { seed: 0, x: 930, height: 1200, wait: 3000 }
+  ])(
+    "shows both loops on screen before the player passes them (seed $seed)",
+    ({ seed, x, height, wait }) => {
+      const route = createRoute(() => seed);
+      const logoY = route.find((s) => s.motif === "wedding")!.logoY!;
+      const clock = new Heartbeat(route);
+      const delta = 16;
+      for (let time = 0; time < 35000; time += delta) {
+        const y =
+          PLAYER_SPAWN.y - (Math.max(0, time - wait) * PLAYER_SPEED) / 1000;
+        if (y < logoY + 172) break;
+        const shoes = getPlayerWorldFootprint(x, y);
+        const chapter = getChapterForY(shoes.y + shoes.height);
+        const viewTop = y - height / 2 + 155;
+        const pulses = clock.advance(delta, chapter, { x, y }, viewTop);
+        if (logoY - 40 < viewTop) continue;
+        for (const { path, age } of pulses) {
+          const { logo } = path;
+          if (!logo) continue;
+          for (const head of [age, age - echoDelay]) {
+            if (head < logo.to || head - trailLength > logo.from) continue;
+            expect(pointAt(path, logo.from).y).toBeCloseTo(logoY + 6.5);
+            expect(pointAt(path, logo.to).y).toBeCloseTo(logoY - 9.1);
+            return;
+          }
+        }
+      }
+      throw new Error("The wedding logo never fit inside the visible trail");
+    }
+  );
+
+  it("does not launch extra beats after a visible logo or when using the stationary cue", () => {
+    const route = createRoute(() => 0.99);
+    const clock = new Heartbeat(route);
+    const first = clock.advance(650, 1, PLAYER_SPAWN, 8000)[0]!;
+    clock.advance(first.path.logo!.to, 1, PLAYER_SPAWN, 8000);
+    const closer = { x: 540, y: 8800 };
+    expect(clock.advance(10, 1, closer, 8000)).toHaveLength(1);
+    clock.reset();
+    expect(clock.advance(10, 1, closer, 8000)).toHaveLength(0);
+    expect(new Heartbeat(route).advance(10, 1, closer)).toHaveLength(0);
+  });
+
+  it.each([
+    [735, 650, -1, 1],
+    [345, 650, 1, 1],
+    [735, 800, -1, 0],
+    [540, 1400, 0, -1]
+  ])(
+    "aims the reduced-motion cue toward the partner from (%i, %i)",
+    (x, feet, dx, dy) => {
+      const shoes = getPlayerWorldFootprint(0, 0);
+      const origin = { x, y: feet - shoes.y - shoes.height };
+      const [tx, ty, ax, ay, bx, by] = directionCue(origin, 5);
+      expect(Math.sign(tx - (ax + bx) / 2)).toBe(dx);
+      expect(Math.sign(ty - (ay + by) / 2)).toBe(dy);
+      const [upX, upY, , baseY] = directionCue(origin, 4);
+      expect(upX).toBe(x);
+      expect(upY).toBeLessThan(baseY);
+    }
+  );
+
   it("retires completed pulses", () => {
     const clock = new Heartbeat();
     clock.advance(650, 5, { x: 540, y: 1100 });

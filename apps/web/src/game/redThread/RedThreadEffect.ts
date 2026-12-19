@@ -1,8 +1,15 @@
 import type Phaser from "phaser";
 import { partner } from "../story";
-import { type ZoneId } from "../worldConfig";
+import { WORLD_HEIGHT, type ZoneId } from "../worldConfig";
 import { Heartbeat, meetingFrame, echoDelay, trailLength } from "./heartbeat";
-import { meetingPath, pointAt, type Point, tracePath } from "./threadPath";
+import {
+  destination,
+  directionCue,
+  meetingPath,
+  pointAt,
+  type Point,
+  type ThreadPath
+} from "./threadPath";
 
 const floorDepth = 1;
 const red = 0xd93448;
@@ -29,40 +36,50 @@ export class RedThreadEffect {
   update(delta: number, origin: Point, chapter: ZoneId, meeting: boolean) {
     this.graphics.clear();
     if (meeting) {
-      // Between the partner (feet at partner.y) and the approaching player.
-      if (!this.finale) this.graphics.setDepth(partner.y + 0.5);
+      // Pass behind the portrait when approaching from above the partner.
+      const depth = partner.y + (origin.y < destination.y ? -0.5 : 0.5);
+      if (this.graphics.depth !== depth) this.graphics.setDepth(depth);
       this.finish(delta, origin);
       return;
     }
     if (this.finale) {
-      this.graphics.setDepth(floorDepth);
       this.finale = undefined;
       this.heartbeat.reset();
     }
-    const beats = this.heartbeat.advance(delta, chapter, origin);
+    // The stationary arrow is a UI cue. Keep it above the restaurant counter
+    // and restore floor depth if the guest turns Reduce Motion off mid-game.
+    const depth = this.reduced.matches ? WORLD_HEIGHT + 1 : floorDepth;
+    if (this.graphics.depth !== depth) this.graphics.setDepth(depth);
+    const camera = this.scene.cameras.main;
+    // Leave room for the chapter label above the two loops.
+    const viewTop = camera.worldView.top + 48 / camera.zoom;
+    const beats = this.heartbeat.advance(
+      delta,
+      chapter,
+      origin,
+      this.reduced.matches ? undefined : viewTop
+    );
     if (this.reduced.matches) {
       const latest = beats.at(-1);
       if (!latest || latest.age > 1400) return;
       // A short stationary cue, without a moving trail or a flash.
-      const x = origin.x,
-        y = origin.y - 157;
+      const alpha = Math.sin((Math.PI * latest.age) / 1400);
+      const triangle = directionCue(origin, chapter);
       this.graphics
-        .fillStyle(red, 0.82 * Math.sin((Math.PI * latest.age) / 1400))
-        .fillTriangle(x - 13, y + 15, x, y, x + 13, y + 15);
+        .lineStyle(4, 0xffffff, 0.85 * alpha)
+        .strokeTriangle(...triangle)
+        .fillStyle(red, 0.92 * alpha)
+        .fillTriangle(...triangle);
       return;
     }
     for (const { path, age } of beats) {
-      // One world unit per millisecond. Both strokes follow the same snapshot.
+      // Both strokes follow the same snapshot.
       this.pulse(path, age, 1);
       this.pulse(path, age - echoDelay, 0.65);
     }
   }
 
-  private pulse(
-    path: ReturnType<typeof tracePath>,
-    distance: number,
-    strength: number
-  ) {
+  private pulse(path: ThreadPath, distance: number, strength: number) {
     if (distance < 0 || distance >= path.length + trailLength) return;
     const head = pointAt(path, distance);
     const view = this.scene.cameras.main.worldView;
@@ -80,7 +97,7 @@ export class RedThreadEffect {
   // Feather the leading edge along the strand. A narrow warm highlight
   // follows the curve instead of placing a circular marker at the tip.
   private stroke(
-    path: ReturnType<typeof tracePath>,
+    path: ThreadPath,
     from: number,
     end: number,
     opacity: number,
@@ -96,7 +113,7 @@ export class RedThreadEffect {
       const p = pointAt(path, distance);
       const behind = end - distance;
       const taper = final
-        ? Math.min(1, distance / 120)
+        ? Math.min(1, distance / Math.min(120, path.length / 2))
         : Math.min(1, (distance - from) / trailLength);
       const light = Math.exp(-((behind / 39) ** 2));
       const alpha = opacity * taper;

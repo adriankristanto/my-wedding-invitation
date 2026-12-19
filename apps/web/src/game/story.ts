@@ -103,14 +103,33 @@ export function collectibleEncounter({
 }
 
 export const partner = { x: 540, y: 800 };
-export const proposalEncounter: Encounter = {
-  x: partner.x,
-  y: partner.y + 335,
-  radius: 120,
+// Keep the approaching player's head just below the partner's feet. Leave
+// both sides open and enough space to walk behind, in front of the counter.
+const spaceBehindPartner = 120;
+const frontStop = partner.y + 270;
+export const partnerFootprint: WorldRect = {
+  x: partner.x - 60,
+  y: partner.y - spaceBehindPartner,
+  width: 120,
+  height: frontStop - PLAYER_HITBOX_HEIGHT - (partner.y - spaceBehindPartner)
+};
+
+export const partnerEncounter: Encounter = {
+  ...partner,
+  radius: 260,
+  horizontalReach: 140,
   target: { kind: "proposal" }
 };
-// Arcade world bounds stop the top edge of the shoe hitbox.
-export const proposalTop = proposalEncounter.y - PLAYER_HITBOX_HEIGHT;
+
+// Preserve the original approach from the aisle as well as the walk-around area.
+export const proposalEncounter: Encounter = {
+  x: partner.x,
+  y: partner.y + 310,
+  // Keep the prompt available from the same approach distance, clear of the bouquet.
+  radius: 145,
+  horizontalReach: 120,
+  target: { kind: "proposal" }
+};
 export const callY = getZoneTopY(3) + 940;
 
 // Dismissing a call consumes this crossing only. Answering consumes the call
@@ -201,10 +220,11 @@ const positions = {
     [685, 1680]
   ],
   5: [
-    [395, 1170],
+    // Leave space for the player to turn the corner beside the partner.
+    [395, 1200],
     // Keep the bouquet approach clear and leave room between guest avatars.
     [680, 1510],
-    [396, 1510],
+    [396, 1535],
     [680, 1860],
     [388, 1870],
     [122, 1385]

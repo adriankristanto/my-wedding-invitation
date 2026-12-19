@@ -1,8 +1,9 @@
 import { partner } from "../story";
 import {
   getZoneTopY,
-  PLAYER_DISPLAY_HEIGHT,
-  WORLD_WIDTH
+  WORLD_WIDTH,
+  getPlayerWorldFootprint,
+  type ZoneId
 } from "../worldConfig";
 
 export type Point = { x: number; y: number };
@@ -11,24 +12,45 @@ export type Point = { x: number; y: number };
 export const destination = { x: partner.x + 12, y: partner.y - 167 };
 const center = WORLD_WIDTH / 2;
 
-const patterns = ["heart", "heartbeat", "loops", "pair"] as const;
+// Point from the player's feet towards the partner's feet, keeping the
+// stationary cue above the player's head even when aiming down or sideways.
+const shoes = getPlayerWorldFootprint(0, 0);
+export function directionCue(origin: Point, chapter: ZoneId) {
+  const dx = chapter === 5 ? partner.x - origin.x : 0;
+  const dy =
+    chapter === 5 ? partner.y - (origin.y + shoes.y + shoes.height) : -1;
+  const length = Math.hypot(dx, dy) || 1;
+  const ux = dx / length;
+  const uy = dy / length;
+  const x = origin.x;
+  const y = origin.y - 157;
+  return [
+    x + ux * 17,
+    y + uy * 17,
+    x - ux * 11 + uy * 13,
+    y - uy * 11 - ux * 13,
+    x - ux * 11 - uy * 13,
+    y - uy * 11 + ux * 13
+  ] as const;
+}
+
+const patterns = ["heart", "heartbeat", "loops", "pair", "wedding"] as const;
 type Motif = (typeof patterns)[number];
 
 // Keep the same bends for a whole playthrough. The doorway sections stay straight.
 export function createRoute(random = Math.random) {
-  // Deal one flourish per chapter without repeating until all four have appeared.
+  // Shuffle the five motifs across the five chapters, one of each per walk.
   const remaining = [...patterns];
   return ([1, 2, 3, 4, 5] as const)
     .flatMap((zone) => {
       const top = getZoneTopY(zone);
-      if (!remaining.length) remaining.push(...patterns);
       // Give walkers a clear view ahead in the first two rooms.
       const motifOffset = zone <= 2 ? 560 : 960;
       const [pattern] = remaining.splice(
         Math.floor(random() * remaining.length),
         1
       );
-      return [1460, 960, 560, 0].map((offset) => {
+      return [1460, 960, 560, 0].map((offset, index, offsets) => {
         const straight = zone <= 2 && offset === 0;
         const sign = random() < 0.5 ? -1 : 1;
         const style = random();
@@ -36,6 +58,12 @@ export function createRoute(random = Math.random) {
           y: top + offset,
           bend: straight ? 0 : sign * (65 + random() * 45),
           motif: offset === motifOffset ? pattern : undefined,
+          // The logo stays at the same crossing even when a pulse starts
+          // partway through its section.
+          logoY:
+            offset === motifOffset && pattern === "wedding"
+              ? top + (offset + offsets[index - 1]!) / 2
+              : undefined,
           loop: !straight && offset !== motifOffset && style < 0.22,
           reverse: style < 0.65
         };
@@ -82,6 +110,7 @@ function sampler(start: Point) {
 }
 
 type Curve = ReturnType<typeof sampler>;
+export type ThreadPath = ReturnType<Curve["path"]>;
 type Local = (x: number, y: number) => Point;
 
 function loop({ cubic }: Curve, local: Local) {
@@ -96,7 +125,34 @@ function heart({ cubic }: Curve, local: Local) {
   cubic(local(116, 64), local(36, 51), local(0, 0));
 }
 
-function flourish(curve: Curve, motif: Motif, endY: number, sign: number) {
+// Keep the logo upright and scale both axes together so the loops fit the pulse.
+function wedding(curve: Curve, mid: number, endY: number) {
+  const { cubic, last } = curve;
+  const local: Local = (x, y) => ({ x: center + x * 0.65, y: mid + y * 0.65 });
+  const enter = { x: last.x, y: last.y - 65 };
+  const exit = { x: center, y: endY + 65 };
+  const end = { x: center, y: endY };
+  cubic(enter, local(-11, 46), local(7, 10));
+  const from = curve.last.distance;
+  cubic(local(25, -26), local(42, -40), local(67, -40));
+  cubic(local(92, -40), local(111, -24), local(111, -3));
+  cubic(local(111, 21), local(91, 38), local(64, 38));
+  cubic(local(37, 38), local(22, 24), local(2, 6));
+  cubic(local(-18, -12), local(-35, -24), local(-61, -24));
+  cubic(local(-87, -24), local(-105, -13), local(-105, 4));
+  cubic(local(-105, 21), local(-87, 32), local(-63, 32));
+  cubic(local(-39, 32), local(-15, 22), local(-12, -14));
+  const to = curve.last.distance;
+  cubic(local(-9, -50), exit, end);
+  return { from, to };
+}
+
+function flourish(
+  curve: Curve,
+  motif: Exclude<Motif, "wedding">,
+  endY: number,
+  sign: number
+) {
   const { last, cubic } = curve;
   const mid = (last.y + endY) / 2;
   const p: Local = (x, y) => ({ x: center + sign * x, y: mid + y });
@@ -142,11 +198,18 @@ export function tracePath(start: Point, route: ReturnType<typeof createRoute>) {
     cubic({ x: last.x, y: middle }, { x: end.x, y: middle }, end);
   }
   let joined = false;
-  for (const { y, bend, loop, reverse, motif } of route) {
+  let logo: ReturnType<typeof wedding> | undefined;
+  for (const { y, bend, loop, reverse, motif, logoY } of route) {
     const last = curve.last;
     const height = last.y - y;
     if (height < 140) continue;
-    if (!joined && (Math.abs(start.x - center) > 30 || height < 320)) {
+    if (motif === "wedding") {
+      if (logoY !== undefined && last.y - logoY >= 140) {
+        logo = wedding(curve, logoY, y);
+      } else {
+        join({ x: center, y });
+      }
+    } else if (!joined && (Math.abs(start.x - center) > 30 || height < 320)) {
       join({ x: center, y });
     } else if (motif) {
       flourish(curve, motif, y, Math.sign(bend));
@@ -190,40 +253,23 @@ export function tracePath(start: Point, route: ReturnType<typeof createRoute>) {
     joined = true;
   }
   join(destination);
-  return curve.path();
+  return { ...curve.path(), logo };
 }
 
-// One strand runs up from the player, enters the larger right loop, crosses to the left
-// and continues to the partner. Keep the loops upright even off-centre.
+// A direct strand works from either side, including above the partner.
 export function meetingPath(start: Point) {
-  const curve = sampler(start);
-  const clearance = start.y - PLAYER_DISPLAY_HEIGHT / 2 - partner.y;
-  // The loops extend 40 units either side of their centre at full size.
-  // Leave a little breathing room above the player and below the partner.
-  const scale = Math.min(1, Math.max(0, clearance) / 100);
-  const centerX = (start.x + destination.x) / 2;
-  const centerY = partner.y + clearance / 2;
-  function local(x: number, y: number): Point {
-    return { x: centerX + x * scale, y: centerY + y * scale };
-  }
-  const { cubic } = curve;
-  // Shared tangents carry the strand through each turn. Keep the right
-  // loop fuller and slightly higher, with two distinct bridge crossings.
-  cubic(local(-26, 106), local(-11, 46), local(7, 10));
-  cubic(local(25, -26), local(42, -40), local(67, -40));
-  cubic(local(92, -40), local(111, -24), local(111, -3));
-  cubic(local(111, 21), local(91, 38), local(64, 38));
-  cubic(local(37, 38), local(22, 24), local(2, 6));
-  cubic(local(-18, -12), local(-35, -24), local(-61, -24));
-  cubic(local(-87, -24), local(-105, -13), local(-105, 4));
-  cubic(local(-105, 21), local(-87, 32), local(-63, 32));
-  cubic(local(-39, 32), local(-15, 22), local(-12, -14));
-  cubic(local(-9, -50), local(-19, -116), destination);
-  return curve.path();
+  const length = Math.hypot(destination.x - start.x, destination.y - start.y);
+  return {
+    samples: [
+      { ...start, distance: 0 },
+      { ...destination, distance: length }
+    ],
+    length
+  };
 }
 
 export function pointAt(
-  { samples, length }: ReturnType<typeof tracePath>,
+  { samples, length }: ThreadPath,
   distance: number
 ): Point {
   if (distance <= 0) return samples[0]!;
