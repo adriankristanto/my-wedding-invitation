@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import i18n, { initialLanguage, resources, selectLanguage } from "./index";
-import { buildWeddingIcs, VENUE_MAPS_URL } from "../utils/calendar";
+import { buildWeddingIcs } from "../utils/calendar";
+import { venue, VENUE_MAPS_URL } from "../wedding";
 
 describe("language selection", () => {
   it.each([
@@ -70,7 +71,7 @@ function placeholders(text: unknown): unknown {
   );
 }
 
-describe.each(["id", "zh-Hant"] as const)("%s invitation", (language) => {
+describe.each(["en", "id", "zh-Hant"] as const)("%s invitation", (language) => {
   it("preserves every dynamic value and story reference", () => {
     expect(placeholders(resources[language].translation)).toEqual(
       placeholders(resources.en.translation)
@@ -92,6 +93,11 @@ describe.each(["id", "zh-Hant"] as const)("%s invitation", (language) => {
     });
     const unfolded = calendar.replace(/\r\n /g, "");
     expect(unfolded).toContain("DTSTART:20270116T090000Z");
+    expect(unfolded).toContain("DTEND:20270116T140000Z");
+    expect(unfolded).toContain("LOCATION:" + venue.replaceAll(",", "\\,"));
+    expect(new URL(VENUE_MAPS_URL).searchParams.get("query")).toBe(venue);
+    expect(description).toContain(t("details.matrimonyTime"));
+    expect(description).toContain(t("details.receptionTime"));
     expect(unfolded).toContain("SUMMARY:" + t("details.title"));
     expect(unfolded).toContain("DESCRIPTION:" + description);
     expect(description).toContain(VENUE_MAPS_URL);

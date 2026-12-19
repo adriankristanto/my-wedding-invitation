@@ -24,6 +24,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "unicode-segmenter": "0.17.3",
     "zod": "^4.6.7"
   }
 }

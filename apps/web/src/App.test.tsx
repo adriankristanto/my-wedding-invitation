@@ -509,7 +509,9 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: "Adrian & Josephine 的婚禮" })
     ).toBeInTheDocument();
-    expect(screen.getByText("2027 年 1 月 16 日")).toBeInTheDocument();
+    expect(
+      screen.getByText(/2027\s*年\s*1\s*月\s*16\s*日/)
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /切換語言/ })).toHaveTextContent(
       "ZH"
     );
@@ -553,10 +555,20 @@ describe("App", () => {
     expect(screen.getByText("Seats reserved for you")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
 
-    await user.type(
-      screen.getByLabelText(/food allergies or dietary restrictions/i),
-      "No shellfish"
+    const dietary = screen.getByLabelText(
+      /food allergies or dietary restrictions/i
     );
+    const submit = screen.getByRole("button", { name: /submit your rsvp/i });
+    const fullNote = "👨‍👩‍👧‍👦".repeat(500);
+    fireEvent.change(dietary, { target: { value: fullNote } });
+    expect(screen.getByText("500/500")).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+    fireEvent.change(dietary, { target: { value: fullNote + "字" } });
+    expect(dietary).toHaveValue(fullNote + "字");
+    expect(dietary).toHaveAttribute("aria-invalid", "true");
+    expect(submit).toBeDisabled();
+    fireEvent.change(dietary, { target: { value: "" } });
+    await user.type(dietary, "No shellfish");
 
     await expect(container).toHaveNoAccessibilityViolations();
 
@@ -612,6 +624,13 @@ describe("App", () => {
       screen.getByRole("menuitemradio", { name: "Bahasa Indonesia" })
     );
     expect(screen.getByText(/silakan tulis ucapan/i)).toBeInTheDocument();
+    const message = screen.getByRole("textbox");
+    fireEvent.change(message, { target: { value: "💍❤️" } });
+    expect(screen.getByText("2/1000")).toBeInTheDocument();
+    fireEvent.change(message, { target: { value: "字".repeat(1001) } });
+    expect(message).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("1001/1000")).toBeInTheDocument();
+    fireEvent.change(message, { target: { value: "" } });
     const draft = "Selamat, Adrian & Josephine!";
     await user.type(screen.getByRole("textbox"), draft);
     await user.click(screen.getByRole("button", { name: /ganti bahasa/i }));

@@ -10,7 +10,10 @@ import {
   type UpsertRsvpRequest
 } from "@my-wedding-invitation/shared";
 
-const MAX_DIETARY_LENGTH = 500;
+import {
+  measureGuestText,
+  dietaryLimit
+} from "@my-wedding-invitation/shared/guestText";
 
 type RsvpDraft = {
   isAttending: boolean | null;
@@ -43,11 +46,22 @@ const RsvpSection = () => {
     : submittedPayload
       ? (submittedPayload.dietaryRestrictions ?? "")
       : (guest.rsvp?.dietaryRestrictions ?? "");
-  const errorMessage = validationError
-    ? t(validationError)
-    : rsvpSubmission.status === "error"
-      ? t("rsvp.submitError")
+  const measurement = measureGuestText(
+    isAttending ? dietary : "",
+    dietaryLimit
+  );
+  const limitError = measurement.tooLong
+    ? t("errors.textTooLong", { count: dietaryLimit.characters })
+    : measurement.tooLarge
+      ? t("errors.textTooLarge")
       : null;
+  const errorMessage =
+    limitError ??
+    (validationError
+      ? t(validationError)
+      : rsvpSubmission.status === "error"
+        ? t("rsvp.submitError")
+        : null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -59,7 +73,7 @@ const RsvpSection = () => {
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (isSubmitting) return;
+    if (isSubmitting || !measurement.valid) return;
 
     if (isAttending === null) {
       setValidationError("rsvp.selectRequired");
@@ -193,7 +207,8 @@ const RsvpSection = () => {
                 disabled={isSubmitting}
                 id="dietary-input"
                 rows={3}
-                maxLength={MAX_DIETARY_LENGTH}
+                aria-invalid={!!limitError}
+                aria-describedby="dietary-count"
                 value={dietary}
                 onChange={(event) => {
                   setDraft({
@@ -206,8 +221,11 @@ const RsvpSection = () => {
                 placeholder={t("rsvp.dietaryPlaceholder")}
                 className="mt-2 w-full resize-none rounded-xl border border-surface/30 bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <p className="mt-1 text-right text-xs text-surface/65 tabular-nums">
-                {dietary.length}/{MAX_DIETARY_LENGTH}
+              <p
+                id="dietary-count"
+                className="mt-1 text-right text-xs text-surface/65 tabular-nums"
+              >
+                {measurement.count}/{dietaryLimit.characters}
               </p>
             </div>
           </div>
@@ -232,7 +250,7 @@ const RsvpSection = () => {
           <button
             type="submit"
             aria-busy={isSubmitting}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !measurement.valid}
             className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
             <span className="inline-block">

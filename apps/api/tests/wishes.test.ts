@@ -247,6 +247,24 @@ describe("Wishes routes", () => {
       expect(res.body).toEqual({ error: "Guest not found" });
     });
 
+    it("stores 1000 visible characters and rejects longer or oversized Unicode input", async () => {
+      await insertGuest(pool, {
+        name: "Lin",
+        seatLimit: 1,
+        secretToken: "unicode-token"
+      });
+      const put = (text: string) =>
+        request(app)
+          .put("/api/invites/unicode-token/wishes/mine")
+          .send({ message: text });
+      const text = "👨‍👩‍👧‍👦".repeat(1000);
+      const saved = await put(text);
+      expect(saved.status).toBe(200);
+      expect(saved.body.message).toBe(text);
+      expect((await put(text + "愛")).status).toBe(400);
+      expect((await put("a" + "\u0301".repeat(17000))).status).toBe(400);
+    });
+
     it("returns 400 when message is missing, empty, spaces-only, or exceeds 1000 chars", async () => {
       await insertGuest(pool, {
         name: "Jane Doe",

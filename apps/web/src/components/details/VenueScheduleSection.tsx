@@ -4,7 +4,7 @@ import venueBgUrl from "../../assets/details/venue.webp";
 import matrimonyUrl from "../../assets/details/matrimony.webp";
 import receptionUrl from "../../assets/details/reception.webp";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
-import { VENUE_EMBED_URL, VENUE_MAPS_URL } from "../../utils/calendar";
+import { VENUE_EMBED_URL, VENUE_MAPS_URL } from "../../wedding";
 
 const VenueScheduleSection = () => {
   const { t } = useTranslation();

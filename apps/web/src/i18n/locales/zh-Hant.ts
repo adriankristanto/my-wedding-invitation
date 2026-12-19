@@ -1,8 +1,13 @@
 import type { Translation } from "./en";
 import { storyNotesZh } from "./storyNotes.zh-Hant";
 
+import { couple, wedding, weddingDetails } from "../../wedding";
+
+const { groom, bride } = wedding;
+const details = weddingDetails("zh-TW");
+
 export const zhHant = {
-  pageTitle: "Adrian & Josephine 的婚禮邀請函",
+  pageTitle: `${couple} 的婚禮邀請函`,
   skipToContent: "跳至邀請函內容",
   nav: {
     homeLinkLabel: "回到邀請函首頁",
@@ -17,7 +22,7 @@ export const zhHant = {
     status: "正在載入您的邀請函…"
   },
   hero: {
-    photoAlt: "夕陽下，Adrian 和 Josephine 在海邊相擁",
+    photoAlt: `夕陽下，${groom.first} 和 ${bride.first} 在海邊相擁`,
     shortcuts: "邀請函快速連結",
     greeting: "親愛的",
     welcomeBody:
@@ -29,6 +34,8 @@ export const zhHant = {
     galleryLink: "相簿"
   },
   errors: {
+    textTooLong: "請將內容縮短至 {{count}} 個字以內。",
+    textTooLarge: "文字資料量過大，請縮短內容。",
     missingTokenTitle: "請開啟您的專屬邀請函",
     missingTokenBody: "請使用我們傳給您的專屬連結，查看婚禮邀請函。",
     notFoundTitle: "找不到這份邀請函",
@@ -41,25 +48,23 @@ export const zhHant = {
     retry: "再試一次"
   },
   details: {
+    ...details,
     schedule: "婚禮流程",
     gallery: "婚紗照",
     countdownLabel: "婚禮倒數",
-    sunsetAlt: "夕陽下相擁的 Adrian 和 Josephine",
-    calendarDescription:
-      "婚禮儀式於 16:00 WIB 在 Palimanan Chapel 舉行，喜宴於 18:00 WIB 在 Palimanan Ballroom 開席。Google 地圖 {{url}}",
+    sunsetAlt: `夕陽下相擁的 ${groom.first} 和 ${bride.first}`,
+    calendarDescription: `婚禮儀式於 ${details.matrimonyTime} 在 ${details.matrimonyLocation} 舉行，喜宴於 ${details.receptionTime} 在 ${details.receptionLocation} 開席。Google 地圖 {{url}}`,
     eyebrow: "誠摯邀請您參加",
-    title: "Adrian & Josephine 的婚禮",
+    title: `${couple} 的婚禮`,
     groomLabel: "新郎",
-    groomName: "Adrian Kristanto",
-    groomParents: "Sungkono Kristanto 先生與 Linawati 女士之子",
+    groomParents: `${groom.father} 先生與 ${groom.mother} 女士之子`,
     brideLabel: "新娘",
-    brideName: "Josephine Widyatmadja Lookman",
-    brideParents: "Iwandradi Lookman 先生與 Wiwi Niarti 女士之女",
+    brideParents: `${bride.father} 先生與 ${bride.mother} 女士之女`,
     story: {
-      photo1Alt: "Adrian 和 Josephine 在瀑布下牽著手",
-      photo2Alt: "Adrian 和 Josephine 額頭相抵，笑得燦爛",
-      photo3Alt: "紅線纏繞著 Adrian 和 Josephine 的手",
-      photo4Alt: "Adrian 和 Josephine 在灑滿陽光的梯田裡相擁",
+      photo1Alt: `${groom.first} 和 ${bride.first} 在瀑布下牽著手`,
+      photo2Alt: `${groom.first} 和 ${bride.first} 額頭相抵，笑得燦爛`,
+      photo3Alt: `紅線纏繞著 ${groom.first} 和 ${bride.first} 的手`,
+      photo4Alt: `${groom.first} 和 ${bride.first} 在灑滿陽光的梯田裡相擁`,
       caption1Line1: "曾經相隔千里",
       caption1Line2: "如今就在身旁",
       caption2Line1: "兩顆心",
@@ -73,18 +78,10 @@ export const zhHant = {
     weddingDayTitle: "我們的婚禮",
     quote: "「我們將在這裡許下誓言，和最親愛的家人朋友一起慶祝。」",
     venueTitle: "婚禮地點",
-    venueName: "Palimanan Surabaya",
-    venueAddress:
-      "Jl. Citra Raya Utama, Lakarsantri, Kec. Lakarsantri, Surabaya, Jawa Timur 60219",
     openMaps: "用 Google 地圖開啟",
     matrimonyTitle: "婚禮儀式",
-    matrimonyLocation: "Palimanan Chapel",
-    matrimonyTime: "16:00 WIB",
     receptionTitle: "婚宴",
-    receptionLocation: "Palimanan Ballroom",
-    receptionTime: "18:00 WIB",
     saveTheDateEyebrow: "請為我們留出這一天",
-    weddingDate: "2027 年 1 月 16 日",
     countdown: {
       days: "天",
       hours: "小時",
@@ -239,8 +236,7 @@ export const zhHant = {
     fallbackWish: "祝你們新婚快樂！",
     discovered: "你發現了一段新回憶！",
     secretFound: "你發現了隱藏回憶！",
-    discoverHint:
-      "打開「我們的回憶」就能查看收藏。沿著 Adrian 和 Josephine 走過的路，還有更多回憶等著你去發現！",
+    discoverHint: `打開「我們的回憶」就能查看收藏。沿著 ${groom.first} 和 ${bride.first} 走過的路，還有更多回憶等著你去發現！`,
     continue: "輕觸任一處繼續",
     next: "輕觸繼續",
     collectibles: "收藏品",
@@ -270,23 +266,23 @@ export const zhHant = {
       camera: { title: "初次相遇", body: "$t(game.encounterStory)" },
       laptop: {
         title: "教我寫程式好嗎？",
-        body: "Adrian 在澳洲的時候，Josephine 請他教她寫程式。沒多久，我們幾乎天天在 Discord 上碰面，一起打遊戲到深夜。至於程式到底學了多少嘛……我們也說不上來。"
+        body: `${groom.first} 在澳洲的時候，${bride.first} 請他教她寫程式。沒多久，我們幾乎天天在 Discord 上碰面，一起打遊戲到深夜。至於程式到底學了多少嘛……我們也說不上來。`
       },
       car: {
-        title: "在 Josephine 的車裡",
-        body: "2025 年 1 月 16 日，我們在 Adrian 一家人下榻的飯店停車場。Adrian 早就練習好要說什麼，結果在車裡一坐到 Josephine 身旁，腦中就一片空白。最後他總算鼓起勇氣問她願不願意當他的女朋友。她說好。"
+        title: `在 ${bride.first} 的車裡`,
+        body: `2025 年 1 月 16 日，我們在 ${groom.first} 一家人下榻的飯店停車場。${groom.first} 早就練習好要說什麼，結果在車裡一坐到 ${bride.first} 身旁，腦中就一片空白。最後他總算鼓起勇氣問她願不願意當他的女朋友。她說好。`
       },
       ticket: {
         title: "兩張 YOASOBI 門票",
-        body: "收到兩張 YOASOBI 演唱會門票當耶誕禮物時，Josephine 完全不知道 Adrian 打算在演唱會上告白。後來 Adrian 發現，演唱會結束沒幾天他就得回澳洲，乾脆把告白提前到一月。等我們在雅加達一起看 YOASOBI 時，早就是一對了。"
+        body: `收到兩張 YOASOBI 演唱會門票當耶誕禮物時，${bride.first} 完全不知道 ${groom.first} 打算在演唱會上告白。後來 ${groom.first} 發現，演唱會結束沒幾天他就得回澳洲，乾脆把告白提前到一月。等我們在雅加達一起看 YOASOBI 時，早就是一對了。`
       },
       ring: {
         title: "這次記得帶花了",
-        body: "2026 年 5 月 31 日，Josephine 等了大半天，一直納悶 Adrian 怎麼還沒打電話來。其實他一早就飛到台灣了，正忙著想辦法不讓她發現。那天晚上，窗外是台北 101，Adrian 向 Josephine 求婚了。這次他記得帶花。"
+        body: `2026 年 5 月 31 日，${bride.first} 等了大半天，一直納悶 ${groom.first} 怎麼還沒打電話來。其實他一早就飛到台灣了，正忙著想辦法不讓她發現。那天晚上，窗外是台北 101，${groom.first} 向 ${bride.first} 求婚了。這次他記得帶花。`
       },
       kiss: {
         title: "新婚之吻",
-        body: "隔著螢幕說過多少次晚安，早就數不清了。2027 年 1 月 16 日，距離那次在車裡的告白剛好兩年，我們終於能以夫妻的身分親吻彼此。謝謝你成為我們故事的一部分。"
+        body: `隔著螢幕說過多少次晚安，早就數不清了。${details.weddingDate}，距離那次在車裡的告白剛好兩年，我們終於能以夫妻的身分親吻彼此。謝謝你成為我們故事的一部分。`
       }
     },
     camera: "相機",
@@ -306,8 +302,7 @@ export const zhHant = {
     reply: "這裡好美！",
     invitation: "好羨慕！帶我去啦！",
     wish: "要是妳也在就好了 🇨🇭",
-    proposal:
-      "驚喜！Josephine，我愛妳。我想和妳一起走完這輩子。\n\n妳願意嫁給我嗎？",
+    proposal: `驚喜！${bride.first}，我愛妳。我想和妳一起走完這輩子。\n\n妳願意嫁給我嗎？`,
     thanks: "謝謝你來玩",
     yes: "她答應了！",
     ending: "我們的故事還在繼續",
@@ -315,11 +310,11 @@ export const zhHant = {
     rsvpNow: "立即回覆",
     selectEyebrow: "選擇",
     selectTitle: "故事視角",
-    adrianName: "Adrian",
-    josephineName: "Josephine",
-    adrianPov: "Adrian 的視角",
-    josephinePov: "Josephine 的視角",
-    selectCaption: "跟著 Adrian 或 Josephine，從他們的視角走過這段愛情故事。",
+    adrianName: groom.first,
+    josephineName: bride.first,
+    adrianPov: `${groom.first} 的視角`,
+    josephinePov: `${bride.first} 的視角`,
+    selectCaption: `跟著 ${groom.first} 或 ${bride.first}，從他們的視角走過這段愛情故事。`,
     playCta: "開始遊戲",
     chapterLabel: "第 {{number}} 章",
     loadingMap: "正在載入下一章…",

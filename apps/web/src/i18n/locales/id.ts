@@ -1,8 +1,13 @@
 import type { Translation } from "./en";
 import { storyNotesId } from "./storyNotes.id";
 
+import { couple, wedding, weddingDetails } from "../../wedding";
+
+const { groom, bride } = wedding;
+const details = weddingDetails("id-ID");
+
 export const id = {
-  pageTitle: "Undangan Pernikahan Adrian & Josephine",
+  pageTitle: `Undangan Pernikahan ${couple}`,
   skipToContent: "Langsung ke isi undangan",
   nav: {
     homeLinkLabel: "Kembali ke halaman utama undangan",
@@ -17,8 +22,7 @@ export const id = {
     status: "Memuat undangan Anda…"
   },
   hero: {
-    photoAlt:
-      "Adrian dan Josephine berpelukan di pantai saat matahari terbenam",
+    photoAlt: `${groom.first} dan ${bride.first} berpelukan di pantai saat matahari terbenam`,
     shortcuts: "Pintasan undangan",
     greeting: "Yth.",
     welcomeBody:
@@ -30,6 +34,9 @@ export const id = {
     galleryLink: "Galeri"
   },
   errors: {
+    textTooLong:
+      "Mohon persingkat teks Anda hingga maksimal {{count}} karakter.",
+    textTooLarge: "Ukuran teks terlalu besar. Mohon persingkat teks Anda.",
     missingTokenTitle: "Buka Undangan Pribadi Anda",
     missingTokenBody:
       "Silakan buka tautan yang kami kirimkan kepada Anda untuk melihat undangan pernikahan kami.",
@@ -45,26 +52,23 @@ export const id = {
     retry: "Coba lagi"
   },
   details: {
+    ...details,
     schedule: "Jadwal acara pernikahan",
     gallery: "Galeri foto pranikah",
     countdownLabel: "Hitung mundur menuju hari pernikahan",
-    sunsetAlt: "Adrian dan Josephine berpelukan saat matahari terbenam",
-    calendarDescription:
-      "Pemberkatan nikah di Palimanan Chapel (16.00 WIB) dilanjutkan dengan resepsi di Palimanan Ballroom (18.00 WIB). Lihat lokasi di Google Maps {{url}}",
+    sunsetAlt: `${groom.first} dan ${bride.first} berpelukan saat matahari terbenam`,
+    calendarDescription: `Pemberkatan nikah di ${details.matrimonyLocation} (${details.matrimonyTime}) dilanjutkan dengan resepsi di ${details.receptionLocation} (${details.receptionTime}). Lihat lokasi di Google Maps {{url}}`,
     eyebrow: "Kami mengundang Anda untuk menghadiri",
-    title: "Pernikahan Adrian & Josephine",
+    title: `Pernikahan ${couple}`,
     groomLabel: "Mempelai Pria",
-    groomName: "Adrian Kristanto",
-    groomParents: "Putra dari Bapak Sungkono Kristanto dan Ibu Linawati",
+    groomParents: `Putra dari Bapak ${groom.father} dan Ibu ${groom.mother}`,
     brideLabel: "Mempelai Wanita",
-    brideName: "Josephine Widyatmadja Lookman",
-    brideParents: "Putri dari Bapak Iwandradi Lookman dan Ibu Wiwi Niarti",
+    brideParents: `Putri dari Bapak ${bride.father} dan Ibu ${bride.mother}`,
     story: {
-      photo1Alt: "Adrian dan Josephine bergandengan tangan di bawah air terjun",
-      photo2Alt: "Adrian dan Josephine tersenyum sambil menempelkan dahi",
-      photo3Alt: "Benang merah melilit tangan Adrian dan Josephine",
-      photo4Alt:
-        "Adrian dan Josephine berpelukan di tengah sawah bertingkat yang bermandikan cahaya matahari",
+      photo1Alt: `${groom.first} dan ${bride.first} bergandengan tangan di bawah air terjun`,
+      photo2Alt: `${groom.first} dan ${bride.first} tersenyum sambil menempelkan dahi`,
+      photo3Alt: `Benang merah melilit tangan ${groom.first} dan ${bride.first}`,
+      photo4Alt: `${groom.first} dan ${bride.first} berpelukan di tengah sawah bertingkat yang bermandikan cahaya matahari`,
       caption1Line1: "Dulu terpisah jarak",
       caption1Line2: "Kini berdampingan",
       caption2Line1: "Dua jiwa",
@@ -79,18 +83,10 @@ export const id = {
     quote:
       "“Di sinilah kami akan mengucap janji dan merayakan cinta bersama orang-orang terkasih.”",
     venueTitle: "Lokasi Acara",
-    venueName: "Palimanan Surabaya",
-    venueAddress:
-      "Jl. Citra Raya Utama, Lakarsantri, Kec. Lakarsantri, Surabaya, Jawa Timur 60219",
     openMaps: "Buka di Google Maps",
     matrimonyTitle: "Pemberkatan Nikah",
-    matrimonyLocation: "Palimanan Chapel",
-    matrimonyTime: "16.00 WIB",
     receptionTitle: "Resepsi Pernikahan",
-    receptionLocation: "Palimanan Ballroom",
-    receptionTime: "18.00 WIB",
     saveTheDateEyebrow: "Catat tanggalnya",
-    weddingDate: "16 Januari 2027",
     countdown: {
       days: "Hari",
       hours: "Jam",
@@ -253,8 +249,7 @@ export const id = {
     fallbackWish: "Selamat menempuh hidup baru!",
     discovered: "Kamu menemukan kenangan baru!",
     secretFound: "Kamu menemukan kenangan RAHASIA!",
-    discoverHint:
-      "Buka “Kenangan” untuk melihat koleksimu. Masih ada kenangan lain yang menanti di sepanjang kisah Adrian dan Josephine!",
+    discoverHint: `Buka “Kenangan” untuk melihat koleksimu. Masih ada kenangan lain yang menanti di sepanjang kisah ${groom.first} dan ${bride.first}!`,
     continue: "Ketuk di mana saja untuk lanjut",
     next: "Ketuk untuk lanjut",
     collectibles: "Koleksi",
@@ -286,23 +281,23 @@ export const id = {
       camera: { title: "Pertemuan Pertama", body: "$t(game.encounterStory)" },
       laptop: {
         title: "Ajari Aku Coding, Dong",
-        body: "Waktu Adrian di Australia, Josephine minta diajari coding. Tak lama kemudian, kami hampir tiap hari ketemu di Discord dan main gim sampai larut malam. Kalau ditanya seberapa banyak yang kami pelajari soal coding, kami juga kurang yakin."
+        body: `Waktu ${groom.first} di Australia, ${bride.first} minta diajari coding. Tak lama kemudian, kami hampir tiap hari ketemu di Discord dan main gim sampai larut malam. Kalau ditanya seberapa banyak yang kami pelajari soal coding, kami juga kurang yakin.`
       },
       car: {
-        title: "Di Mobil Josephine",
-        body: "Tanggal 16 Januari 2025, kami berdua ada di parkiran hotel tempat keluarga Adrian menginap. Adrian sudah latihan mau bilang apa. Begitu duduk di sebelah Josephine di mobilnya, semua yang dilatih langsung hilang dari ingatan. Entah bagaimana, Adrian akhirnya berhasil mengajak Josephine pacaran. Dan Josephine bilang iya."
+        title: `Di Mobil ${bride.first}`,
+        body: `Tanggal 16 Januari 2025, kami berdua ada di parkiran hotel tempat keluarga ${groom.first} menginap. ${groom.first} sudah latihan mau bilang apa. Begitu duduk di sebelah ${bride.first} di mobilnya, semua yang dilatih langsung hilang dari ingatan. Entah bagaimana, ${groom.first} akhirnya berhasil mengajak ${bride.first} pacaran. Dan ${bride.first} bilang iya.`
       },
       ticket: {
         title: "Dua Tiket YOASOBI",
-        body: "Saat Adrian memberinya dua tiket konser YOASOBI sebagai hadiah Natal, Josephine nggak tahu kalau Adrian berencana menyatakan perasaannya di konser itu. Lalu Adrian sadar, beberapa hari setelah konser dia sudah harus kembali ke Australia. Jadi dia memajukan rencananya ke bulan Januari. Waktu kami nonton YOASOBI di Jakarta, kami sudah pacaran."
+        body: `Saat ${groom.first} memberinya dua tiket konser YOASOBI sebagai hadiah Natal, ${bride.first} nggak tahu kalau ${groom.first} berencana menyatakan perasaannya di konser itu. Lalu ${groom.first} sadar, beberapa hari setelah konser dia sudah harus kembali ke Australia. Jadi dia memajukan rencananya ke bulan Januari. Waktu kami nonton YOASOBI di Jakarta, kami sudah pacaran.`
       },
       ring: {
         title: "Kali Ini Ada Bunganya",
-        body: "Hampir seharian pada 31 Mei 2026, Josephine bertanya-tanya kenapa Adrian belum menelepon. Padahal Adrian sudah mendarat di Taiwan pagi itu dan sedang berusaha merahasiakan kedatangannya. Malamnya, dengan latar Taipei 101, Adrian melamar Josephine. Kali ini dia ingat membawa bunga."
+        body: `Hampir seharian pada 31 Mei 2026, ${bride.first} bertanya-tanya kenapa ${groom.first} belum menelepon. Padahal ${groom.first} sudah mendarat di Taiwan pagi itu dan sedang berusaha merahasiakan kedatangannya. Malamnya, dengan latar Taipei 101, ${groom.first} melamar ${bride.first}. Kali ini dia ingat membawa bunga.`
       },
       kiss: {
         title: "Ciuman Pengantin",
-        body: "Sudah nggak terhitung berapa kali kami mengucapkan selamat malam lewat layar. Pada 16 Januari 2027, tepat dua tahun setelah obrolan di mobil itu, akhirnya kami bisa berciuman sebagai suami istri. Terima kasih sudah jadi bagian dari kisah kami."
+        body: `Sudah nggak terhitung berapa kali kami mengucapkan selamat malam lewat layar. Pada ${details.weddingDate}, tepat dua tahun setelah obrolan di mobil itu, akhirnya kami bisa berciuman sebagai suami istri. Terima kasih sudah jadi bagian dari kisah kami.`
       }
     },
     camera: "Kamera",
@@ -322,8 +317,7 @@ export const id = {
     reply: "Bagus banget!",
     invitation: "Jadi iri! Ajak aku, dong!",
     wish: "Andai kamu di sini 🇨🇭",
-    proposal:
-      "Kejutan! Josephine, aku cinta kamu. Aku ingin menghabiskan sisa hidupku bersamamu.\n\nMaukah kamu menikah denganku?",
+    proposal: `Kejutan! ${bride.first}, aku cinta kamu. Aku ingin menghabiskan sisa hidupku bersamamu.\n\nMaukah kamu menikah denganku?`,
     thanks: "Terima kasih sudah bermain",
     yes: "Dia bilang iya!",
     ending: "Kisah kami masih berlanjut",
@@ -331,12 +325,11 @@ export const id = {
     rsvpNow: "RSVP sekarang",
     selectEyebrow: "Pilih",
     selectTitle: "Sudut pandang",
-    adrianName: "Adrian",
-    josephineName: "Josephine",
-    adrianPov: "Sudut pandang Adrian",
-    josephinePov: "Sudut pandang Josephine",
-    selectCaption:
-      "Ikuti kisah cinta kami dari sudut pandang Adrian atau Josephine.",
+    adrianName: groom.first,
+    josephineName: bride.first,
+    adrianPov: `Sudut pandang ${groom.first}`,
+    josephinePov: `Sudut pandang ${bride.first}`,
+    selectCaption: `Ikuti kisah cinta kami dari sudut pandang ${groom.first} atau ${bride.first}.`,
     playCta: "Mulai bermain",
     chapterLabel: "Bab {{number}}",
     loadingMap: "Memuat bab berikutnya…",

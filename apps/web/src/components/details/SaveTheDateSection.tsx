@@ -6,7 +6,8 @@ import kiss from "../../assets/game/story/kiss.webp";
 import { useTranslation } from "react-i18next";
 import saveTheDateUrl from "../../assets/details/save-the-date.webp";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
-import { downloadWeddingCalendar, VENUE_MAPS_URL } from "../../utils/calendar";
+import { downloadWeddingCalendar } from "../../utils/calendar";
+import { VENUE_MAPS_URL } from "../../wedding";
 import CountdownTimer from "./CountdownTimer";
 
 const SaveTheDateSection = () => {

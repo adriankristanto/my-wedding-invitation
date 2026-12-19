@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  WEDDING_END_OF_DAY_ISO,
-  WEDDING_START_ISO
-} from "../../utils/calendar";
+import { wedding } from "../../wedding";
 
 type TimeLeft =
   | {
@@ -16,20 +13,17 @@ type TimeLeft =
   | { phase: "today" }
   | { phase: "past" };
 
-const START_TIMESTAMP = new Date(WEDDING_START_ISO).getTime();
-const END_OF_DAY_TIMESTAMP = new Date(WEDDING_END_OF_DAY_ISO).getTime();
-
 const getTimeLeft = (now: number): TimeLeft => {
-  if (now >= END_OF_DAY_TIMESTAMP) {
+  if (now >= wedding.endOfDay) {
     return { phase: "past" };
   }
 
   // if now is after the start timestamp but before the end of day timestamp (guarded by the above), it means it's the wedding day
-  if (now >= START_TIMESTAMP) {
+  if (now >= wedding.matrimony.start) {
     return { phase: "today" };
   }
 
-  const diff = START_TIMESTAMP - now;
+  const diff = wedding.matrimony.start - now;
   const totalSeconds = Math.floor(diff / 1000);
   // 86400 seconds in a day
   const days = Math.floor(totalSeconds / 86400);
