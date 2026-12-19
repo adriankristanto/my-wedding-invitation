@@ -64,7 +64,8 @@ describe("GameStage lifecycle (ADR 0003)", () => {
   });
 
   afterEach(() => {
-    useMemories.setState({ found: [], read: [] });
+    useMemories.setState({ found: [], read: [], hintSeen: false });
+    localStorage.removeItem("wedding.sparkleHintSeen.v1");
     localStorage.removeItem("wedding.discoveries.v1");
     localStorage.removeItem("wedding.readNotes.v1");
     localStorage.removeItem("wedding.readCollectibles.v1");
@@ -260,6 +261,101 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("retries the sparkle hint if reading a collectible interrupts the first discovery", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("button", { name: "Our Memories" });
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    act(() => {
+      callbacks.onLoreUnlocked?.(["gradeX"], { x: 0.8, y: 0.5 });
+      callbacks.onInteract?.({ kind: "collectible", id: "camera" });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Read memory" }));
+    expect(screen.getByRole("button", { name: "Collectibles" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(useMemories.getState().found).toContain("gradeX");
+    expect(useMemories.getState().hintSeen).toBe(false);
+    act(() =>
+      callbacks.onLoreUnlocked?.(["littleMemories"], { x: 0.2, y: 0.5 })
+    );
+    expect(screen.getByText(/Walk past sparkling objects/)).toBeVisible();
+    expect(localStorage.getItem("wedding.sparkleHintSeen.v1")).toBe("1");
+  });
+
+  it("lists discoveries newest first regardless of narrative order, read status or POV", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const found = [
+      "gradeX",
+      "camera",
+      "lunch",
+      "dinner",
+      "littleMemories"
+    ] as const;
+    useMemories.setState({ found: [...found] });
+    const first = renderGameStage("adrian");
+    const open = async () => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Our Memories" })
+      );
+      expect(screen.getByRole("button", { name: "Story notes" })).toHaveFocus();
+    };
+    const checkOrder = () => {
+      const rows = within(screen.getByRole("dialog")).getAllByRole("button", {
+        name: /Little Memories|Lunch|Dinner|Grade X/
+      });
+      expect(rows.map((row) => row.textContent?.replace("New", ""))).toEqual([
+        "Little Memories",
+        "Dinner",
+        "Lunch",
+        "Grade X"
+      ]);
+    };
+    await open();
+    checkOrder();
+    fireEvent.click(screen.getByText("Little Memories"));
+    fireEvent.click(screen.getByText("Back"));
+    checkOrder();
+    first.unmount();
+    renderGameStage("josephine");
+    await open();
+    checkOrder();
+    expect(useMemories.getState().found).toEqual(found);
+  });
+
+  it("keeps the alert while focus moves between stories and expires it after focus leaves", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    const memories = await screen.findByRole("button", {
+      name: "Our Memories"
+    });
+    vi.useFakeTimers();
+    try {
+      act(() =>
+        mount.mock.calls[0]![1].callbacks.onLoreUnlocked?.(
+          ["lunch", "dinner"],
+          { x: 0.8, y: 0.5 }
+        )
+      );
+      const [lunch, dinner] = screen.getAllByRole("button", {
+        name: /Tap to read/
+      });
+      act(() => lunch!.focus());
+      act(() => vi.advanceTimersByTime(6000));
+      expect(lunch).toHaveFocus();
+      act(() => dinner!.focus());
+      act(() => vi.advanceTimersByTime(6000));
+      expect(dinner).toHaveFocus();
+      act(() => memories.focus());
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.queryByText("Dinner")).toBeNull();
+      expect(memories).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows a paired discovery once with reduced motion and marks only the opened note read", async () => {
     vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
     const mount = vi.spyOn(mountGameModule, "mountGame");
@@ -282,6 +378,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       screen.getByRole("button", { name: /Dinner.*Tap to read/ })
     );
     expect(screen.getByRole("heading", { name: "Dinner" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Story notes" })).toHaveFocus();
     expect(useMemories.getState().read).toEqual(["dinner"]);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(memories).toHaveAccessibleDescription("Unread memories: 1");

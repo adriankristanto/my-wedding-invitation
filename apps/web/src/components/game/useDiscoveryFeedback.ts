@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { cue } from "../../audio/sound";
 import type { Memory, Note } from "../../game/story";
-import { isMemory, useMemories } from "../../stores/useMemories";
+import { useMemories } from "../../stores/useMemories";
 
 // Map origins are fractions of the visible canvas. Dialog artwork is measured
 // in viewport pixels before the native dialog closes.
@@ -10,7 +10,6 @@ export type Delivery =
       kind: "story";
       ids: readonly [Note, ...Note[]];
       origin?: { x: number; y: number };
-      hint: boolean;
     }
   | {
       kind: "collectible";
@@ -21,7 +20,7 @@ export type Delivery =
 
 export type StoryAlert = { ids: readonly Note[]; hint: boolean; time: number };
 
-export function useDiscoveryFeedback(paused: boolean) {
+export function useDiscoveryFeedback() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [highlight, setHighlight] = useState<Delivery>();
   const [story, setStory] = useState<StoryAlert>();
@@ -33,12 +32,7 @@ export function useDiscoveryFeedback(paused: boolean) {
       if (!first) return;
       const fresh: [Note, ...Note[]] = [first, ...rest];
       fresh.forEach(unlock);
-      const hint =
-        !!origin && !found.some((id) => !isMemory(id) && id !== "twoNewYears");
-      setDeliveries((list) => [
-        ...list,
-        { kind: "story", ids: fresh, origin, hint }
-      ]);
+      setDeliveries((list) => [...list, { kind: "story", ids: fresh, origin }]);
     },
     []
   );
@@ -56,6 +50,7 @@ export function useDiscoveryFeedback(paused: boolean) {
     setHighlight(delivery);
     if (delivery.kind !== "story") return;
     const time = performance.now();
+    const hint = !!delivery.origin && !useMemories.getState().hintSeen;
     // Josephine's two office objects can be passed less than half a second apart.
     setStory((previous) => {
       if (
@@ -66,11 +61,11 @@ export function useDiscoveryFeedback(paused: boolean) {
       ) {
         return {
           ids: [...previous.ids.slice(-1), ...delivery.ids],
-          hint: previous.hint || delivery.hint,
+          hint: previous.hint || hint,
           time
         };
       }
-      return { ids: delivery.ids, hint: delivery.hint, time };
+      return { ids: delivery.ids, hint, time };
     });
   }, []);
 
@@ -81,14 +76,7 @@ export function useDiscoveryFeedback(paused: boolean) {
     return () => window.clearTimeout(timer);
   }, [highlight]);
 
-  useEffect(() => {
-    if (!story || paused) return;
-    const timer = window.setTimeout(
-      () => setStory(undefined),
-      story.hint ? 4800 : 3200
-    );
-    return () => window.clearTimeout(timer);
-  }, [story, paused]);
+  const dismissStory = useCallback(() => setStory(undefined), []);
 
   function clearFeedback() {
     setDeliveries([]);
@@ -102,6 +90,7 @@ export function useDiscoveryFeedback(paused: boolean) {
     deliveries,
     highlight,
     story,
+    dismissStory,
     arrive
   };
 }

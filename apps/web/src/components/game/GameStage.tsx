@@ -81,8 +81,9 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
     deliveries,
     highlight,
     story,
+    dismissStory,
     arrive
-  } = useDiscoveryFeedback(paused);
+  } = useDiscoveryFeedback();
   useEffect(() => {
     soundtrack("met");
     return () => soundtrack("forever");
@@ -393,6 +394,7 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
             held={overlay?.kind === "collectible" ? overlay.id : undefined}
             highlight={highlight}
             story={story}
+            onDismissStory={dismissStory}
             onArrive={arrive}
             onQuit={() => setOverlay({ kind: "quit" })}
             onMoveVectorChange={handleMoveVectorChange}

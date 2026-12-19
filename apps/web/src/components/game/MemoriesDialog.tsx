@@ -1,6 +1,6 @@
 import type { StoryPov } from "../../game/types";
 import { noteDetails } from "../../game/noteArt";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
@@ -176,7 +176,8 @@ function StoryNotes({ pov, initial }: { pov: StoryPov; initial?: Note }) {
       </div>
     );
   }
-  const visible = notes.filter((id) => found.includes(id));
+  // Filtering makes a copy, so reversing the list leaves saved progress intact.
+  const visible = found.filter((id) => !isMemory(id)).reverse();
   return (
     <div key="list" className="h-full overflow-y-auto">
       <p className="mb-3 flex justify-between text-xs font-bold">
@@ -278,6 +279,11 @@ export function MemoriesDialog({
     return latest && !isMemory(latest) ? "storyNotes" : "collectibles";
   });
   const [detail, setDetail] = useState(initial);
+  const activeTab = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    // The native dialog otherwise focuses its first button, even for a story.
+    activeTab.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <StoryDialog label={t("game.ourMemories")} onClose={onClose}>
       <div className="relative mx-auto w-[89%] py-6">
@@ -288,6 +294,7 @@ export function MemoriesDialog({
               className="press-fade relative flex h-11 flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white"
               key={id}
               aria-describedby={counts[id] ? "unread-" + id : undefined}
+              ref={id === tab ? activeTab : undefined}
               aria-pressed={id === tab}
               onClick={() => {
                 setTab(id);

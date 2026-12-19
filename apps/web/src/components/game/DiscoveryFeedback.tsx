@@ -1,7 +1,14 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject
+} from "react";
 import { useTranslation } from "react-i18next";
 import { noteDetails } from "../../game/noteArt";
 import type { Note } from "../../game/story";
+import { useMemories } from "../../stores/useMemories";
 import type { Delivery, StoryAlert } from "./useDiscoveryFeedback";
 
 export function DiscoveryFlight({
@@ -90,14 +97,42 @@ export function DiscoveryFlight({
 
 export function StoryNotice({
   story,
+  onDismiss,
   onRead
 }: {
   story: StoryAlert;
+  onDismiss: () => void;
   onRead: (id: Note) => void;
 }) {
   const { t } = useTranslation();
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    // A flight can be interrupted or cleared before this notice ever mounts.
+    let timer: number | undefined;
+    function syncVisibility() {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const { hintSeen, markHintSeen } = useMemories.getState();
+      if (story.hint && !hintSeen) markHintSeen();
+      if (!focused)
+        timer = window.setTimeout(onDismiss, story.hint ? 4800 : 3200);
+    }
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, [focused, story.time, story.hint, onDismiss]);
   return (
-    <div className="story-notice relative mx-auto w-fit max-w-full rounded-2xl border-2 border-[#ffd1ab] bg-white px-3 py-2 text-ink shadow-lg">
+    <div
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setFocused(false);
+      }}
+      className="story-notice relative mx-auto w-fit max-w-full rounded-2xl border-2 border-[#ffd1ab] bg-white px-3 py-2 text-ink shadow-lg"
+    >
       <div className="flex gap-2">
         {story.ids.map((id) => (
           <button
@@ -112,7 +147,7 @@ export function StoryNotice({
               alt=""
             />
             <span className="flex flex-col">
-              <span className="text-[11px] font-bold text-[#95472c]">
+              <span className="text-[11px] font-bold text-[#95472c] [@media(max-height:360px)]:sr-only">
                 {t("game.storyFound")}
               </span>
               <strong>{t(`game.stories.${id}.title`)}</strong>

@@ -5,7 +5,16 @@ import { memories, notes, type Memory, type Note } from "../game/story";
 export type Discovery = Memory | Note;
 const storageKey = "wedding.discoveries.v1";
 const collectionKey = "wedding.readCollectibles.v1";
+const hintKey = "wedding.sparkleHintSeen.v1";
 const readKey = "wedding.readNotes.v1";
+
+function loadHintSeen() {
+  try {
+    return localStorage.getItem(hintKey) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function parseIds<T extends string>(
   value: string | null,
@@ -104,11 +113,22 @@ function mergeRead(
 export const useMemories = create<{
   found: Discovery[];
   read: Discovery[];
+  hintSeen: boolean;
+  markHintSeen: () => void;
   unlock: (id: Discovery) => void;
   markRead: (id: Discovery) => void;
 }>()((set) => ({
   found,
   read: initialRead(),
+  hintSeen: loadHintSeen(),
+  markHintSeen: () => {
+    try {
+      localStorage.setItem(hintKey, "1");
+    } catch {
+      // Keep the hint dismissed for this session even without storage.
+    }
+    set({ hintSeen: true });
+  },
   unlock: (id) =>
     set((state) => {
       if (state.found.includes(id)) return state;
@@ -137,14 +157,15 @@ export function useSyncMemories() {
           event?.key === storageKey ? event.newValue : null
         );
         const read = mergeRead(found, state.read, event);
-        return { found, read };
+        return { found, read, hintSeen: state.hintSeen || loadHintSeen() };
       });
     }
     function onStorage(event: StorageEvent) {
       if (
         event.key !== storageKey &&
         event.key !== readKey &&
-        event.key !== collectionKey
+        event.key !== collectionKey &&
+        event.key !== hintKey
       )
         return;
       if (event.storageArea && event.storageArea !== window.localStorage)

@@ -19,6 +19,7 @@ type GameHudProps = {
   held?: Discovery;
   highlight?: Delivery;
   story?: StoryAlert;
+  onDismissStory: () => void;
   onArrive: (delivery: Delivery) => void;
   paused: boolean;
   onMoveVectorChange: (vector: MoveVector) => void;
@@ -71,6 +72,7 @@ const GameHud = ({
   held,
   highlight,
   story,
+  onDismissStory,
   onArrive,
   paused,
   onMoveVectorChange,
@@ -128,13 +130,17 @@ const GameHud = ({
       </div>
 
       {/* Bottom HUD: Analog Joystick + Our Memories / RSVP pills + Interact button */}
-      <div className="relative flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-        <div aria-live="polite" className="absolute inset-x-4 bottom-full mb-3">
+      <div className="hud-controls relative flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+        <div
+          aria-live="polite"
+          className="story-anchor absolute inset-x-4 bottom-full mb-3"
+        >
           {!paused && story && visibleNotes && visibleNotes.length > 0 && (
             <StoryNotice
               key={story.ids[0]}
               story={{ ...story, ids: visibleNotes }}
               onRead={onMemories}
+              onDismiss={onDismissStory}
             />
           )}
         </div>
