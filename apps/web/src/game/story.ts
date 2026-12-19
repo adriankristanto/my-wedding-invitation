@@ -2,6 +2,7 @@ import type { InteractionTarget, StoryPov } from "./types";
 import {
   getZoneTopY,
   MAP_WORLD_PER_TEX,
+  PLAYER_HITBOX_HEIGHT,
   type WorldRect,
   type WorldPropSpec,
   type ZoneId
@@ -82,7 +83,34 @@ export function landmarkDepth(
   return support.depthY + 1;
 }
 
+// Encounters use the bottom of the player's shoes. Allow room for the
+// desk and chair between the player and the laptop (277 units).
+export function collectibleEncounter({
+  id,
+  x,
+  y,
+  zone
+}: ReturnType<typeof getLandmarks>[number]): Encounter {
+  return {
+    x,
+    y: getZoneTopY(zone) + y,
+    radius: 320,
+    // Keep the bouquet reachable across the pedestal without extending
+    // sideways into the proposal. Leave a short gap between the two prompts.
+    ...(id === "ring" && { horizontalReach: 240 }),
+    target: { kind: "collectible", id }
+  };
+}
+
 export const partner = { x: 540, y: 800 };
+export const proposalEncounter: Encounter = {
+  x: partner.x,
+  y: partner.y + 335,
+  radius: 120,
+  target: { kind: "proposal" }
+};
+// Arcade world bounds stop the top edge of the shoe hitbox.
+export const proposalTop = proposalEncounter.y - PLAYER_HITBOX_HEIGHT;
 export const callY = getZoneTopY(3) + 940;
 
 // Dismissing a call consumes this crossing only. Answering consumes the call
@@ -173,10 +201,11 @@ const positions = {
     [685, 1680]
   ],
   5: [
-    [395, 1120],
-    [680, 1370],
+    [395, 1170],
+    // Keep the bouquet approach clear and leave room between guest avatars.
+    [680, 1510],
     [396, 1510],
-    [680, 1760],
+    [680, 1860],
     [388, 1870],
     [122, 1385]
   ]
@@ -209,6 +238,7 @@ export type Encounter = {
   x: number;
   y: number;
   radius: number;
+  horizontalReach?: number;
   target: InteractionTarget;
 };
 
@@ -220,7 +250,10 @@ export function nearestEncounter(
   let nearest: Encounter | null = null;
   let best = Infinity;
   for (const candidate of encounters) {
-    const distance = Math.hypot(x - candidate.x, y - candidate.y);
+    const dx = x - candidate.x;
+    if (Math.abs(dx) > (candidate.horizontalReach ?? candidate.radius))
+      continue;
+    const distance = Math.hypot(dx, y - candidate.y);
     if (distance <= candidate.radius && distance < best) {
       best = distance;
       nearest = candidate;

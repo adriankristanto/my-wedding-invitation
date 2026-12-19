@@ -10,11 +10,14 @@ import josephineUrl from "../assets/game/story/partner-josephine.webp";
 import {
   createCallTrigger,
   chooseGuestSpots,
+  collectibleEncounter,
   guestFootprint,
   getLandmarks,
   landmarkDepth,
   nearestEncounter,
   partner,
+  proposalEncounter,
+  proposalTop,
   getStoryTriggers,
   type Encounter
 } from "./story";
@@ -253,7 +256,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.physics.add.collider(this.player, obstacles);
 
-    this.addStory(this.player, obstacles);
+    this.addStory(obstacles);
     this.thread = new RedThreadEffect(this);
 
     // Keyboard controls (Arrows + WASD; enableCapture=false so UI navigation stays intact)
@@ -369,7 +372,9 @@ export class WorldScene extends Phaser.Scene {
     const top = getZoneTopY(this.loadedThrough);
     // Leave room for the chapter label and retry control above the sprite
     // when the camera reaches the edge of the loaded world.
-    const limit = top === 0 ? 0 : top + 3 * PLAYER_DISPLAY_HEIGHT;
+    // Keep the full restaurant in view, but stop the player across the
+    // entire aisle so they cannot walk around the partner.
+    const limit = top === 0 ? proposalTop : top + 3 * PLAYER_DISPLAY_HEIGHT;
     this.physics.world.setBounds(
       0,
       limit,
@@ -510,23 +515,16 @@ export class WorldScene extends Phaser.Scene {
     obstacles.add(zone);
   }
 
-  private addStory(
-    player: Phaser.Physics.Arcade.Sprite,
-    obstacles: Phaser.Physics.Arcade.StaticGroup
-  ): void {
+  private addStory(obstacles: Phaser.Physics.Arcade.StaticGroup): void {
     for (const landmark of this.landmarks) {
-      const { id, zone, x, y, width } = landmark;
-      const worldY = getZoneTopY(zone) + y;
-      const item = this.add.image(x, worldY, id);
-      item.setScale(width / item.width);
+      const encounter = collectibleEncounter(landmark);
+      const item = this.add.image(encounter.x, encounter.y, landmark.id);
+      item.setScale(landmark.width / item.width);
       item.setDepth(
         landmarkDepth(landmark, item.displayHeight, this.map.props)
       );
       this.float(item);
-      this.encounters.set(
-        { x, y: worldY, radius: 240, target: { kind: "collectible", id } },
-        item
-      );
+      this.encounters.set(encounter, item);
     }
 
     const unsubscribe = this.mountConfig.watchCollected((ids) => {
@@ -551,22 +549,9 @@ export class WorldScene extends Phaser.Scene {
       .setOrigin(0.5, 1)
       .setDepth(y);
     partnerSprite.setScale(300 / partnerSprite.height);
-    // Leave space between the sprites for the wedding mark.
-    const meetingPoint = this.add.zone(x, y + 135, 130, 400);
-    this.physics.add.existing(meetingPoint, true);
-    this.physics.add.collider(player, meetingPoint);
     const prompt = this.add.image(x, y - 350, "prompt").setDepth(y + 1);
     this.float(prompt);
-    this.encounters.set(
-      { x, y, radius: 255, target: { kind: "proposal" } },
-      partnerSprite
-    );
-
-    // Preserve side approaches while making the central stopping point interactive.
-    this.encounters.set(
-      { x, y: y + 310, radius: 120, target: { kind: "proposal" } },
-      partnerSprite
-    );
+    this.encounters.set(proposalEncounter, partnerSprite);
 
     // Optional avatars decode independently. One broken image cannot delay
     // the map or cause a load error. Detach listeners on scene shutdown.

@@ -22,7 +22,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .receive-call {
+    --call-color: 80 202 64;
     animation: call-glow 1.6s ease-in-out infinite;
+  }
+  .end-call[data-complete="true"] {
+    --call-color: 255 84 76;
+    animation: call-glow 1.6s ease-in-out 1s infinite;
   }
   .ending-heart {
     animation: heartbeat 2s ease-in-out infinite;
@@ -32,6 +37,13 @@
   }
   .story-wave {
     animation: wave 0.85s ease-in-out infinite alternate;
+  }
+}
+
+/* With reduced motion all messages are visible as soon as the call opens. */
+@media (prefers-reduced-motion: reduce) {
+  .end-call {
+    box-shadow: 0 0 0 3px #ffaca6;
   }
 }
 
@@ -59,10 +71,10 @@
 @keyframes call-glow {
   0%,
   100% {
-    box-shadow: 0 0 4px 1px #50ca4033;
+    box-shadow: 0 0 4px 1px rgb(var(--call-color) / 20%);
   }
   50% {
-    box-shadow: 0 0 14px 5px #50ca4099;
+    box-shadow: 0 0 14px 5px rgb(var(--call-color) / 60%);
   }
 }
 @keyframes heartbeat {

@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { PLAYER_SPAWN, getZoneTopY, WORLD_WIDTH } from "../worldConfig";
+import { partner, proposalEncounter } from "../story";
+import {
+  PLAYER_DISPLAY_HEIGHT,
+  getPlayerWorldFootprint,
+  PLAYER_SPAWN,
+  getZoneTopY,
+  WORLD_WIDTH
+} from "../worldConfig";
 import {
   meetingPath,
   createRoute,
@@ -103,6 +110,30 @@ describe("red thread", () => {
       samples.every((p, i) => i === 0 || p.distance > samples[i - 1]!.distance)
     ).toBe(true);
   });
+
+  it.each([-proposalEncounter.radius, 0, proposalEncounter.radius])(
+    "fits both loops between the sprites at the closest approach (offset %i)",
+    (offset) => {
+      const shoes = getPlayerWorldFootprint(0, 0);
+      const start = {
+        x: partner.x + offset,
+        y: proposalEncounter.y - shoes.y - shoes.height
+      };
+      const head = start.y - PLAYER_DISPLAY_HEIGHT / 2;
+      const { samples } = meetingPath(start);
+      const middle = (start.x + destination.x) / 2;
+      // Only measure the outer loops, excluding the diagonal leads to each heart.
+      const left = samples.filter((p) => p.x < middle - 70);
+      const right = samples.filter((p) => p.x > middle + 70);
+      expect(left.length).toBeGreaterThan(0);
+      expect(right.length).toBeGreaterThan(0);
+      for (const point of [...left, ...right]) {
+        expect(point.y).toBeGreaterThan(partner.y);
+        expect(point.y).toBeLessThan(head);
+      }
+      expect(samples.at(-1)).toMatchObject(destination);
+    }
+  );
 
   it("rounds the outside turns without tight corners", () => {
     const path = meetingPath({ x: destination.x, y: destination.y + 400 });
