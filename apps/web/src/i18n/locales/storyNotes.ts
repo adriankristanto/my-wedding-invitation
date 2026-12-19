@@ -61,15 +61,15 @@ export const storyNotes = {
   challengeAccepted: {
     title: "Challenge Accepted",
     adrian:
-      "I wanted to propose by the middle of 2026. There was just one problem. Josephine was convinced I'd never be able to surprise her. So I got her sister involved, and the two of us spent the next three months planning it behind her back.",
+      "I wanted to propose by the middle of 2026. There was just one problem. Josephine was convinced I'd never be able to surprise her. So I got her younger sister involved, and the two of us spent the next three months planning it behind her back.",
     josephine:
       "I told Adrian there was no way he could surprise me with a proposal. He'd have to ask me to dress up, and he never asks me to dress up. I'd know straight away. I was quite pleased with myself for figuring that out."
   },
   surpriseDinner: {
     title: "Surprise Dinner",
     adrian:
-      "I wanted a restaurant with a direct view of Taipei 101. As it turned out, Josephine's sister had exactly the same restaurant in mind. The only way to get that view was to book the VIP room. So we did.",
+      "I wanted a restaurant with a direct view of Taipei 101. As it turned out, Josephine's younger sister had exactly the same restaurant in mind. The only way to get that view was to book the VIP room. So we did.",
     josephine:
-      "My sister invited me to dinner at this really fancy restaurant. I took one look at how expensive it was and almost said no. I was trying to save money! Everyone eventually talked me into going. I'm so glad they did."
+      "My younger sister invited me to dinner at this really fancy restaurant. I took one look at how expensive it was and almost said no. I was trying to save money! Everyone eventually talked me into going. I'm so glad they did."
   }
 } satisfies Record<Note, Record<StoryPov | "title", string>>;

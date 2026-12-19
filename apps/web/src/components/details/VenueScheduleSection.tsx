@@ -4,7 +4,7 @@ import venueBgUrl from "../../assets/details/venue.webp";
 import matrimonyUrl from "../../assets/details/matrimony.webp";
 import receptionUrl from "../../assets/details/reception.webp";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
-import { VENUE_EMBED_URL, VENUE_MAPS_URL } from "../../utils/calendar";
+import { VENUE_EMBED_URL, VENUE_MAPS_URL } from "../../wedding";
 
 const VenueScheduleSection = () => {
   const { t } = useTranslation();
@@ -85,8 +85,8 @@ const VenueScheduleSection = () => {
       </section>
 
       {/* Schedule Banners (Holy Matrimony & Wedding Reception) */}
-      <section aria-label="Wedding schedule" className="flex flex-col">
-        <div className="relative flex min-h-44 items-center overflow-hidden bg-ink px-8 py-9 text-left text-surface">
+      <section aria-label={t("details.schedule")} className="flex flex-col">
+        <div className="relative flex min-h-44 items-center overflow-hidden bg-ink px-8 py-9 @max-[18rem]:px-3 @max-[18rem]:wrap-anywhere text-left text-surface">
           <img
             src={matrimonyUrl}
             alt=""
@@ -107,7 +107,7 @@ const VenueScheduleSection = () => {
           </div>
         </div>
 
-        <div className="relative flex min-h-44 items-center justify-end overflow-hidden bg-ink px-8 py-9 text-right text-surface">
+        <div className="relative flex min-h-44 items-center justify-end overflow-hidden bg-ink px-8 py-9 @max-[18rem]:px-3 @max-[18rem]:wrap-anywhere text-right text-surface">
           <img
             src={receptionUrl}
             alt=""

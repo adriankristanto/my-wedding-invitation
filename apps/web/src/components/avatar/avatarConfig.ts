@@ -6,83 +6,77 @@ export const SKIN_TONES = [
     hex: "#FAC6A6",
     neckShadowHex: "#F7AE8B",
     noseHex: "#F7AE8B",
-    smileHex: "#D17259",
-    label: "Fair"
+    smileHex: "#D17259"
   },
   {
     id: "peach",
     hex: "#FFA974",
     neckShadowHex: "#E58D62",
     noseHex: "#E58D62",
-    smileHex: "#D17259",
-    label: "Light peach"
+    smileHex: "#D17259"
   },
   {
     id: "warm",
     hex: "#E8A07C",
     neckShadowHex: "#E58D62",
     noseHex: "#DB7D58",
-    smileHex: "#D17259",
-    label: "Warm beige"
+    smileHex: "#D17259"
   },
   {
     id: "brown",
     hex: "#845A40",
     neckShadowHex: "#663E28",
     noseHex: "#663E28",
-    smileHex: "#6B3626",
-    label: "Medium brown"
+    smileHex: "#6B3626"
   },
   {
     id: "deep",
     hex: "#503829",
     neckShadowHex: "#3D291F",
     noseHex: "#3D291F",
-    smileHex: "#3F2019",
-    label: "Deep brown"
+    smileHex: "#3F2019"
   },
   {
     id: "golden",
     hex: "#E4A465",
     neckShadowHex: "#DB804D",
     noseHex: "#DB804D",
-    smileHex: "#C66446",
-    label: "Golden tan"
+    smileHex: "#C66446"
   }
 ] as const;
 
 export const PALETTE_COLORS = [
-  { id: "ivory", hex: "#EFECEA", label: "Ivory" },
-  { id: "sage", hex: "#A3D887", label: "Sage green" },
-  { id: "gold", hex: "#FBB236", label: "Mustard gold" },
-  { id: "pink", hex: "#FF80A7", label: "Rose pink" },
-  { id: "teal", hex: "#26748C", label: "Ocean teal" },
-  { id: "red", hex: "#EE3835", label: "Crimson red" },
-  { id: "brown", hex: "#824C2F", label: "Chestnut brown" },
-  { id: "charcoal", hex: "#1E1D1C", label: "Charcoal black" }
+  { id: "ivory", hex: "#EFECEA" },
+  { id: "sage", hex: "#A3D887" },
+  { id: "gold", hex: "#FBB236" },
+  { id: "pink", hex: "#FF80A7" },
+  { id: "teal", hex: "#26748C" },
+  { id: "red", hex: "#EE3835" },
+  { id: "brown", hex: "#824C2F" },
+  { id: "charcoal", hex: "#1E1D1C" }
 ] as const;
 
 export const HAIR_STYLES = [
-  { id: "spiky", label: "Spiky short" },
-  { id: "pompadour", label: "Swept back" },
-  { id: "curly", label: "Curly afro" },
-  { id: "bob", label: "Shoulder bob" },
-  { id: "long", label: "Long straight" },
-  { id: "pigtails", label: "Twin pigtails" },
-  { id: "parted", label: "Center parted" },
-  { id: "buzz", label: "Short buzz" },
-  { id: "bun", label: "Side bun" }
+  { id: "spiky" },
+  { id: "pompadour" },
+  { id: "curly" },
+  { id: "bob" },
+  { id: "long" },
+  { id: "pigtails" },
+  { id: "parted" },
+  { id: "buzz" },
+  { id: "bun" }
 ] as const;
 
 export const BOTTOM_TYPES = ["trousers", "skirt"] as const;
 
 export const ACCESSORIES = [
-  { id: "flower", code: "fl", label: "Flower" },
-  { id: "scarf", code: "sc", label: "Scarf" },
-  { id: "glasses", code: "gl", label: "Glasses" },
-  { id: "helmet", code: "hm", label: "Helmet" },
-  { id: "beard", code: "bd", label: "Beard" },
-  { id: "mustache", code: "ms", label: "Mustache" }
+  { id: "flower", code: "fl" },
+  { id: "scarf", code: "sc" },
+  { id: "glasses", code: "gl" },
+  { id: "helmet", code: "hm" },
+  { id: "beard", code: "bd" },
+  { id: "mustache", code: "ms" }
 ] as const;
 
 export type SkinToneId = (typeof SKIN_TONES)[number]["id"];

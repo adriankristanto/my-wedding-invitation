@@ -10,7 +10,10 @@ import {
   type UpsertRsvpRequest
 } from "@my-wedding-invitation/shared";
 
-const MAX_DIETARY_LENGTH = 500;
+import {
+  measureGuestText,
+  dietaryLimit
+} from "@my-wedding-invitation/shared/guestText";
 
 type RsvpDraft = {
   isAttending: boolean | null;
@@ -26,7 +29,9 @@ const RsvpSection = () => {
   const isSubmitting = rsvpSubmission.status === "submitting";
   const hasRsvp = guest.rsvp !== null;
   const [draft, setDraft] = useState<RsvpDraft | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<
+    "rsvp.validationError" | "rsvp.selectRequired" | null
+  >(null);
   const isMountedRef = useRef(true);
 
   const submittedPayload =
@@ -41,9 +46,22 @@ const RsvpSection = () => {
     : submittedPayload
       ? (submittedPayload.dietaryRestrictions ?? "")
       : (guest.rsvp?.dietaryRestrictions ?? "");
+  const measurement = measureGuestText(
+    isAttending ? dietary : "",
+    dietaryLimit
+  );
+  const limitError = measurement.tooLong
+    ? t("errors.textTooLong", { count: dietaryLimit.characters })
+    : measurement.tooLarge
+      ? t("errors.textTooLarge")
+      : null;
   const errorMessage =
-    validationError ??
-    (rsvpSubmission.status === "error" ? t("rsvp.submitError") : null);
+    limitError ??
+    (validationError
+      ? t(validationError)
+      : rsvpSubmission.status === "error"
+        ? t("rsvp.submitError")
+        : null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -55,10 +73,10 @@ const RsvpSection = () => {
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (isSubmitting) return;
+    if (isSubmitting || !measurement.valid) return;
 
     if (isAttending === null) {
-      setValidationError(t("rsvp.selectRequired"));
+      setValidationError("rsvp.selectRequired");
       return;
     }
 
@@ -70,7 +88,7 @@ const RsvpSection = () => {
 
     const res = upsertRsvpRequestSchema.safeParse(rsvp);
     if (!res.success) {
-      setValidationError(t("rsvp.validationError"));
+      setValidationError("rsvp.validationError");
       return;
     }
 
@@ -90,7 +108,7 @@ const RsvpSection = () => {
       id="rsvp"
       tabIndex={-1}
       aria-labelledby="rsvp-heading"
-      className="scroll-mt-14 bg-ink px-6 pt-12 pb-16 text-center text-surface focus:outline-none"
+      className="scroll-mt-14 bg-ink px-6 @max-[18rem]:px-3 @max-[18rem]:wrap-anywhere pt-12 pb-16 text-center text-surface focus:outline-none"
     >
       <p className="text-xs font-medium tracking-[0.28em] text-surface/80 uppercase">
         {t("rsvp.eyebrow")}
@@ -121,7 +139,7 @@ const RsvpSection = () => {
             {t("rsvp.question")}
           </legend>
 
-          <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-3 @max-[18rem]:grid-cols-1">
             <button
               disabled={isSubmitting}
               type="button"
@@ -131,7 +149,7 @@ const RsvpSection = () => {
                 setValidationError(null);
                 clearRsvpError();
               }}
-              className={`cursor-pointer rounded-2xl border-2 px-4 py-3 text-sm font-extrabold tracking-widest uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
+              className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === true
                   ? "border-rosegold bg-rosegold text-ink"
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
@@ -149,7 +167,7 @@ const RsvpSection = () => {
                 setValidationError(null);
                 clearRsvpError();
               }}
-              className={`cursor-pointer rounded-2xl border-2 px-4 py-3 text-sm font-extrabold tracking-widest uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
+              className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === false
                   ? "border-surface bg-surface text-ink"
                   : "border-surface/40 bg-transparent text-surface hover:border-surface"
@@ -189,7 +207,8 @@ const RsvpSection = () => {
                 disabled={isSubmitting}
                 id="dietary-input"
                 rows={3}
-                maxLength={MAX_DIETARY_LENGTH}
+                aria-invalid={!!limitError}
+                aria-describedby="dietary-count"
                 value={dietary}
                 onChange={(event) => {
                   setDraft({
@@ -202,8 +221,11 @@ const RsvpSection = () => {
                 placeholder={t("rsvp.dietaryPlaceholder")}
                 className="mt-2 w-full resize-none rounded-xl border border-surface/30 bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <p className="mt-1 text-right text-xs text-surface/65 tabular-nums">
-                {dietary.length}/{MAX_DIETARY_LENGTH}
+              <p
+                id="dietary-count"
+                className="mt-1 text-right text-xs text-surface/65 tabular-nums"
+              >
+                {measurement.count}/{dietaryLimit.characters}
               </p>
             </div>
           </div>
@@ -228,8 +250,8 @@ const RsvpSection = () => {
           <button
             type="submit"
             aria-busy={isSubmitting}
-            disabled={isSubmitting}
-            className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+            disabled={isSubmitting || !measurement.valid}
+            className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
             <span className="inline-block">
               {isSubmitting

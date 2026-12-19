@@ -13,6 +13,7 @@ import { useAudioStore } from "./stores/useAudioStore";
 import App from "./App";
 import * as apiClient from "./api/client";
 import * as game from "./game/mountGame";
+import { blocksGameKeyboard } from "./game/keyboard";
 
 const mockReducedMotion = (prefersReduced: boolean) => {
   vi.stubGlobal(
@@ -33,6 +34,7 @@ const mockReducedMotion = (prefersReduced: boolean) => {
 describe("App", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    localStorage.removeItem("wedding.language");
     useAudioStore.getState().reset();
   });
 
@@ -98,14 +100,14 @@ describe("App", () => {
     const open = await screen.findByRole("button", {
       name: /tap to open invitation/i
     });
-    const sound = screen.getByRole("button", { name: "Tap to mute" });
-    expect(sound).toHaveTextContent("Opens with music");
+    const sound = screen.getByRole("button", { name: "Mute audio" });
+    expect(screen.getByRole("status")).toHaveTextContent("Opens with music");
     await user.click(sound);
-    expect(sound).toHaveAccessibleName("Tap to unmute");
-    expect(sound).toHaveTextContent("Opens muted");
+    expect(sound).toHaveAccessibleName("Unmute audio");
+    expect(screen.getByRole("status")).toHaveTextContent("Opens muted");
     await user.click(sound);
-    expect(sound).toHaveAccessibleName("Tap to mute");
-    expect(sound).toHaveTextContent("Opens with music");
+    expect(sound).toHaveAccessibleName("Mute audio");
+    expect(screen.getByRole("status")).toHaveTextContent("Opens with music");
     await user.click(sound);
     await user.click(open);
     await user.click(
@@ -114,6 +116,57 @@ describe("App", () => {
     expect(
       screen.getByRole("button", { name: "Mute audio" })
     ).toBeInTheDocument();
+  });
+
+  it("changes the cover language and audio preference without starting playback or opening the invitation", async () => {
+    const user = userEvent.setup();
+    const context = vi.fn();
+    vi.stubGlobal("AudioContext", context);
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token"]}>
+        <App />
+      </MemoryRouter>
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /change language/i })
+    );
+    await user.click(screen.getByRole("menuitemradio", { name: "繁體中文" }));
+    expect(screen.getByRole("status")).toHaveTextContent("開啟時播放音樂");
+    await user.click(screen.getByRole("button", { name: "關閉聲音" }));
+    expect(screen.getByRole("status")).toHaveTextContent("開啟時靜音");
+    await user.click(screen.getByRole("button", { name: "開啟聲音" }));
+    expect(context).not.toHaveBeenCalled();
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "輕觸開啟邀請函" })
+    ).toBeInTheDocument();
+    expect(apiClient.getInvite).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers language selection without audio or a home link on an invalid invitation", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/invalid"]}>
+        <App />
+      </MemoryRouter>
+    );
+    const header = within(screen.getByRole("banner"));
+    expect(header.queryByRole("link")).toBeNull();
+    expect(header.getAllByRole("button")).toHaveLength(1);
+    await user.click(header.getByRole("button", { name: /change language/i }));
+    await user.click(
+      header.getByRole("menuitemradio", { name: "Bahasa Indonesia" })
+    );
+    expect(screen.getByRole("heading")).toHaveTextContent(
+      "Undangan Tidak Ditemukan"
+    );
   });
 
   it("waits for activation even after the hero is ready", async () => {
@@ -426,12 +479,21 @@ describe("App", () => {
       screen.getByRole("menuitemradio", { name: "English" })
     ).toHaveFocus();
 
+    expect(blocksGameKeyboard(document.activeElement)).toBe(true);
     await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("menuitemradio", { name: "中文" })).toHaveFocus();
+    expect(
+      screen.getByRole("menuitemradio", { name: "Bahasa Indonesia" })
+    ).toHaveFocus();
 
     await user.keyboard("{Enter}");
     expect(langTrigger).toHaveFocus();
-    expect(langTrigger).toHaveTextContent("ZH");
+    expect(blocksGameKeyboard(document.activeElement)).toBe(false);
+    expect(langTrigger).toHaveTextContent("ID");
+    expect(document.documentElement.lang).toBe("id");
+    expect(document.title).toBe("Undangan Pernikahan Adrian & Josephine");
+    expect(
+      screen.getByRole("link", { name: /jelajahi kisah kami/i })
+    ).toBeInTheDocument();
 
     // Activating RSVP moves focus to <main> on the destination view
     const rsvpLink = screen.getByRole("link", { name: /rsvp/i });
@@ -439,10 +501,24 @@ describe("App", () => {
     await user.keyboard("{Enter}");
     expect(
       await screen.findByRole("heading", {
-        name: "The Wedding of Adrian & Josephine"
+        name: "Pernikahan Adrian & Josephine"
       })
     ).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: /ganti bahasa/i }));
+    await user.click(screen.getByRole("menuitemradio", { name: "繁體中文" }));
+    expect(document.documentElement.lang).toBe("zh-Hant");
+    expect(
+      screen.getByRole("heading", { name: "Adrian & Josephine 的婚禮" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/2027\s*年\s*1\s*月\s*16\s*日/)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /切換語言/ })).toHaveTextContent(
+      "ZH"
+    );
+    expect(apiClient.getInvite).toHaveBeenCalledTimes(1);
   });
 
   it("submits RSVP on the wedding details page with no accessibility violations", async () => {
@@ -479,12 +555,23 @@ describe("App", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "YES!" }));
-    expect(screen.getByText("2 pax")).toBeInTheDocument();
+    expect(screen.getByText("Seats reserved for you")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
 
-    await user.type(
-      screen.getByLabelText(/allergies \/ dietary/i),
-      "No shellfish"
+    const dietary = screen.getByLabelText(
+      /food allergies or dietary restrictions/i
     );
+    const submit = screen.getByRole("button", { name: /submit your rsvp/i });
+    const fullNote = "👨‍👩‍👧‍👦".repeat(500);
+    fireEvent.change(dietary, { target: { value: fullNote } });
+    expect(screen.getByText("500/500")).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+    fireEvent.change(dietary, { target: { value: fullNote + "字" } });
+    expect(dietary).toHaveValue(fullNote + "字");
+    expect(dietary).toHaveAttribute("aria-invalid", "true");
+    expect(submit).toBeDisabled();
+    fireEvent.change(dietary, { target: { value: "" } });
+    await user.type(dietary, "No shellfish");
 
     await expect(container).toHaveNoAccessibilityViolations();
 
@@ -499,6 +586,65 @@ describe("App", () => {
         name: "Thank You for Confirming Your RSVP"
       })
     ).toBeInTheDocument();
+  });
+
+  it("switches the language of errors without replacing guests' wishes or drafts", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice & Bob",
+      seatLimit: 2,
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: "No peanuts",
+        updatedAt: "2026-12-15T00:00:00.000Z"
+      },
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [
+        {
+          name: "Charlie",
+          message: "Congratulations!",
+          updatedAt: "2026-12-14T07:00:00.000Z"
+        }
+      ],
+      total: 1,
+      limit: 3,
+      offset: 0
+    });
+    render(
+      <MemoryRouter initialEntries={["/i/valid-token/confirmed"]}>
+        <App />
+      </MemoryRouter>
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /submit message/i })
+    );
+    const message = screen.getByRole("textbox");
+    expect(message).toHaveAttribute("aria-invalid", "true");
+    expect(message).toHaveAccessibleDescription(/please write a message/i);
+    await user.click(screen.getByRole("button", { name: /change language/i }));
+    await user.click(
+      screen.getByRole("menuitemradio", { name: "Bahasa Indonesia" })
+    );
+    expect(message).toHaveAccessibleDescription(/silakan tulis ucapan/i);
+    fireEvent.change(message, { target: { value: "💍❤️" } });
+    expect(message).toHaveAttribute("aria-invalid", "false");
+    expect(message).toHaveAccessibleDescription("2/1000");
+    fireEvent.change(message, { target: { value: "字".repeat(1001) } });
+    expect(message).toHaveAttribute("aria-invalid", "true");
+    expect(message).toHaveAccessibleDescription(/1001\/1000.*persingkat/i);
+    fireEvent.change(message, { target: { value: "" } });
+    const draft = "Selamat, Adrian & Josephine!";
+    await user.type(screen.getByRole("textbox"), draft);
+    await user.click(screen.getByRole("button", { name: /ganti bahasa/i }));
+    await user.click(screen.getByRole("menuitemradio", { name: "繁體中文" }));
+    expect(
+      screen.getByRole("textbox", { name: "您想對新人說的話" })
+    ).toHaveValue(draft);
+    expect(screen.getByText("Congratulations!")).toBeInTheDocument();
+    expect(screen.getByText(/No peanuts/)).toBeInTheDocument();
   });
 
   it("renders RSVP confirmed page, submits a wish, and paginates wishes with no accessibility violations", async () => {
@@ -542,7 +688,7 @@ describe("App", () => {
         name: "Thank You for Confirming Your RSVP"
       })
     ).toBeInTheDocument();
-    expect(screen.getByText("Yes to come")).toBeInTheDocument();
+    expect(screen.getByText("Attending")).toBeInTheDocument();
     expect(await screen.findByText("Charlie")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /create my avatar/i })
@@ -959,7 +1105,7 @@ describe("App", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: /choose your character storyline/i
+        name: /choose your perspective/i
       })
     ).toBeInTheDocument();
 
@@ -1006,7 +1152,7 @@ describe("App", () => {
 
     await user.click(screen.getByRole("button", { name: /switch pov/i }));
     expect(
-      screen.getByRole("heading", { name: /choose your character storyline/i })
+      screen.getByRole("heading", { name: /choose your perspective/i })
     ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /josephine/i })).toHaveFocus();
   });
@@ -1056,7 +1202,7 @@ describe("App", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: /choose your character storyline/i
+        name: /choose your perspective/i
       })
     ).toBeInTheDocument();
     expect(getCharactersSpy).not.toHaveBeenCalled();

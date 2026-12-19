@@ -1,0 +1,164 @@
+import { expect, test } from "@playwright/test";
+import { URL } from "node:url";
+import { resolve } from "node:path";
+
+const origin = "https://invite.test";
+const guest = {
+  name: "Alice & 王先生",
+  seatLimit: 2,
+  wish: null,
+  character: null,
+  rsvp: {
+    isAttending: true,
+    dietaryRestrictions: "",
+    updatedAt: "2026-12-01T00:00:00Z"
+  }
+};
+
+// Reproduce the production font families without contacting Google.
+const fonts = [
+  [
+    "Mona Sans",
+    "300 900",
+    "normal",
+    "@fontsource-variable/mona-sans/files/mona-sans-latin-wght-normal.woff2"
+  ],
+  [
+    "Gotu",
+    "400",
+    "normal",
+    "@fontsource/gotu/files/gotu-latin-400-normal.woff2"
+  ],
+  [
+    "Poly",
+    "400",
+    "normal",
+    "@fontsource/poly/files/poly-latin-400-normal.woff2"
+  ],
+  [
+    "Poly",
+    "400",
+    "italic",
+    "@fontsource/poly/files/poly-latin-400-italic.woff2"
+  ]
+];
+
+async function mockInvitation(page) {
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === "fonts.googleapis.com") {
+      return route.fulfill({
+        contentType: "text/css",
+        body: fonts
+          .map(
+            ([family, weight, style], index) =>
+              `@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};src:url("${origin}/font/${index}") format("woff2")}`
+          )
+          .join("\n")
+      });
+    }
+    if (url.origin !== origin) return route.abort();
+    const path = url.pathname;
+    if (path.startsWith("/font/"))
+      return route.fulfill({
+        path: resolve("node_modules", fonts[Number(path.split("/").pop())][3])
+      });
+    if (path === "/api/invites/preview-token")
+      return route.fulfill({ json: guest });
+    if (path === "/" || path.startsWith("/i/"))
+      return route.fulfill({ path: "dist/index.html" });
+    if (path.startsWith("/assets/") || path === "/favicon.svg")
+      return route.fulfill({ path: "dist" + path });
+    return route.abort();
+  });
+}
+
+for (const [locale, language] of [
+  ["en-GB", "en"],
+  ["id-ID", "id"],
+  ["zh-TW", "zh-Hant"]
+]) {
+  test.describe(language, () => {
+    test.use({ locale });
+    for (const width of [320, 390]) {
+      test(`invitation at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 740 });
+        await mockInvitation(page);
+        const prefix = `${language}-${width}`;
+        await page.goto(origin + "/i/preview-token");
+        await expect(page.locator("html")).toHaveAttribute("lang", language);
+        await page
+          .getByRole("button", {
+            name: /change language|ganti bahasa|切換語言/i
+          })
+          .tap();
+        await expect(page.getByRole("menu")).toBeVisible();
+        await expect(page).toHaveScreenshot(prefix + "-cover.png");
+        await page.goto(origin + "/i/preview-token/details");
+        const form = page.locator("#rsvp");
+        await expect(form.locator("textarea")).toBeVisible();
+        // The sticky page header would obscure part of the full-height section.
+        await page.addStyleTag({
+          content: "header { position: static !important; }"
+        });
+        await expect(form).toHaveScreenshot(prefix + "-rsvp.png");
+        for (const label of await form.locator("button span").all()) {
+          expect(
+            await label.evaluate(
+              (el) =>
+                el.clientHeight <=
+                Math.ceil(
+                  parseFloat(globalThis.getComputedStyle(el).lineHeight)
+                )
+            )
+          ).toBe(true);
+        }
+        await page.goto(origin + "/i/preview-token/play");
+        await expect(page.getByRole("radio")).toHaveCount(2);
+        await expect(page).toHaveScreenshot(prefix + "-pov.png");
+      });
+    }
+  });
+}
+
+test.describe("narrow screens with enlarged text", () => {
+  test.use({ locale: "id-ID", viewport: { width: 320, height: 568 } });
+  for (const scale of [150, 200]) {
+    test(`language controls fit at ${scale}% text size`, async ({ page }) => {
+      await mockInvitation(page);
+      for (const path of [
+        "/i/preview-token",
+        "/i/preview-token/details",
+        "/"
+      ]) {
+        await page.goto(origin + path);
+        await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+        if (path.endsWith("/details")) {
+          await expect(page.locator("#rsvp")).toBeVisible();
+        }
+        const selector = page.getByRole("button", { name: /ganti bahasa/i });
+        await expect(selector).toBeInViewport({ ratio: 1 });
+        if (path !== "/") {
+          await expect(
+            page.getByRole("button", { name: /matikan suara/i })
+          ).toBeInViewport({ ratio: 1 });
+        }
+        await selector.tap();
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeInViewport({ ratio: 1 });
+        for (const element of [menu, page.locator("html")]) {
+          expect(
+            await element.evaluate((el) => el.scrollWidth <= el.clientWidth)
+          ).toBe(true);
+        }
+        await page.touchscreen.tap(160, 525);
+        await expect(menu).toBeHidden();
+        if (path === "/i/preview-token") {
+          await expect(
+            page.getByRole("button", { name: /ketuk untuk membuka undangan/i })
+          ).toBeVisible();
+        }
+      }
+    });
+  }
+});

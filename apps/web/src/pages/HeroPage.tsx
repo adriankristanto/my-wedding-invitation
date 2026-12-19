@@ -18,7 +18,7 @@ const HeroPage = () => {
       <div className="relative aspect-3/2 w-full shrink-0 overflow-hidden">
         <img
           src={heroMainUrl}
-          alt="Adrian and Josephine embracing on the beach at sunset"
+          alt={t("hero.photoAlt")}
           data-hero-image=""
           className={`size-full object-cover ${
             isIntroActive ? "opacity-0" : "opacity-100"
@@ -82,7 +82,7 @@ const HeroPage = () => {
 
           {hasRsvp && (
             <nav
-              aria-label="Invitation shortcuts"
+              aria-label={t("hero.shortcuts")}
               className="mt-4 grid w-full grid-cols-2 gap-3"
             >
               <PillLink to="details#gallery">

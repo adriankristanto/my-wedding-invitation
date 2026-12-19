@@ -166,6 +166,24 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     });
   });
 
+  it("stores 500 visible characters and rejects longer or oversized Unicode input", async () => {
+    await insertGuest(pool, {
+      name: "Lin",
+      seatLimit: 1,
+      secretToken: "unicode-token"
+    });
+    const put = (text: string) =>
+      request(app)
+        .put("/api/invites/unicode-token/rsvps/mine")
+        .send({ isAttending: true, dietaryRestrictions: text });
+    const text = "👨‍👩‍👧‍👦".repeat(500);
+    const saved = await put(text);
+    expect(saved.status).toBe(200);
+    expect(saved.body.dietaryRestrictions).toBe(text);
+    expect((await put(text + "愛")).status).toBe(400);
+    expect((await put("a" + "\u0301".repeat(17000))).status).toBe(400);
+  });
+
   it("returns 400 for invalid/missing RSVP data, such as missing isAttending, and dietary restrictions that are too long (501 characters)", async () => {
     await insertGuest(pool, {
       name: "Jane Doe",

@@ -8,17 +8,18 @@ import Skeleton from "../Skeleton";
 
 const WISHES_PER_PAGE = 3;
 
-const formatWishTimestamp = (isoString: string): string => {
+const formatWishTimestamp = (isoString: string, language: string): string => {
+  const locale = language === "en" ? "en-GB" : language;
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return "";
 
-  const datePart = new Intl.DateTimeFormat("en-GB", {
+  const datePart = new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "long",
     year: "numeric"
   }).format(date);
 
-  const timePart = new Intl.DateTimeFormat("en-GB", {
+  const timePart = new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false
@@ -62,7 +63,7 @@ const WishesFeed = ({
   onRetry,
   onInitialSettle
 }: WishesFeedProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { guest, token } = useInviteContext();
   const [feedResult, setFeedResult] = useState<WishesFeedResult | null>(null);
   const feedContainerRef = useRef<HTMLDivElement>(null);
@@ -177,7 +178,7 @@ const WishesFeed = ({
   const handleRetryClick = () => {
     // if the retry fails, then we want to focus on the retry button again, so we set shouldFocusRetryRef to true here, and then in the effect above we will focus on the retry button if we fail
     shouldFocusRetryRef.current = true;
-    // If clicking Try again succeeds, focus moves cleanly onto the "Message from our guest(s)" heading right above the reloaded wishes.
+    // If clicking Try again succeeds, focus moves cleanly onto the guest wishes heading right above the reloaded wishes.
     shouldFocusHeadingOnSuccessRef.current = true;
     onRetry();
   };
@@ -241,7 +242,7 @@ const WishesFeed = ({
                   {wish.message}
                 </p>
                 <p className="mt-3 text-[11px] font-medium tracking-wider text-muted/85 uppercase">
-                  {formatWishTimestamp(wish.updatedAt)}
+                  {formatWishTimestamp(wish.updatedAt, i18n.language)}
                 </p>
               </li>
             ))}
@@ -251,7 +252,7 @@ const WishesFeed = ({
 
       {!hasFeedError && totalPages > 1 && (
         <nav
-          aria-label="Guest wishes pagination"
+          aria-label={t("confirmed.pagination")}
           className="@container mt-7 flex flex-wrap items-center justify-center gap-1"
         >
           <button

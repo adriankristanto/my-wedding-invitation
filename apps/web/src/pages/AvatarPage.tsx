@@ -34,7 +34,9 @@ const AvatarPage = () => {
 
   const [activeTab, setActiveTab] = useState<CustomizerTab>("skin-hair");
   const [draft, setDraft] = useState<AvatarConfig | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<
+    "avatar.validationError" | null
+  >(null);
   const isMountedRef = useRef(true);
   const cardRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<CustomizerTab, HTMLButtonElement | null>>({
@@ -61,9 +63,11 @@ const AvatarPage = () => {
       ? parseAvatarConfig(submittedPayload.customisations)
       : parseAvatarConfig(guest.character?.customisations);
 
-  const errorMessage =
-    validationError ??
-    (characterSubmission.status === "error" ? t("avatar.submitError") : null);
+  const errorMessage = validationError
+    ? t(validationError)
+    : characterSubmission.status === "error"
+      ? t("avatar.submitError")
+      : null;
 
   const updateConfig = (updater: (prev: AvatarConfig) => AvatarConfig) => {
     setValidationError(null);
@@ -125,7 +129,7 @@ const AvatarPage = () => {
     });
 
     if (!parsed.success) {
-      setValidationError(t("avatar.validationError"));
+      setValidationError("avatar.validationError");
       return;
     }
 
@@ -166,7 +170,7 @@ const AvatarPage = () => {
         </Link>
 
         {/* Upper Light Stage: Tabs + Upper Half of Live Avatar */}
-        <div className="rounded-t-3xl bg-[#f4f3f2] px-3 pt-6 pb-20 sm:px-4">
+        <div className="rounded-t-3xl bg-[#f4f3f2] px-3 pt-10 pb-20 min-[390px]:pt-6 sm:px-4">
           <h1 className="sr-only">
             {hasSavedAvatar ? t("avatar.editTitle") : t("avatar.createTitle")}
           </h1>

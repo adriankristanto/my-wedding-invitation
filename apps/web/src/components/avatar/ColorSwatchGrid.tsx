@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { PALETTE_COLORS, type PaletteColorId } from "./avatarConfig";
 import SwatchButton from "./SwatchButton";
 
@@ -14,6 +15,7 @@ const ColorSwatchGrid = ({
   disabled = false,
   groupLabel
 }: ColorSwatchGridProps) => {
+  const { t } = useTranslation();
   return (
     <div
       role="group"
@@ -24,7 +26,7 @@ const ColorSwatchGrid = ({
         <SwatchButton
           key={color.id}
           hex={color.hex}
-          label={color.label}
+          label={t(`avatar.colors.${color.id}`)}
           selected={selected === color.id}
           disabled={disabled}
           onClick={() => onSelect(color.id)}

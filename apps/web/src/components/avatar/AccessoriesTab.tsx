@@ -47,7 +47,7 @@ const AccessoriesTab = ({
             disabled={isSubmitting}
             onClick={() => onToggleAccessory(accessory.id)}
           >
-            {accessory.label}
+            {t(`avatar.accessories.${accessory.id}`)}
           </OptionPillButton>
         ))}
       </div>

@@ -1,7 +1,8 @@
-import { Mail, Volume2, VolumeX } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAudioStore } from "../stores/useAudioStore";
+import InvitationControls from "./InvitationControls";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
 
@@ -31,8 +32,7 @@ const LoadingScreen = ({
   onRevealComplete
 }: LoadingScreenProps) => {
   const { t } = useTranslation();
-  const { isMuted, toggleMute } = useAudioStore();
-  const SoundIcon = isMuted ? VolumeX : Volume2;
+  const isMuted = useAudioStore((state) => state.isMuted);
   const openRef = useRef<HTMLButtonElement>(null);
   const waitingForTap = Boolean(onOpen);
   useEffect(() => {
@@ -257,7 +257,7 @@ const LoadingScreen = ({
       </div>
 
       {onOpen && (
-        <div className="absolute inset-0 flex flex-col items-center gap-1.5 overflow-y-auto text-white">
+        <div className="absolute inset-0 flex flex-col items-center gap-1.5 overflow-y-auto px-4 text-white">
           <button
             type="button"
             ref={openRef}
@@ -267,15 +267,17 @@ const LoadingScreen = ({
             <Mail aria-hidden="true" size={18} />
             {t("loading.open")}
           </button>
-          <button
-            type="button"
-            onClick={toggleMute}
-            className="relative flex items-center gap-1.5 min-h-12 min-w-32 cursor-pointer rounded-full border border-white/80 bg-white/10 px-4 text-sm font-semibold transition-colors hover:bg-white/20 active:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-4"
-            aria-label={isMuted ? t("loading.unmute") : t("loading.mute")}
+          <p
+            role="status"
+            className="pointer-events-none mt-1 text-sm font-medium"
           >
-            <SoundIcon aria-hidden="true" size={16} />
             {isMuted ? t("loading.muted") : t("loading.withMusic")}
-          </button>
+          </p>
+        </div>
+      )}
+      {onOpen && (
+        <div className="@container absolute inset-x-0 top-0 mx-auto flex h-14 max-w-md items-center justify-end px-[min(1.25rem,6.25vw)] text-white">
+          <InvitationControls onCover />
         </div>
       )}
       {!onOpen && !isRevealing && (

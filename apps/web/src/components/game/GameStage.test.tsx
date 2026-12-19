@@ -299,7 +299,9 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     renderGameStage();
     const rsvp = await screen.findByRole("button", { name: "RSVP" });
     fireEvent.click(rsvp);
-    expect(screen.getByText(/wish to leave the game/i)).toBeVisible();
+    expect(
+      screen.getByText(/leave the game and go to the RSVP page/i)
+    ).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Go to RSVP page" })
     ).toHaveAttribute("href", "/i/valid-token/details#rsvp");
@@ -331,9 +333,9 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(useMemories.getState().found).toContain("twoNewYears");
     const messages = screen.getAllByRole("listitem");
     expect(messages.map((message) => message.textContent)).toEqual([
-      "Swiss is so beautiful!",
+      "It’s beautiful here!",
       "Wish you were here too! 🇨🇭",
-      "Hi, how is Swiss?",
+      "How’s Switzerland?",
       "So jealous! Take me there!"
     ]);
     const dialog = within(screen.getByRole("dialog"));

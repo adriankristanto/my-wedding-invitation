@@ -4,7 +4,10 @@ import { Mail } from "lucide-react";
 import { upsertWishRequestSchema } from "@my-wedding-invitation/shared";
 import { useInviteContext } from "../../hooks/useInviteContext";
 
-const MAX_WISH_LENGTH = 1000;
+import {
+  measureGuestText,
+  wishLimit
+} from "@my-wedding-invitation/shared/guestText";
 
 type WishFormProps = {
   onWishSaved: () => void;
@@ -17,15 +20,25 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
 
   const isSubmitting = wishSubmission.status === "submitting";
   const [draftMessage, setDraftMessage] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<
+    "confirmed.wishValidationError" | null
+  >(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const isMountedRef = useRef(true);
 
   const submittedMessage =
     wishSubmission.status !== "idle" ? wishSubmission.payload.message : null;
   const message = draftMessage ?? submittedMessage ?? guest.wish?.message ?? "";
+  const measurement = measureGuestText(message, wishLimit);
+  const limitError = measurement.tooLong
+    ? t("errors.textTooLong", { count: wishLimit.characters })
+    : measurement.tooLarge
+      ? t("errors.textTooLarge")
+      : null;
+  const fieldError =
+    limitError ?? (validationError ? t(validationError) : null);
   const formError =
-    validationError ??
+    fieldError ??
     (wishSubmission.status === "error" ? t("confirmed.wishSubmitError") : null);
 
   useEffect(() => {
@@ -37,11 +50,11 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || !measurement.valid) return;
 
     const parsed = upsertWishRequestSchema.safeParse({ message });
     if (!parsed.success) {
-      setValidationError(t("confirmed.wishValidationError"));
+      setValidationError("confirmed.wishValidationError");
       setSavedFeedback(false);
       return;
     }
@@ -70,7 +83,10 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
       <textarea
         id="wedding-wish-input"
         rows={4}
-        maxLength={MAX_WISH_LENGTH}
+        aria-invalid={!!fieldError}
+        aria-describedby={
+          fieldError ? "message-count message-error" : "message-count"
+        }
         disabled={isSubmitting}
         value={message}
         onChange={(event) => {
@@ -82,12 +98,16 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
         placeholder={t("confirmed.wishPlaceholder")}
         className="w-full resize-none rounded-2xl border-2 border-muted bg-ink/4 px-4 py-3.5 text-sm font-medium text-ink placeholder:text-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60"
       />
-      <p className="mt-1 text-right text-xs text-muted tabular-nums">
-        {message.length}/{MAX_WISH_LENGTH}
+      <p
+        id="message-count"
+        className="mt-1 text-right text-xs text-muted tabular-nums"
+      >
+        {measurement.count}/{wishLimit.characters}
       </p>
 
       {formError && (
         <p
+          id="message-error"
           role="alert"
           className="mt-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-center text-xs font-medium text-red-700"
         >
@@ -107,7 +127,7 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
       <button
         type="submit"
         aria-busy={isSubmitting}
-        disabled={isSubmitting}
+        disabled={isSubmitting || !measurement.valid}
         className="mt-3 flex w-full cursor-pointer items-center justify-between rounded-2xl bg-ink px-5 py-4 text-sm font-extrabold tracking-widest text-surface uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span>

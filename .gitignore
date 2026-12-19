@@ -33,3 +33,5 @@ wedding-backup.env
 
 # Personal scripts and local files
 /local/
+
+apps/web/visual/test-results/

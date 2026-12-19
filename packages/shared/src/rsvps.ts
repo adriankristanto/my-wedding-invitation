@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { measureGuestText, dietaryLimit } from "./guestText.js";
 
 // validate untrusted rsvp request from the client
 const upsertRsvpRequestSchema = z.object({
@@ -6,8 +7,8 @@ const upsertRsvpRequestSchema = z.object({
   dietaryRestrictions: z
     .string()
     .trim()
-    .max(500, {
-      message: "Dietary restrictions must be at most 500 characters long."
+    .refine((value) => measureGuestText(value, dietaryLimit).valid, {
+      message: `Dietary restrictions must fit within ${dietaryLimit.characters} characters and ${dietaryLimit.bytes} UTF-8 bytes.`
     })
     .nullish() // allows null and undefined, shorthand for .optional().nullable() -- nullable allows null, optional allows undefined
     .transform((value) => (value ? value : null))

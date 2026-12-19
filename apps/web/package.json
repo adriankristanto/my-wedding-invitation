@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "test:visual": "bash visual/run.sh",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -24,6 +25,10 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@fontsource-variable/mona-sans": "5.3.1",
+    "@fontsource/gotu": "5.3.1",
+    "@fontsource/poly": "5.3.1",
+    "@playwright/test": "1.61.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",

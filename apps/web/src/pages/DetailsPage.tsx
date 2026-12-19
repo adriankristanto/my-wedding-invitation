@@ -24,7 +24,7 @@ const DetailsPage = () => {
   }, [hash]);
 
   return (
-    <div className="mx-auto w-full max-w-md bg-surface">
+    <div className="@container mx-auto w-full max-w-md bg-surface">
       <CoupleIntroSection />
       <StoryGallerySection />
       <VenueScheduleSection />

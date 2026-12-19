@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { measureGuestText, wishLimit } from "./guestText.js";
 
 const upsertWishRequestSchema = z.object({
   message: z
@@ -7,8 +8,8 @@ const upsertWishRequestSchema = z.object({
     .min(1, {
       message: "Wish message must be at least 1 character long."
     })
-    .max(1000, {
-      message: "Wish message must be at most 1000 characters long."
+    .refine((value) => measureGuestText(value, wishLimit).valid, {
+      message: `Wish message must fit within ${wishLimit.characters} characters and ${wishLimit.bytes} UTF-8 bytes.`
     })
 });
 

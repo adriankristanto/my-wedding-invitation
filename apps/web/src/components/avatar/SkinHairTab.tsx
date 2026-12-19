@@ -55,7 +55,7 @@ const SkinHairTab = ({
           <SwatchButton
             key={tone.id}
             hex={tone.hex}
-            label={tone.label}
+            label={t(`avatar.tones.${tone.id}`)}
             selected={skinTone === tone.id}
             disabled={disabled}
             onClick={() => onSelectSkinTone(tone.id)}
@@ -81,7 +81,7 @@ const SkinHairTab = ({
               key={style.id}
               type="button"
               disabled={disabled}
-              aria-label={style.label}
+              aria-label={t(`avatar.hairStyles.${style.id}`)}
               aria-pressed={isSelected}
               onClick={() => onSelectHairStyle(style.id)}
               className={`press-option flex aspect-square cursor-pointer items-center justify-center rounded-2xl border-2 p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60 ${

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import saveTheDateUrl from "../../assets/details/save-the-date.webp";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
 import { downloadWeddingCalendar } from "../../utils/calendar";
+import { VENUE_MAPS_URL } from "../../wedding";
 import CountdownTimer from "./CountdownTimer";
 
 const SaveTheDateSection = () => {
@@ -20,7 +21,7 @@ const SaveTheDateSection = () => {
       aria-labelledby="save-the-date-heading"
       className="flex flex-col items-center bg-[#f3f2ef] pt-14 text-center"
     >
-      <div className="flex flex-col items-center px-8">
+      <div className="flex flex-col items-center px-8 @max-[18rem]:max-w-full @max-[18rem]:px-3 @max-[18rem]:wrap-anywhere">
         <p className="text-xs font-medium tracking-[0.28em] text-ink uppercase">
           {t("details.saveTheDateEyebrow")}
         </p>
@@ -36,8 +37,15 @@ const SaveTheDateSection = () => {
 
         <button
           type="button"
-          onClick={downloadWeddingCalendar}
-          className="relative z-10 mt-7 -mb-7 inline-flex cursor-pointer items-center gap-3 rounded-full bg-surface px-6 py-3 text-xs font-extrabold tracking-[0.18em] text-ink uppercase shadow-md transition-colors hover:bg-surface/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          onClick={() =>
+            downloadWeddingCalendar({
+              title: t("details.title"),
+              description: t("details.calendarDescription", {
+                url: VENUE_MAPS_URL
+              })
+            })
+          }
+          className="relative z-10 mt-7 -mb-7 inline-flex cursor-pointer items-center gap-3 rounded-full bg-surface px-6 py-3 @max-[18rem]:px-3 text-xs font-extrabold tracking-[0.18em] text-ink uppercase shadow-md transition-colors hover:bg-surface/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <WeddingLogo aria-hidden="true" className="h-5 w-auto" />
           <span>{t("details.saveToCalendar")}</span>
@@ -47,7 +55,7 @@ const SaveTheDateSection = () => {
       <div className="relative aspect-4/5 w-full overflow-hidden">
         <img
           src={saveTheDateUrl}
-          alt="Adrian and Josephine embracing at sunset"
+          alt={t("details.sunsetAlt")}
           loading="lazy"
           className="size-full object-cover"
         />
