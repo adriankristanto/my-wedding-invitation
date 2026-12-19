@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CharactersResponse } from "@my-wedding-invitation/shared";
+import * as sound from "../../audio/sound";
 import * as apiClient from "../../api/client";
 import * as mountGameModule from "../../game/mountGame";
 import type { GameCallbacks, GameInstance, StoryPov } from "../../game/types";
@@ -63,9 +64,11 @@ describe("GameStage lifecycle (ADR 0003)", () => {
   });
 
   afterEach(() => {
-    useMemories.setState({ found: [], read: [] });
+    useMemories.setState({ found: [], read: [], hintSeen: false });
+    localStorage.removeItem("wedding.sparkleHintSeen.v1");
     localStorage.removeItem("wedding.discoveries.v1");
     localStorage.removeItem("wedding.readNotes.v1");
+    localStorage.removeItem("wedding.readCollectibles.v1");
     useAudioStore.getState().reset();
     vi.restoreAllMocks();
   });
@@ -76,7 +79,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     renderGameStage();
     await screen.findByRole("heading", { name: /josephine’s pov/i });
     const update = vi.fn();
-    const unsubscribe = mount.mock.calls[0]![1].watchCollected(update);
+    const unsubscribe = mount.mock.calls[0]![1].watchDiscoveries(update);
     const key = "wedding.discoveries.v1";
     // A tab writes before this tab receives its storage event.
     localStorage.setItem(key, '["kiss"]');
@@ -89,7 +92,12 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     act(() => {
       window.dispatchEvent(new StorageEvent("storage", { key }));
     });
-    expect(update).toHaveBeenLastCalledWith(["camera", "kiss"]);
+    expect(update).toHaveBeenLastCalledWith([
+      "gradeX",
+      "kiss",
+      "camera",
+      "littleMemories"
+    ]);
     expect(JSON.parse(localStorage.getItem(key)!)).toEqual([
       "gradeX",
       "kiss",
@@ -190,12 +198,15 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       /Guest One|valid-token|Congratulations/
     );
     act(() => {
-      config?.callbacks.onLoreUnlocked?.("littleMemories");
+      config?.callbacks.onLoreUnlocked?.(["littleMemories"], {
+        x: 0.2,
+        y: 0.5
+      });
       config?.callbacks.onInteract?.({ kind: "collectible", id: "camera" });
     });
     expect(screen.getByText(/found 01\/06/i)).toBeVisible();
     expect(pause).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText(/click anywhere/i));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(resume).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /our memories/i }));
     expect(screen.getAllByText("Memory to Unlock")).toHaveLength(4);
@@ -238,8 +249,8 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     await screen.findByRole("heading", { name: /josephine’s pov/i });
     const second = mount.mock.calls[1]?.[1];
     const update = vi.fn();
-    const unsubscribe = second!.watchCollected(update);
-    expect(update).toHaveBeenCalledWith(["camera"]);
+    const unsubscribe = second!.watchDiscoveries(update);
+    expect(update).toHaveBeenCalledWith(["littleMemories", "camera"]);
     unsubscribe();
     expect(second?.guestNpcs).toEqual(config?.guestNpcs);
     act(() => second?.callbacks.onInteract?.({ kind: "npc", index: 0 }));
@@ -248,6 +259,210 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     );
     fireEvent.click(screen.getByText("Click to continue", { exact: false }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("retries the sparkle hint if reading a collectible interrupts the first discovery", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("button", { name: "Our Memories" });
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    act(() => {
+      callbacks.onLoreUnlocked?.(["gradeX"], { x: 0.8, y: 0.5 });
+      callbacks.onInteract?.({ kind: "collectible", id: "camera" });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Read memory" }));
+    expect(screen.getByRole("button", { name: "Collectibles" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(useMemories.getState().found).toContain("gradeX");
+    expect(useMemories.getState().hintSeen).toBe(false);
+    act(() =>
+      callbacks.onLoreUnlocked?.(["littleMemories"], { x: 0.2, y: 0.5 })
+    );
+    expect(screen.getByText(/Walk past sparkling objects/)).toBeVisible();
+    expect(localStorage.getItem("wedding.sparkleHintSeen.v1")).toBe("1");
+  });
+
+  it("lists discoveries newest first regardless of narrative order, read status or POV", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const found = [
+      "gradeX",
+      "camera",
+      "lunch",
+      "dinner",
+      "littleMemories"
+    ] as const;
+    useMemories.setState({ found: [...found] });
+    const first = renderGameStage("adrian");
+    const open = async () => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Our Memories" })
+      );
+      expect(screen.getByRole("button", { name: "Story notes" })).toHaveFocus();
+    };
+    const checkOrder = () => {
+      const rows = within(screen.getByRole("dialog")).getAllByRole("button", {
+        name: /Little Memories|Lunch|Dinner|Grade X/
+      });
+      expect(rows.map((row) => row.textContent?.replace("New", ""))).toEqual([
+        "Little Memories",
+        "Dinner",
+        "Lunch",
+        "Grade X"
+      ]);
+    };
+    await open();
+    checkOrder();
+    fireEvent.click(screen.getByText("Little Memories"));
+    fireEvent.click(screen.getByText("Back"));
+    checkOrder();
+    first.unmount();
+    renderGameStage("josephine");
+    await open();
+    checkOrder();
+    expect(useMemories.getState().found).toEqual(found);
+  });
+
+  it("keeps the alert while focus moves between stories and expires it after focus leaves", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    const memories = await screen.findByRole("button", {
+      name: "Our Memories"
+    });
+    vi.useFakeTimers();
+    try {
+      act(() =>
+        mount.mock.calls[0]![1].callbacks.onLoreUnlocked?.(
+          ["lunch", "dinner"],
+          { x: 0.8, y: 0.5 }
+        )
+      );
+      const [lunch, dinner] = screen.getAllByRole("button", {
+        name: /Tap to read/
+      });
+      act(() => lunch!.focus());
+      act(() => vi.advanceTimersByTime(6000));
+      expect(lunch).toHaveFocus();
+      act(() => dinner!.focus());
+      act(() => vi.advanceTimersByTime(6000));
+      expect(dinner).toHaveFocus();
+      act(() => memories.focus());
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.queryByText("Dinner")).toBeNull();
+      expect(memories).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a paired discovery once with reduced motion and marks only the opened note read", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    const cue = vi.spyOn(sound, "cue");
+    renderGameStage();
+    const memories = await screen.findByRole("button", {
+      name: "Our Memories"
+    });
+    const discover = () =>
+      mount.mock.calls[0]![1].callbacks.onLoreUnlocked?.(["lunch", "dinner"], {
+        x: 0.8,
+        y: 0.5
+      });
+    act(discover);
+    act(discover);
+    expect(cue.mock.calls.filter(([id]) => id === "story")).toHaveLength(1);
+    expect(memories).toHaveAccessibleDescription("Unread memories: 2");
+    expect(screen.getByText(/Walk past sparkling objects/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Dinner.*Tap to read/ })
+    );
+    expect(screen.getByRole("heading", { name: "Dinner" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Story notes" })).toHaveFocus();
+    expect(useMemories.getState().read).toEqual(["dinner"]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(memories).toHaveAccessibleDescription("Unread memories: 1");
+    fireEvent.click(memories);
+    const notes = screen.getByRole("button", { name: "Story notes" });
+    expect(notes).toHaveAttribute("aria-pressed", "true");
+    expect(notes).toHaveAccessibleDescription("Unread memories: 1");
+    fireEvent.click(screen.getByText("Lunch"));
+    expect(notes).not.toHaveAttribute("aria-describedby");
+    expect(memories).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("holds the collectible count until Continue, and lets a player read the hard hat immediately", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    const memories = await screen.findByRole("button", {
+      name: "Our Memories"
+    });
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    act(() => callbacks.onInteract?.({ kind: "collectible", id: "camera" }));
+    expect(memories).not.toHaveAttribute("aria-describedby");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(memories).toHaveAccessibleDescription("Unread memories: 1");
+    act(() => callbacks.onInteract?.({ kind: "collectible", id: "laptop" }));
+    expect(screen.getByRole("img", { name: "Hard hat" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Read memory" }));
+    expect(
+      screen.getByRole("heading", { name: "Teach Me to Code" })
+    ).toBeVisible();
+    expect(screen.getByRole("img", { name: "Hard hat" })).toBeVisible();
+    expect(localStorage.getItem("wedding.readCollectibles.v1")).toBe(
+      '["laptop"]'
+    );
+    fireEvent.click(screen.getByText("Back"));
+    expect(screen.getByRole("button", { name: /Camera/ })).toHaveTextContent(
+      "New"
+    );
+    expect(
+      screen.getByRole("button", { name: /Hard hat/ })
+    ).not.toHaveTextContent("New");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    act(() => callbacks.onLoreUnlocked?.(["gradeX"], { x: 0.8, y: 0.5 }));
+    expect(memories).toHaveAccessibleDescription("Unread memories: 2");
+    fireEvent.click(memories);
+    expect(screen.getByRole("button", { name: "Story notes" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(
+      screen.getByRole("button", { name: "Collectibles" })
+    ).toHaveAccessibleDescription("Unread memories: 1");
+  });
+
+  it("keeps the unread badge after a short alert expires and groups nearby office sources", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    const memories = await screen.findByRole("button", {
+      name: "Our Memories"
+    });
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    vi.useFakeTimers();
+    try {
+      act(() =>
+        callbacks.onLoreUnlocked?.(["howItStarted"], { x: 0.8, y: 0.5 })
+      );
+      act(() => vi.advanceTimersByTime(400));
+      act(() =>
+        callbacks.onLoreUnlocked?.(["keepInContact"], { x: 0.2, y: 0.5 })
+      );
+      expect(screen.getByText("How It Started")).toBeVisible();
+      expect(screen.getByText("Keep in Contact")).toBeVisible();
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.queryByText("How It Started")).toBeNull();
+      expect(screen.queryByText("Keep in Contact")).toBeNull();
+      expect(memories).toHaveAccessibleDescription("Unread memories: 2");
+      act(() =>
+        callbacks.onLoreUnlocked?.(["littleMemories"], { x: 0.2, y: 0.5 })
+      );
+      expect(screen.queryByText(/Walk past sparkling objects/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("counts discoveries separately from story notes and permanent card numbers", async () => {
@@ -261,7 +476,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       config?.callbacks.onInteract?.({ kind: "collectible", id: "car" })
     );
     expect(screen.getByText("Found 02/06")).toBeVisible();
-    fireEvent.click(screen.getByText(/click anywhere/i));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Our Memories" }));
     fireEvent.click(screen.getByRole("button", { name: /red car/i }));
     expect(screen.getByText("03/06")).toBeVisible();
@@ -329,6 +544,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(useMemories.getState().found).not.toContain("twoNewYears");
     fireEvent.click(screen.getByText("Receive"));
     expect(useMemories.getState().found).toContain("twoNewYears");
+    expect(screen.queryByText("Two New Years")).toBeNull();
     const messages = screen.getAllByRole("listitem");
     expect(messages.map((message) => message.textContent)).toEqual([
       "It’s beautiful here!",
@@ -360,6 +576,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     finish(lastMessage);
     expect(hangup).toHaveAttribute("data-complete", "true");
     fireEvent.click(hangup);
+    expect(screen.getByText("Two New Years")).toBeVisible();
     expect(checkCall(callY + 10)).toBeNull();
     expect(checkCall(callY)).toBeNull();
     act(() => config?.callbacks.onInteract?.({ kind: "proposal" }));
@@ -447,7 +664,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       expect.any(HTMLElement),
       expect.objectContaining({
         pov: "adrian",
-        watchCollected: expect.any(Function),
+        watchDiscoveries: expect.any(Function),
         guestNpcs: []
       })
     );

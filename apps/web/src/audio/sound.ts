@@ -26,6 +26,7 @@ const levels: Record<Effect, number> = {
   disconnect: 0.42,
   pop: 0.18,
   guest: 0.27,
+  story: 0.28,
   chime: 0.46
 };
 

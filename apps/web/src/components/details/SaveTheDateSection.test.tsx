@@ -12,7 +12,7 @@ it("unlocks the photo secret independently of RSVP and tolerates blocked storage
     fireEvent.click(screen.getByRole("button", { name: "Kiss" }));
     expect(screen.getByText(/secret collectible/i)).toBeVisible();
     expect(screen.getByText("Found 01/06")).toBeVisible();
-    fireEvent.click(screen.getByText(/Click anywhere/i));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const kiss = screen.getByRole("button", { name: "Kiss" });
     expect(kiss).toBeVisible();
     expect(kiss).toBeDisabled();

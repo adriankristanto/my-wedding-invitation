@@ -26,16 +26,22 @@ import { MAX_GAME_GUESTS } from "../../game/story";
 import {
   useMemories,
   useSyncMemories,
-  watchCollected
+  watchDiscoveries,
+  type Discovery
 } from "../../stores/useMemories";
 import { GuestAvatar } from "./GuestAvatar";
 import { avatarImageUrls } from "./avatarImageUrls";
 import { FoundMemory } from "./StoryDialog";
 import { MemoriesDialog } from "./MemoriesDialog";
 import { GuestDialog, VideoCall, Proposal, QuitDialog } from "./StoryScenes";
+import { useDiscoveryFeedback } from "./useDiscoveryFeedback";
+import { mapArtwork } from "../../game/memoryArt";
 import GameHud from "./GameHud";
 
-type Overlay = InteractionTarget | { kind: "memories" } | { kind: "quit" };
+type Overlay =
+  | InteractionTarget
+  | { kind: "memories"; initial?: Discovery }
+  | { kind: "quit" };
 const NPC_FETCH_TIMEOUT_MS = 5000;
 
 type GameStageProps = {
@@ -67,6 +73,17 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
     useState<InteractionTarget | null>(null);
 
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const paused = overlay !== null;
+  const {
+    unlockStories,
+    collect,
+    clearFeedback,
+    deliveries,
+    highlight,
+    story,
+    dismissStory,
+    arrive
+  } = useDiscoveryFeedback();
   useEffect(() => {
     soundtrack("met");
     return () => soundtrack("forever");
@@ -152,7 +169,7 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
     const instance = mountGame(container, {
       pov,
       guestNpcs: avatarImageUrls(avatarsRef.current),
-      watchCollected,
+      watchDiscoveries,
       isMuted: isMutedRef.current,
       callbacks: {
         onReady: () => {
@@ -175,14 +192,17 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
         onInteractionChanged: (target) => {
           if (isActive) setActiveInteraction(target);
         },
-        onLoreUnlocked: (id) => {
-          if (isActive) useMemories.getState().unlock(id);
+        onLoreUnlocked: (ids, origin) => {
+          if (isActive) unlockStories(ids, origin);
         },
         onInteract: (target) => {
           if (!isActive) return;
-          if (target.kind === "collectible")
-            useMemories.getState().unlock(target.id);
-          if (target.kind === "collectible") cue("chime");
+          if (target.kind === "collectible") {
+            const { found, unlock } = useMemories.getState();
+            if (found.includes(target.id)) return;
+            unlock(target.id);
+            cue("chime");
+          }
           if (target.kind === "npc") cue("guest");
           setOverlay(target);
         }
@@ -197,7 +217,7 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
         gameRef.current = null;
       }
     };
-  }, [token, pov, guestNpcs, mountAttempt]);
+  }, [token, pov, guestNpcs, mountAttempt, unlockStories]);
 
   useEffect(() => {
     if (!isEngineReady) return;
@@ -214,11 +234,11 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
   }, [isEngineReady]);
 
   useLayoutEffect(() => {
-    if (!isEngineReady || !overlay) return;
+    if (!isEngineReady || !paused) return;
     const instance = gameRef.current;
     instance?.pause();
     return () => instance?.resume();
-  }, [overlay, isEngineReady]);
+  }, [paused, isEngineReady]);
 
   useEffect(() => {
     if (!isEngineReady || overlay) return;
@@ -239,6 +259,11 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
   }, [isEngineReady, overlay]);
 
   const close = () => setOverlay(null);
+  const openMemories = (initial?: Discovery) => {
+    cue("book");
+    clearFeedback();
+    setOverlay({ kind: "memories", initial });
+  };
   const speaker =
     overlay?.kind === "npc" ? guestNpcs?.[overlay.index] : undefined;
   const handleMoveVectorChange = useCallback((vector: MoveVector) => {
@@ -363,11 +388,14 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
           <GameHud
             chapter={chapter}
             activeInteraction={activeInteraction}
-            paused={overlay !== null}
-            onMemories={() => {
-              cue("book");
-              setOverlay({ kind: "memories" });
-            }}
+            paused={paused}
+            onMemories={openMemories}
+            deliveries={deliveries}
+            held={overlay?.kind === "collectible" ? overlay.id : undefined}
+            highlight={highlight}
+            story={story}
+            onDismissStory={dismissStory}
+            onArrive={arrive}
             onQuit={() => setOverlay({ kind: "quit" })}
             onMoveVectorChange={handleMoveVectorChange}
             onInteract={handleInteract}
@@ -392,10 +420,19 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
             </div>
           )}
           {overlay?.kind === "collectible" && (
-            <FoundMemory id={overlay.id} onClose={close} />
+            <FoundMemory
+              id={overlay.id}
+              pov={pov}
+              onRead={() => openMemories(overlay.id)}
+              onClose={(source) => {
+                collect(overlay.id, mapArtwork(overlay.id, pov), source);
+                close();
+              }}
+            />
           )}
           {overlay?.kind === "memories" && (
             <MemoriesDialog
+              initial={overlay.initial}
               pov={pov}
               guests={guestNpcs ?? []}
               onClose={close}
@@ -408,7 +445,7 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
             <VideoCall
               onReceive={() => {
                 overlay.onReceive();
-                useMemories.getState().unlock("twoNewYears");
+                unlockStories(["twoNewYears"]);
               }}
               onClose={close}
             />

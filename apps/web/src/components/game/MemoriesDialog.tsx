@@ -1,15 +1,6 @@
 import type { StoryPov } from "../../game/types";
-import kit from "../../assets/game/notes/kit.webp";
-import laptop from "../../assets/game/notes/laptop.webp";
-import phone from "../../assets/game/notes/phone.webp";
-import code from "../../assets/game/notes/code.webp";
-import swiss from "../../assets/game/notes/swiss.webp";
-import noodles from "../../assets/game/notes/noodles.webp";
-import natto from "../../assets/game/notes/natto.webp";
-import globe from "../../assets/game/notes/globe.webp";
-import taipei from "../../assets/game/notes/taipei.webp";
-import steak from "../../assets/game/notes/steak.webp";
-import { useState } from "react";
+import { noteDetails } from "../../game/noteArt";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
@@ -20,8 +11,13 @@ import {
   type Memory,
   type Note
 } from "../../game/story";
-import { artwork } from "../../game/memoryArt";
-import { useMemories, useUnreadNotes } from "../../stores/useMemories";
+import { mapArtwork, mapItem } from "../../game/memoryArt";
+import {
+  isMemory,
+  useMemories,
+  useUnread,
+  type Discovery
+} from "../../stores/useMemories";
 import { GuestAvatar } from "./GuestAvatar";
 import { StoryDialog } from "./StoryDialog";
 
@@ -36,10 +32,11 @@ const colors: Record<Memory, string> = {
 const tabs = ["collectibles", "storyNotes", "wishes"] as const;
 type Tab = (typeof tabs)[number];
 
-function Collection() {
+function Collection({ pov, initial }: { pov: StoryPov; initial?: Memory }) {
   const { t } = useTranslation();
-  const found = useMemories((state) => state.found);
-  const [selected, select] = useState<Memory | null>(null);
+  const { found, read } = useMemories();
+  const [selected, select] = useState<Memory | null>(initial ?? null);
+  useReadOnOpen(selected);
   if (selected) {
     return (
       <>
@@ -49,8 +46,8 @@ function Collection() {
           className="relative my-3 flex h-24 justify-center rounded-xl border-2"
         >
           <img
-            src={artwork[selected]}
-            alt={t(`game.${selected}`)}
+            src={mapArtwork(selected, pov)}
+            alt={t(`game.${mapItem(selected, pov)}`)}
             className="max-w-full object-contain"
           />
           <strong className="absolute right-2 bottom-2 text-xs text-ink">
@@ -76,14 +73,19 @@ function Collection() {
             key={id}
             type="button"
             onClick={() => select(id)}
-            className="flex aspect-[4/5] min-w-0 cursor-pointer flex-col rounded-xl border-[3px] border-[#353548] bg-[#353548]"
+            className="relative flex aspect-[4/5] min-w-0 cursor-pointer flex-col rounded-xl border-[3px] border-[#353548] bg-[#353548]"
           >
             <img
               className="min-h-0 w-full flex-1 rounded-t-[9px] object-contain"
               style={{ backgroundColor: colors[id] }}
-              src={artwork[id]}
-              alt={t(`game.${id}`)}
+              src={mapArtwork(id, pov)}
+              alt={t(`game.${mapItem(id, pov)}`)}
             />
+            {!read.includes(id) && (
+              <span className="absolute -top-2 -right-1 rounded-full border-2 border-white bg-[#ba372f] px-2 py-0.5 text-[10px]">
+                {t("game.newNote")}
+              </span>
+            )}
             <span className="w-full py-0.5">{memoryNumber(id)}</span>
           </button>
         ) : (
@@ -118,23 +120,17 @@ function Back({ onClick }: { onClick: () => void }) {
   );
 }
 
-const noteDetails = {
-  littleMemories: { art: kit, chapter: 1 },
-  gradeX: { art: laptop, chapter: 1 },
-  keepInContact: { art: phone, chapter: 2 },
-  howItStarted: { art: code, chapter: 2 },
-  twoNewYears: { art: swiss, chapter: 2 },
-  lunch: { art: noodles, chapter: 3 },
-  dinner: { art: natto, chapter: 3 },
-  oneHourCloser: { art: globe, chapter: 4 },
-  challengeAccepted: { art: taipei, chapter: 4 },
-  surpriseDinner: { art: steak, chapter: 5 }
-} as const satisfies Record<Note, { art: string; chapter: number }>;
+function useReadOnOpen(selected: Discovery | null) {
+  useEffect(() => {
+    if (selected) useMemories.getState().markRead(selected);
+  }, [selected]);
+}
 
-function StoryNotes({ pov }: { pov: StoryPov }) {
+function StoryNotes({ pov, initial }: { pov: StoryPov; initial?: Note }) {
   const { t } = useTranslation();
-  const { found, read, markRead } = useMemories();
-  const [selected, select] = useState<Note | null>(null);
+  const { found, read } = useMemories();
+  const [selected, select] = useState<Note | null>(initial ?? null);
+  useReadOnOpen(selected);
   const [perspective, setPerspective] = useState(pov);
   if (selected) {
     const { art, chapter } = noteDetails[selected];
@@ -180,7 +176,8 @@ function StoryNotes({ pov }: { pov: StoryPov }) {
       </div>
     );
   }
-  const visible = notes.filter((id) => found.includes(id));
+  // Filtering makes a copy, so reversing the list leaves saved progress intact.
+  const visible = found.filter((id) => !isMemory(id)).reverse();
   return (
     <div key="list" className="h-full overflow-y-auto">
       <p className="mb-3 flex justify-between text-xs font-bold">
@@ -196,10 +193,14 @@ function StoryNotes({ pov }: { pov: StoryPov }) {
           onClick={() => {
             setPerspective(pov);
             select(id);
-            markRead(id);
           }}
           className="mb-2 flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-lg bg-[#353548] p-3 text-left text-sm font-bold text-white"
         >
+          <img
+            src={noteDetails[id].art}
+            alt=""
+            className="size-9 rounded-lg bg-white object-contain"
+          />
           <span className="flex-1">{t(`game.stories.${id}.title`)}</span>
           {!read.includes(id) && (
             <span className="rounded-full bg-[#ffebce] px-2 text-xs text-ink">
@@ -258,38 +259,61 @@ function GuestWishes({ guests }: { guests: readonly PublicCharacterDto[] }) {
 export function MemoriesDialog({
   pov,
   guests,
+  initial,
   onClose
 }: {
   pov: StoryPov;
   guests: readonly PublicCharacterDto[];
+  initial?: Discovery;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const unread = useUnreadNotes();
-  const [tab, setTab] = useState<Tab>("collectibles");
+  const unread = useUnread();
+  const counts = {
+    collectibles: unread.filter(isMemory).length,
+    storyNotes: unread.filter((id) => !isMemory(id)).length,
+    wishes: 0
+  };
+  const [tab, setTab] = useState<Tab>(() => {
+    const latest = initial ?? unread.at(-1);
+    return latest && !isMemory(latest) ? "storyNotes" : "collectibles";
+  });
+  const [detail, setDetail] = useState(initial);
+  const activeTab = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    // The native dialog otherwise focuses its first button, even for a story.
+    activeTab.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <StoryDialog label={t("game.ourMemories")} onClose={onClose}>
       <div className="relative mx-auto w-[89%] py-6">
         <div className="isolate flex w-[91%]">
-          <span hidden id="unread-MemoriesDialog">
-            {t("game.unread")}
-          </span>
           {tabs.map((id) => (
             <button
               type="button"
               className="press-fade relative flex h-11 flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white"
               key={id}
-              aria-describedby={
-                id === "storyNotes" && unread
-                  ? "unread-MemoriesDialog"
-                  : undefined
-              }
+              aria-describedby={counts[id] ? "unread-" + id : undefined}
+              ref={id === tab ? activeTab : undefined}
               aria-pressed={id === tab}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTab(id);
+                setDetail(undefined);
+              }}
             >
               {t(`game.${id}`)}
-              {id === "storyNotes" && unread && (
-                <span className="absolute right-1 top-0 size-2.5 rounded-full border border-white bg-[#cc4539]" />
+              {counts[id] > 0 && (
+                <>
+                  <span hidden id={"unread-" + id}>
+                    {t("game.unread", { total: counts[id] })}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="memory-count absolute right-1 -top-2"
+                  >
+                    {counts[id]}
+                  </span>
+                </>
               )}
             </button>
           ))}
@@ -308,9 +332,15 @@ export function MemoriesDialog({
             className={`max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border-2 border-black/5 bg-[#eaeaec] p-3 pb-4 ${tab === "storyNotes" ? "h-[min(65dvh,28rem)]" : tab === "wishes" ? "h-[min(52dvh,23rem)]" : ""}`}
           >
             {tab === "collectibles" ? (
-              <Collection />
+              <Collection
+                pov={pov}
+                initial={detail && isMemory(detail) ? detail : undefined}
+              />
             ) : tab === "storyNotes" ? (
-              <StoryNotes pov={pov} />
+              <StoryNotes
+                pov={pov}
+                initial={detail && !isMemory(detail) ? detail : undefined}
+              />
             ) : (
               <GuestWishes guests={guests} />
             )}

@@ -1,4 +1,7 @@
-import { useUnreadNotes } from "../../stores/useMemories";
+import { useRef } from "react";
+import { DiscoveryFlight, StoryNotice } from "./DiscoveryFeedback";
+import type { Delivery, StoryAlert } from "./useDiscoveryFeedback";
+import { useUnread, type Discovery } from "../../stores/useMemories";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import memoriesIcon from "../../assets/game/memories.svg";
@@ -11,7 +14,13 @@ type GameHudProps = {
   chapter: number;
   activeInteraction: InteractionTarget | null;
   onQuit: () => void;
-  onMemories: () => void;
+  onMemories: (initial?: Discovery) => void;
+  deliveries: Delivery[];
+  held?: Discovery;
+  highlight?: Delivery;
+  story?: StoryAlert;
+  onDismissStory: () => void;
+  onArrive: (delivery: Delivery) => void;
   paused: boolean;
   onMoveVectorChange: (vector: MoveVector) => void;
   onInteract: () => void;
@@ -59,6 +68,12 @@ const GameHud = ({
   activeInteraction,
   onQuit,
   onMemories,
+  deliveries,
+  held,
+  highlight,
+  story,
+  onDismissStory,
+  onArrive,
   paused,
   onMoveVectorChange,
   onInteract,
@@ -66,12 +81,26 @@ const GameHud = ({
 }: GameHudProps) => {
   const { t } = useTranslation();
 
-  const unread = useUnreadNotes();
+  const badge = useRef<HTMLSpanElement>(null);
+  const unread = useUnread();
+  const count = unread.filter(
+    (id) =>
+      id !== held &&
+      !deliveries.some((item) => item.ids.some((pending) => pending === id))
+  ).length;
+  const visibleNotes = story?.ids.filter((id) => unread.includes(id));
   const isDating = isDatingChapter(chapter);
   const canInteract = activeInteraction !== null;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between">
+      {!paused && deliveries[0] && (
+        <DiscoveryFlight
+          delivery={deliveries[0]}
+          destination={badge}
+          onArrive={onArrive}
+        />
+      )}
       {/* Top Bar: Switch POV chip + Figma Chapter Island */}
       <div className="relative flex items-start justify-center">
         <button
@@ -101,7 +130,20 @@ const GameHud = ({
       </div>
 
       {/* Bottom HUD: Analog Joystick + Our Memories / RSVP pills + Interact button */}
-      <div className="flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+      <div className="hud-controls relative flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+        <div
+          aria-live="polite"
+          className="story-anchor absolute inset-x-4 bottom-full mb-3"
+        >
+          {!paused && story && visibleNotes && visibleNotes.length > 0 && (
+            <StoryNotice
+              key={story.ids[0]}
+              story={{ ...story, ids: visibleNotes }}
+              onRead={onMemories}
+              onDismiss={onDismissStory}
+            />
+          )}
+        </div>
         {/* Analog Virtual Joystick (bottom-left) */}
         {/* Release pointer capture when a cutscene interrupts a drag. */}
         <VirtualJoystick key={String(paused)} onChange={onMoveVectorChange} />
@@ -109,20 +151,31 @@ const GameHud = ({
         {/* Center Stacked Pills: Our Memories + RSVP */}
         <div className="pointer-events-auto flex min-w-0 flex-1 flex-col gap-1.5 min-[390px]:gap-2">
           <span hidden id="unread-GameHud">
-            {t("game.unread")}
+            {t("game.unread", { total: count })}
           </span>
           <button
             type="button"
-            aria-describedby={unread ? "unread-GameHud" : undefined}
-            onClick={onMemories}
-            className="tap-area press-hud flex h-[38px] w-full cursor-pointer items-center justify-between gap-1 rounded-full border-2 border-surface bg-[#f8f8fa]/90 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
+            aria-describedby={count ? "unread-GameHud" : undefined}
+            onClick={() => onMemories()}
+            className="tap-area press-hud relative flex h-[38px] w-full cursor-pointer items-center justify-between gap-1 rounded-full border-2 border-surface bg-[#f8f8fa]/90 pr-1 pl-2.5 text-[11px] font-extrabold text-ink shadow-md min-[390px]:h-11 min-[390px]:gap-2 min-[390px]:pr-1.5 min-[390px]:pl-3.5 min-[390px]:text-xs"
           >
+            {highlight && (
+              <span
+                key={highlight.ids[0]}
+                aria-hidden="true"
+                className="memory-arrival pointer-events-none absolute -inset-0.5 rounded-full"
+              />
+            )}
             <span className="truncate">{t("game.ourMemories")}</span>
             <span className="relative size-6 shrink-0 rounded-full shadow-xs min-[390px]:size-7">
               <img src={memoriesIcon} alt="" className="size-full" />
-              {unread && (
-                <span className="absolute right-0 top-0 size-2.5 rounded-full border border-white bg-[#cc4539]" />
-              )}
+              <span
+                ref={badge}
+                aria-hidden="true"
+                className="absolute -top-2 -right-2 grid size-[22px] place-content-center"
+              >
+                {count > 0 && <span className="memory-count">{count}</span>}
+              </span>
             </span>
           </button>
 

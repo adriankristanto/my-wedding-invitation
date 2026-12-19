@@ -1,3 +1,4 @@
+import { StoryMarkers } from "./StoryMarkers";
 import { blocksGameKeyboard } from "./keyboard";
 import { RedThreadEffect } from "./redThread/RedThreadEffect";
 import speechUrl from "../assets/game/story/speech.webp?no-inline";
@@ -170,7 +171,8 @@ export class WorldScene extends Phaser.Scene {
   private isMuted: boolean;
   private readonly encounters = new Map<Encounter, Phaser.GameObjects.Image>();
   private nearby: Encounter | null = null;
-  private readonly pendingNotes: ReturnType<typeof getStoryTriggers>;
+  private markers?: StoryMarkers;
+  private pendingNotes: ReturnType<typeof getStoryTriggers>;
   private readonly checkCall = createCallTrigger();
   private hasLoadError = false;
   private loadedThrough: ZoneId = INITIAL_ZONE_COUNT;
@@ -528,7 +530,11 @@ export class WorldScene extends Phaser.Scene {
       this.encounters.set(encounter, item);
     }
 
-    const unsubscribe = this.mountConfig.watchCollected((ids) => {
+    this.markers = new StoryMarkers(this);
+    const unsubscribe = this.mountConfig.watchDiscoveries((ids) => {
+      this.pendingNotes = this.pendingNotes.filter((source) =>
+        source.ids.some((id) => !ids.includes(id))
+      );
       for (const [encounter, item] of this.encounters) {
         const { target } = encounter;
         if (target.kind !== "collectible" || !ids.includes(target.id)) continue;
@@ -605,9 +611,18 @@ export class WorldScene extends Phaser.Scene {
       const trigger = this.pendingNotes[i];
       if (!trigger || y > trigger.y) continue;
       this.pendingNotes.splice(i, 1);
-      for (const id of trigger.ids)
-        this.mountConfig.callbacks.onLoreUnlocked?.(id);
+      this.markers?.discover(trigger, this.time.now);
+      const view = this.cameras.main.worldView;
+      this.mountConfig.callbacks.onLoreUnlocked?.(trigger.ids, {
+        x: (trigger.x - view.left) / view.width,
+        y: (trigger.y - view.top) / view.height
+      });
     }
+    this.markers?.draw(
+      this.pendingNotes,
+      this.cameras.main.worldView,
+      this.time.now
+    );
     const call = this.checkCall(y);
     if (call) {
       this.mountConfig.callbacks.onInteract?.(call);

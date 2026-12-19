@@ -46,7 +46,10 @@ export type GameCallbacks = {
   onLoadFailed?: (reason: GameLoadError) => void;
   onFootstep?: (chapter: number) => void;
   onChapterChanged?: (chapter: number) => void;
-  onLoreUnlocked?: (loreId: Note) => void;
+  onLoreUnlocked?: (
+    ids: readonly Note[],
+    origin: { x: number; y: number }
+  ) => void;
   onInteractionChanged?: (target: InteractionTarget | null) => void;
   onInteract?: (target: InteractionTarget) => void;
 };
@@ -54,7 +57,9 @@ export type GameCallbacks = {
 export type GameMountConfig = {
   pov: StoryPov;
   guestNpcs: readonly string[]; // Avatar image URLs only. Names and wishes stay in React.
-  watchCollected: (update: (ids: readonly Memory[]) => void) => () => void;
+  watchDiscoveries: (
+    update: (ids: readonly (Memory | Note)[]) => void
+  ) => () => void;
   isMuted: boolean;
   callbacks: GameCallbacks;
 };

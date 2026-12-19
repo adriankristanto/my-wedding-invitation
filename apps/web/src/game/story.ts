@@ -157,31 +157,39 @@ export function getStoryTriggers(
   props: readonly WorldPropSpec[]
 ) {
   // Offset to the illustration inside the prop, in texture pixels.
-  function at(propId: string, offsetY: number, ...ids: Note[]) {
+  function at(
+    propId: string,
+    offsetX: number,
+    offsetY: number,
+    ...ids: Note[]
+  ) {
     const prop = props.find((item) => item.id === propId);
     if (!prop) throw new Error("Missing story prop: " + propId);
     return {
       ids,
+      x: (prop.tex.x + offsetX) * MAP_WORLD_PER_TEX,
       y: getZoneTopY(prop.zone) + (prop.tex.y + offsetY) * MAP_WORLD_PER_TEX
     };
   }
   return [
-    at("z1-teacher-desk", 68, "littleMemories"),
-    at("z1-desk-r2", 28, "gradeX"),
+    at("z1-teacher-desk", 60, 68, "littleMemories"),
+    at("z1-desk-r2", 91, 28, "gradeX"),
     at(
       pov === "adrian" ? "z2-office-l2" : "z2-big-desk",
+      pov === "adrian" ? 169 : 166,
       pov === "adrian" ? 72 : 99,
       "keepInContact"
     ),
     at(
       pov === "adrian" ? "z2-code-board" : "z2-coding-desk",
+      pov === "adrian" ? 101 : 58,
       pov === "adrian" ? 98 : 40,
       "howItStarted"
     ),
-    at("z3-ramen-table", 40, "lunch", "dinner"),
-    at("z4-booth-l2", 137, "oneHourCloser"),
-    at("z4-booth-r1", 107, "challengeAccepted"),
-    at("z5-table-bottom-right", 108, "surpriseDinner")
+    at("z3-ramen-table", 83, 40, "lunch", "dinner"),
+    at("z4-booth-l2", 92, 137, "oneHourCloser"),
+    at("z4-booth-r1", 91, 107, "challengeAccepted"),
+    at("z5-table-bottom-right", 100, 108, "surpriseDinner")
   ];
 }
 
