@@ -1,5 +1,5 @@
 grant usage on schema wedding to wedding_api;
-grant select (id, name, seat_limit, secret_token_hash, revoked_at)
+grant select (id, name, seat_limit, default_language, secret_token_hash, revoked_at)
   on wedding.guests to wedding_api;
 grant select, insert (guest_id, is_attending, dietary_restrictions),
   update (is_attending, dietary_restrictions, updated_at)

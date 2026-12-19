@@ -11,7 +11,7 @@ const isStoryPov = (value: string | null): value is StoryPov =>
   value === "adrian" || value === "josephine";
 
 const PlayPage = () => {
-  const { token } = useInviteContext();
+  const { token, paths } = useInviteContext();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const rawPov = searchParams.get("pov");
@@ -21,8 +21,6 @@ const PlayPage = () => {
     () => activePov ?? "adrian"
   );
   const [restoreSelectionFocus, setRestoreSelectionFocus] = useState(false);
-
-  const homeTo = `/i/${encodeURIComponent(token)}`;
 
   useEffect(() => {
     if (activePov === null) prefetchGameEngine();
@@ -55,7 +53,6 @@ const PlayPage = () => {
       <GameStage
         key={JSON.stringify([token, activePov])}
         pov={activePov}
-        homeTo={homeTo}
         onSwitchPov={handleSwitchPov}
       />
     );
@@ -64,7 +61,7 @@ const PlayPage = () => {
   return (
     <PovSelectionScreen
       selectedPov={selectedPov}
-      homeTo={homeTo}
+      homeTo={paths.home}
       autoFocusSelected={restoreSelectionFocus}
       onSelectPov={setSelectedPov}
       onStart={handleStart}

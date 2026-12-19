@@ -84,6 +84,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res2.body).toEqual({
       name: "Jane Doe",
       seatLimit: 3,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "Vegetarian",
@@ -120,6 +121,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res2.body).toEqual({
       name: "Jane Doe",
       seatLimit: 3,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -156,6 +158,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res2.body).toEqual({
       name: "Jane Doe",
       seatLimit: 3,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,

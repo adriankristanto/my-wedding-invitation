@@ -24,6 +24,7 @@ const createInvitesRouter = (pool: Pool) => {
       const result = await pool.query<{
         name: string;
         seat_limit: number;
+        default_language: GuestDto["defaultLanguage"];
         is_attending: boolean | null;
         dietary_restrictions: string | null;
         rsvp_updated_at: Date | null;
@@ -33,7 +34,7 @@ const createInvitesRouter = (pool: Pool) => {
       }>(
         `
             select 
-                name, seat_limit, is_attending, dietary_restrictions, wedding.rsvps.updated_at AS rsvp_updated_at, message, wedding.wishes.updated_at AS wish_updated_at, customisations
+                name, seat_limit, default_language, is_attending, dietary_restrictions, wedding.rsvps.updated_at AS rsvp_updated_at, message, wedding.wishes.updated_at AS wish_updated_at, customisations
             from wedding.guests
             left join wedding.rsvps on wedding.guests.id = wedding.rsvps.guest_id
             left join wedding.wishes on wedding.guests.id = wedding.wishes.guest_id
@@ -49,6 +50,7 @@ const createInvitesRouter = (pool: Pool) => {
       const guest: GuestDto = {
         name: result.rows[0].name,
         seatLimit: result.rows[0].seat_limit,
+        defaultLanguage: result.rows[0].default_language,
         rsvp:
           // no need to check for dietary_restrictions because it can be null -- only need to check not null columns
           result.rows[0].is_attending !== null &&

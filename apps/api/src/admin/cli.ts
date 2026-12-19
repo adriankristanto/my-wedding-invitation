@@ -1,3 +1,4 @@
+import { guestLanguages } from "@my-wedding-invitation/shared/languages";
 import { Command, Option } from "commander";
 import { DatabaseError } from "pg";
 import { formatWish, listWishes, moderateWish, wishActions } from "./wishes.js";
@@ -38,6 +39,10 @@ function database() {
   }));
 }
 const guests = cli.command("guests");
+const languageOption = () =>
+  new Option("--language <code>", "Invitation default language").choices(
+    guestLanguages
+  );
 const output = "New private CSV path (never overwritten)";
 guests
   .command("import <file>")
@@ -60,18 +65,20 @@ guests
   });
 guests
   .command("add <reference>")
+  .addOption(languageOption())
   .requiredOption("--name <name>")
   .requiredOption("--seats <count>")
   .requiredOption("--output <path>", output, path)
   .action(async (ref: string, opts) =>
     manage(
       database(),
-      { kind: "add", entry: guest(ref, opts.name, opts.seats) },
+      { kind: "add", entry: guest(ref, opts.name, opts.seats, opts.language) },
       opts
     )
   );
 guests
   .command("update <reference>")
+  .addOption(languageOption())
   .option("--name <name>")
   .option("--seats <count>")
   .action(async (ref: string, opts) =>
@@ -81,7 +88,8 @@ guests
         kind: "update",
         reference: reference(ref),
         name: opts.name,
-        seats: opts.seats
+        seats: opts.seats,
+        language: opts.language
       },
       opts
     )
@@ -121,7 +129,13 @@ guests
     }));
     const file = await stageFile(
       opts.output,
-      csv(rows, ["reference", "name", "seat_limit", "revoked_at"])
+      csv(rows, [
+        "reference",
+        "name",
+        "seat_limit",
+        "default_language",
+        "revoked_at"
+      ])
     );
     await file.publish();
   });

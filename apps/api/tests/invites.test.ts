@@ -50,6 +50,7 @@ describe("GET /api/invites/:token", () => {
     expect(res.body).toEqual({
       name: "John Doe",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -87,6 +88,7 @@ describe("GET /api/invites/:token", () => {
     expect(res.body).toEqual({
       name: "Jane Doe",
       seatLimit: 3,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "Vegetarian",
@@ -136,6 +138,7 @@ describe("GET /api/invites/:token", () => {
     expect(res.body).toEqual({
       name: "Jane Doe",
       seatLimit: 3,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,

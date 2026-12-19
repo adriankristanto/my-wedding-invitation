@@ -13,7 +13,7 @@ const SHELF_COUNT = 8;
 
 const JoinGameSection = () => {
   const { t } = useTranslation();
-  const { guest, token, characterSubmission } = useInviteContext();
+  const { guest, paths, characterSubmission } = useInviteContext();
   const [randomAvatars] = useState<AvatarConfig[]>(() =>
     Array.from({ length: SHELF_COUNT }, () => generateRandomAvatarConfig())
   );
@@ -119,14 +119,14 @@ const JoinGameSection = () => {
 
         <div className="mx-auto mt-8 flex max-w-xs flex-col gap-3.5">
           <Link
-            to={`/i/${encodeURIComponent(token)}/avatar`}
+            to={paths.avatar}
             className="block w-full rounded-2xl border-2 border-surface bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
             <span className="inline-block">{avatarCtaLabel}</span>
           </Link>
 
           <Link
-            to={`/i/${encodeURIComponent(token)}/play`}
+            to={paths.play}
             className="block w-full rounded-2xl border-2 border-surface/80 bg-transparent px-6 py-3.5 text-center text-sm font-bold tracking-wide text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
             <span className="inline-block">{t("confirmed.playGameCta")}</span>

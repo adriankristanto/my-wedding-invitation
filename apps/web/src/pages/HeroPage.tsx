@@ -9,7 +9,7 @@ import { useInviteContext } from "../hooks/useInviteContext";
 
 const HeroPage = () => {
   const { t } = useTranslation();
-  const { guest, isIntroActive } = useInviteContext();
+  const { guest, paths, isIntroActive } = useInviteContext();
   const hasRsvp = guest.rsvp !== null;
 
   return (
@@ -64,14 +64,14 @@ const HeroPage = () => {
 
           <div className="mt-8 flex w-full flex-col gap-4">
             <Link
-              to="play"
+              to={paths.play}
               className="block w-full rounded-2xl border-2 border-rosegold bg-ink px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-surface uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <span className="inline-block">{t("hero.playCta")}</span>
             </Link>
 
             <Link
-              to={hasRsvp ? "confirmed" : "details"}
+              to={hasRsvp ? paths.confirmed : paths.details}
               className="block w-full rounded-2xl border-2 border-ink bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <span className="inline-block">
@@ -85,11 +85,11 @@ const HeroPage = () => {
               aria-label={t("hero.shortcuts")}
               className="mt-4 grid w-full grid-cols-2 gap-3"
             >
-              <PillLink to="details#gallery">
+              <PillLink to={`${paths.details}#gallery`}>
                 <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>{t("hero.galleryLink")}</span>
               </PillLink>
-              <PillLink to="details#venue">
+              <PillLink to={`${paths.details}#venue`}>
                 <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>{t("hero.weddingDetailsLink")}</span>
               </PillLink>

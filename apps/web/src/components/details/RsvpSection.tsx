@@ -23,7 +23,7 @@ type RsvpDraft = {
 const RsvpSection = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { guest, token, rsvpSubmission, submitRsvp, clearRsvpError } =
+  const { guest, paths, rsvpSubmission, submitRsvp, clearRsvpError } =
     useInviteContext();
 
   const isSubmitting = rsvpSubmission.status === "submitting";
@@ -99,7 +99,7 @@ const RsvpSection = () => {
 
     // only if the current component is still mounted and submission succeeded, navigate to the confirmed page
     if (didSucceed && isMountedRef.current) {
-      void navigate(`/i/${encodeURIComponent(token)}/confirmed`);
+      void navigate(paths.confirmed);
     }
   };
 
@@ -266,7 +266,7 @@ const RsvpSection = () => {
 
       {hasRsvp && (
         <PillLink
-          to={`/i/${encodeURIComponent(token)}/confirmed`}
+          to={paths.confirmed}
           variant="dark"
           className="mt-6 uppercase"
         >

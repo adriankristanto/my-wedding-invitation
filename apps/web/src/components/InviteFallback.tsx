@@ -1,3 +1,6 @@
+import { useLayoutEffect } from "react";
+import { useLocation } from "react-router";
+import { applyInitialLanguage } from "../i18n";
 import { useTranslation } from "react-i18next";
 import NavigationBar from "./NavigationBar";
 
@@ -10,6 +13,10 @@ type InviteFallbackProps = {
 
 const InviteFallback = ({ variant, onRetry }: InviteFallbackProps) => {
   const { t } = useTranslation();
+  const { search } = useLocation();
+  useLayoutEffect(() => {
+    applyInitialLanguage(search);
+  }, [search]);
 
   const title =
     variant === "missing-token"

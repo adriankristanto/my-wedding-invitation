@@ -1,5 +1,12 @@
 import { mountSound, unlock } from "../audio/sound";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState
+} from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
@@ -15,6 +22,8 @@ import {
   upsertRsvp,
   upsertWish
 } from "../api/client";
+import { createInvitePaths } from "../invitePaths";
+import { applyInitialLanguage, languageHint } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
 import LoadingScreen from "../components/LoadingScreen";
@@ -97,7 +106,11 @@ const prefersReducedMotion = (): boolean =>
 
 const InviteLayout = () => {
   const { token } = useParams();
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, search } = useLocation();
+  // Read the current hint without refetching the invitation on POV changes.
+  const applyGuestLanguage = useEffectEvent((guest: GuestDto) => {
+    applyInitialLanguage(search, guest.defaultLanguage);
+  });
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
@@ -209,6 +222,7 @@ const InviteLayout = () => {
     getInvite(token)
       .then((guest) => {
         if (!isCancelled) {
+          applyGuestLanguage(guest);
           setResult({
             requestKey,
             status: "loaded",
@@ -405,11 +419,12 @@ const InviteLayout = () => {
     );
   }
 
-  const homeTo = `/i/${encodeURIComponent(token)}`;
+  const paths = createInvitePaths(token, languageHint(search));
   const outletContext: InviteOutletContext | null = loadedGuest
     ? {
         guest: loadedGuest,
         token,
+        paths,
         isIntroActive: isSplashActive,
         updateGuest,
         rsvpSubmission,
@@ -440,7 +455,7 @@ const InviteLayout = () => {
             {t("skipToContent")}
           </a>
           <div className="flex min-h-dvh flex-col">
-            <NavigationBar homeTo={homeTo} />
+            <NavigationBar homeTo={paths.home} />
             <main
               ref={mainRef}
               id="main-content"
@@ -448,7 +463,7 @@ const InviteLayout = () => {
               className="flex flex-1 flex-col focus:outline-none"
             >
               {/* require pathname to reset the error boundary. without it, clicking "back to home" button will just change the outlet, but never unmount the error boundary since the error boundary is the parent of the outlet */}
-              <RouteErrorBoundary homeTo={homeTo} resetKey={pathname}>
+              <RouteErrorBoundary homeTo={paths.home} resetKey={pathname}>
                 <Suspense
                   key={pathname}
                   fallback={

@@ -19,6 +19,7 @@ describe("Helper functions", () => {
       const mockGuest = {
         name: "John Doe",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -120,6 +121,7 @@ describe("Helper functions", () => {
       const mockGuest = {
         name: "Jane Doe",
         seatLimit: 1,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null

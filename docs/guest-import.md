@@ -36,7 +36,7 @@ The container sees the Droplet's `.private` directory as `/private`. Run admin c
 
 ## 2. Prepare and upload the CSV
 
-[Prepare the sheet](guest-administration.md#import-from-google-sheets) and download it as UTF-8 CSV. Use the exact header `reference,name,seat_limit`. The first column is singular. Keep each invitation's reference fixed across batches.
+[Prepare the sheet](guest-administration.md#import-from-google-sheets) and download it as UTF-8 CSV. Use `reference,name,seat_limit,default_language` or keep the original three columns. Set the optional language to `en`, `id` or `zh-Hant`. A blank uses English for a new guest and keeps the current default for an existing guest. The first column is singular. Keep each invitation's reference fixed across batches.
 
 ```sh
 wedding_ssh 'cd /home/wedding/wedding && sudo -u wedding sh -c "

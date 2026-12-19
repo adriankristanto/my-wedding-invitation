@@ -76,7 +76,7 @@ request() {
 redirect=$(curl -sS -o /dev/null -w '%{redirect_url}' "http://localhost:$HTTP_PORT/i/test")
 [[ "$redirect" == "$INVITATION_ORIGIN/i/test" ]]
 request "$INVITATION_ORIGIN/api/health" | grep -q '"db":"connected"'
-stack run --rm admin guests add G001 --name Tester --seats 2 --output /private/links.csv
+stack run --rm admin guests add G001 --name Tester --seats 2 --language id --output /private/links.csv
 link=$(tail -1 "$scratch/links.csv" | cut -d, -f4)
 [[ "$link" == "$INVITATION_ORIGIN/i/"* ]]
 
@@ -92,6 +92,9 @@ invite="$INVITATION_ORIGIN/api/invites/${link##*/}"
 request "$link/play" | grep -q 'id="root"'
 request -D "$scratch/headers" "$invite" | grep -q '"name":"Tester"'
 grep -qi '^cache-control: no-store' "$scratch/headers"
+request "$invite" | grep -Fq '"defaultLanguage":"id"'
+stack run --rm admin guests update G001 --language zh-Hant
+request "$invite" | grep -Fq '"defaultLanguage":"zh-Hant"'
 request -X PUT -H 'Content-Type: application/json' -d '{"isAttending":true}' "$invite/rsvps/mine" >/dev/null
 request -X PUT -H 'Content-Type: application/json' -d '{"message":"Congratulations!"}' "$invite/wishes/mine" >/dev/null
 request -X PUT -H 'Content-Type: application/json' -d '{"customisations":{"hair":"bob"}}' "$invite/characters/mine" >/dev/null

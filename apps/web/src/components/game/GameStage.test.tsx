@@ -7,6 +7,7 @@ import type { CharactersResponse } from "@my-wedding-invitation/shared";
 import * as apiClient from "../../api/client";
 import * as mountGameModule from "../../game/mountGame";
 import type { GameCallbacks, GameInstance, StoryPov } from "../../game/types";
+import { createInvitePaths } from "../../invitePaths";
 import type { InviteOutletContext } from "../../hooks/useInviteContext";
 import { useAudioStore } from "../../stores/useAudioStore";
 import GameStage from "./GameStage";
@@ -15,11 +16,13 @@ const makeInviteContext = (): InviteOutletContext => ({
   guest: {
     name: "Alice & Bob",
     seatLimit: 2,
+    defaultLanguage: "en",
     rsvp: null,
     wish: null,
     character: null
   },
   token: "valid-token",
+  paths: createInvitePaths("valid-token"),
   isIntroActive: false,
   updateGuest: vi.fn(),
   rsvpSubmission: { status: "idle" },
@@ -45,12 +48,7 @@ const renderGameStage = (
           <Route
             path="/"
             element={
-              <GameStage
-                pov={pov}
-                homeTo="/i/valid-token"
-                onSwitchPov={vi.fn()}
-                onReload={onReload}
-              />
+              <GameStage pov={pov} onSwitchPov={vi.fn()} onReload={onReload} />
             }
           />
         </Route>
@@ -490,13 +488,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
             <Route element={<Outlet context={context} />}>
               <Route
                 path="/"
-                element={
-                  <GameStage
-                    pov="adrian"
-                    homeTo="/i/valid-token"
-                    onSwitchPov={vi.fn()}
-                  />
-                }
+                element={<GameStage pov="adrian" onSwitchPov={vi.fn()} />}
               />
             </Route>
           </Routes>

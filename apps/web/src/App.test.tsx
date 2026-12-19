@@ -7,7 +7,7 @@ import {
   within
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAudioStore } from "./stores/useAudioStore";
 import App from "./App";
@@ -55,6 +55,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -82,11 +83,84 @@ describe("App", () => {
     await expect(container).toHaveNoAccessibilityViolations();
   });
 
+  it("applies a link hint for this visit, then honours a saved choice when reopening", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Guest",
+      seatLimit: 2,
+      defaultLanguage: "en",
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    const visit = () =>
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token?lang=id"]}>
+          <App />
+        </MemoryRouter>
+      );
+    const first = visit();
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Ketuk untuk membuka undangan"
+      })
+    );
+    await user.click(await screen.findByRole("link", { name: "RSVP" }));
+    await screen.findByRole("heading", {
+      name: "Pernikahan Adrian & Josephine"
+    });
+    expect(localStorage.getItem("wedding.language")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ganti bahasa (ID)" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "繁體中文" }));
+    first.unmount();
+    visit();
+    await screen.findByRole("button", { name: "輕觸開啟邀請函" });
+    expect(apiClient.getInvite).toHaveBeenCalledTimes(2);
+    expect(apiClient.getInvite).toHaveBeenLastCalledWith("valid-token");
+  });
+
+  it("uses each invitation's default on the cover and ignores unsupported hints", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockImplementation(async (token) => ({
+      name: "Guest",
+      seatLimit: 2,
+      defaultLanguage: token === "first" ? "id" : "zh-Hant",
+      rsvp: null,
+      wish: null,
+      character: null
+    }));
+    render(
+      <MemoryRouter initialEntries={["/i/first?lang=unknown"]}>
+        <Link to="/i/second">Next</Link>
+        <App />
+      </MemoryRouter>
+    );
+    await screen.findByRole("button", { name: "Ketuk untuk membuka undangan" });
+    expect(
+      screen.getByRole("link", { name: "RSVP", hidden: true })
+    ).toHaveAttribute("href", "/i/first/details");
+    await user.click(screen.getByRole("link", { name: "Next" }));
+    await screen.findByRole("button", { name: "輕觸開啟邀請函" });
+    expect(localStorage.getItem("wedding.language")).toBeNull();
+  });
+
+  it("shows the requested language even if the invitation fails to load", async () => {
+    vi.spyOn(apiClient, "getInvite").mockRejectedValue(new Error("offline"));
+    render(
+      <MemoryRouter initialEntries={["/i/missing?lang=id"]}>
+        <App />
+      </MemoryRouter>
+    );
+    await screen.findByRole("button", { name: "Ganti bahasa (ID)" });
+    expect(document.documentElement.lang).toBe("id");
+  });
+
   it("lets guests choose silence before opening and unmute from the navigation bar", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -125,6 +199,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -177,6 +252,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -232,6 +308,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -289,6 +366,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -338,6 +416,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -373,6 +452,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice & Bob",
         seatLimit: 2,
+        defaultLanguage: "en",
         rsvp: null,
         wish: null,
         character: null
@@ -412,6 +492,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -451,6 +532,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -526,6 +608,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -543,7 +626,7 @@ describe("App", () => {
     });
 
     const { container } = render(
-      <MemoryRouter initialEntries={["/i/valid-token/details"]}>
+      <MemoryRouter initialEntries={["/i/valid-token/details?lang=en"]}>
         <App />
       </MemoryRouter>
     );
@@ -586,6 +669,9 @@ describe("App", () => {
         name: "Thank You for Confirming Your RSVP"
       })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /change your rsvp here/i })
+    ).toHaveAttribute("href", "/i/valid-token/details?lang=en#rsvp");
   });
 
   it("switches the language of errors without replacing guests' wishes or drafts", async () => {
@@ -593,6 +679,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "No peanuts",
@@ -652,6 +739,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "No peanuts",
@@ -722,6 +810,7 @@ describe("App", () => {
       vi.spyOn(apiClient, "getInvite").mockResolvedValue({
         name: "Alice",
         seatLimit: 1,
+        defaultLanguage: "en",
         rsvp: {
           isAttending: true,
           dietaryRestrictions: null,
@@ -775,6 +864,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -863,156 +953,91 @@ describe("App", () => {
     ).toHaveAttribute("href", "/i/valid-token/avatar");
   });
 
-  it("waits for wishes to settle before scrolling to #avatar on both success and failure", async () => {
-    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
-      name: "Alice & Bob",
-      seatLimit: 2,
-      rsvp: {
-        isAttending: true,
-        dietaryRestrictions: null,
-        updatedAt: "2026-12-15T00:00:00.000Z"
-      },
-      wish: null,
-      character: null
-    });
-
-    let resolveWishes:
-      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
-      | undefined;
-    vi.spyOn(apiClient, "getWishes").mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveWishes = resolve;
-        })
-    );
-
-    const { unmount } = render(
-      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
-        <App />
-      </MemoryRouter>
-    );
-
-    const avatarHeading = await screen.findByRole("heading", {
-      name: "Join Us in The Game"
-    });
-    const avatarSection = avatarHeading.closest("section");
-    if (!avatarSection) throw new Error("Expected #avatar section");
-    const scrollIntoViewMock = vi.fn();
-    avatarSection.scrollIntoView = scrollIntoViewMock;
-
-    // Still loading wishes -> should not scroll yet
-    expect(scrollIntoViewMock).not.toHaveBeenCalled();
-
-    await act(async () => {
-      resolveWishes?.({
-        wishes: [
-          {
-            name: "Charlie",
-            message: "Long wish message",
-            updatedAt: "2026-12-15T00:00:00.000Z"
-          }
-        ],
-        total: 1,
-        limit: 3,
-        offset: 0
+  it.each(["success", "failure", "manual scroll"] as const)(
+    "handles #avatar scrolling after the initial wishes request (%s)",
+    async (scenario) => {
+      vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+        name: "Alice & Bob",
+        seatLimit: 2,
+        defaultLanguage: "en",
+        rsvp: {
+          isAttending: true,
+          dietaryRestrictions: null,
+          updatedAt: "2026-12-15T00:00:00.000Z"
+        },
+        wish: null,
+        character: null
       });
-      await Promise.resolve();
-    });
 
-    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
-    expect(avatarSection).toHaveFocus();
-    unmount();
-
-    // Now verify failed wishes request also scrolls to #avatar once settled
-    let rejectWishes: ((reason?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, "getWishes").mockImplementation(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectWishes = reject;
-        })
-    );
-
-    render(
-      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
-        <App />
-      </MemoryRouter>
-    );
-
-    const errorAvatarHeading = await screen.findByRole("heading", {
-      name: "Join Us in The Game"
-    });
-    const errorAvatarSection = errorAvatarHeading.closest("section");
-    if (!errorAvatarSection) throw new Error("Expected #avatar section");
-    const errorScrollMock = vi.fn();
-    errorAvatarSection.scrollIntoView = errorScrollMock;
-
-    await act(async () => {
-      rejectWishes?.(new Error("Network error"));
-      await Promise.resolve();
-    });
-
-    expect(errorScrollMock).toHaveBeenCalledTimes(1);
-    expect(errorAvatarSection).toHaveFocus();
-  });
-
-  it("does not override intentional user scrolling while wishes are loading for #avatar", async () => {
-    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
-      name: "Alice & Bob",
-      seatLimit: 2,
-      rsvp: {
-        isAttending: true,
-        dietaryRestrictions: null,
-        updatedAt: "2026-12-15T00:00:00.000Z"
-      },
-      wish: null,
-      character: null
-    });
-
-    let resolveWishes:
-      | ((value: Awaited<ReturnType<typeof apiClient.getWishes>>) => void)
-      | undefined;
-    vi.spyOn(apiClient, "getWishes").mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveWishes = resolve;
-        })
-    );
-
-    render(
-      <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
-        <App />
-      </MemoryRouter>
-    );
-
-    const avatarHeading = await screen.findByRole("heading", {
-      name: "Join Us in The Game"
-    });
-    const avatarSection = avatarHeading.closest("section");
-    if (!avatarSection) throw new Error("Expected #avatar section");
-    const scrollIntoViewMock = vi.fn();
-    avatarSection.scrollIntoView = scrollIntoViewMock;
-
-    // Simulate the guest scrolling intentionally before wishes finish loading
-    window.dispatchEvent(new Event("wheel"));
-
-    await act(async () => {
-      resolveWishes?.({
-        wishes: [],
-        total: 0,
-        limit: 3,
-        offset: 0
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
       });
-      await Promise.resolve();
-    });
+      const getWishes = vi
+        .spyOn(apiClient, "getWishes")
+        .mockImplementation(async () => {
+          await pending;
+          if (scenario === "failure") throw new Error("Network error");
+          return {
+            wishes: [
+              {
+                name: "Charlie",
+                message: "Long wish message",
+                updatedAt: "2026-12-15T00:00:00.000Z"
+              }
+            ],
+            total: 1,
+            limit: 3,
+            offset: 0
+          };
+        });
 
-    expect(scrollIntoViewMock).not.toHaveBeenCalled();
-  });
+      render(
+        <MemoryRouter initialEntries={["/i/valid-token/confirmed#avatar"]}>
+          <App />
+        </MemoryRouter>
+      );
+
+      const avatar = await screen.findByRole("region", {
+        name: "Join Us in The Game"
+      });
+      const scroll = vi.fn();
+      avatar.scrollIntoView = scroll;
+
+      // The section can render before the effect that starts the request.
+      await waitFor(() => expect(getWishes).toHaveBeenCalledOnce());
+      expect(scroll).not.toHaveBeenCalled();
+      expect(avatar).not.toHaveFocus();
+
+      if (scenario === "manual scroll") fireEvent.wheel(window);
+      await act(async () => {
+        release();
+      });
+
+      // A missing response must not make the manual scroll case pass.
+      expect(
+        screen.getByText(
+          scenario === "failure"
+            ? "We couldn't load guest wishes right now."
+            : "Long wish message"
+        )
+      ).toBeInTheDocument();
+      if (scenario === "manual scroll") {
+        expect(scroll).not.toHaveBeenCalled();
+        expect(avatar).not.toHaveFocus();
+      } else {
+        expect(scroll).toHaveBeenCalledTimes(1);
+        expect(avatar).toHaveFocus();
+      }
+    }
+  );
 
   it("shows pending and failed avatar submission states in JoinGameSection when closed mid-save", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
@@ -1076,6 +1101,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -1098,7 +1124,7 @@ describe("App", () => {
       });
 
     const { container } = render(
-      <MemoryRouter initialEntries={["/i/valid-token/play"]}>
+      <MemoryRouter initialEntries={["/i/valid-token/play?lang=en"]}>
         <App />
       </MemoryRouter>
     );
@@ -1143,7 +1169,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: /^rsvp$/i }));
     expect(
       screen.getByRole("link", { name: /go to rsvp page/i })
-    ).toHaveAttribute("href", "/i/valid-token/details#rsvp");
+    ).toHaveAttribute("href", "/i/valid-token/details?lang=en#rsvp");
     await user.click(screen.getByRole("button", { name: /back to the game/i }));
     expect(
       screen.getByRole("button", { name: /no interaction/i })
@@ -1162,6 +1188,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -1188,6 +1215,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
@@ -1215,6 +1243,7 @@ describe("App", () => {
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
       name: "Alice & Bob",
       seatLimit: 2,
+      defaultLanguage: "en",
       rsvp: null,
       wish: null,
       character: null
