@@ -1,4 +1,9 @@
-import { Guide, type GuideAction, type GuideState } from "./guide";
+import {
+  Guide,
+  guideTargets,
+  type GuideAction,
+  type GuideState
+} from "./guide";
 import { GuideMarker } from "./GuideMarker";
 import { walkPath } from "./navigation";
 import { StoryMarkers } from "./StoryMarkers";
@@ -180,6 +185,12 @@ export class WorldScene extends Phaser.Scene {
   private isMuted: boolean;
   private readonly encounters = new Map<Encounter, Phaser.GameObjects.Image>();
   private walkingTo?: Encounter;
+  private pendingTap?: {
+    event: PointerEvent;
+    point: MoveVector;
+    target?: Encounter;
+  };
+  private loadingGuests = 0;
   private readonly prompts = new Map<Encounter, Phaser.GameObjects.Image>();
   private nearby: Encounter | null = null;
   private readonly guide = new Guide();
@@ -606,7 +617,12 @@ export class WorldScene extends Phaser.Scene {
       const spot = guestSpots[index];
       if (!spot) return;
       const image = new Image(142, 384);
+      this.loadingGuests++;
+      image.onerror = () => {
+        this.loadingGuests--;
+      };
       image.onload = () => {
+        this.loadingGuests--;
         const key = "guest-" + index;
         if (!this.textures.addImage(key, image)) return;
         this.addObstacle(obstacles, guestFootprint(spot));
@@ -630,7 +646,7 @@ export class WorldScene extends Phaser.Scene {
         this.encounters.set(guest, avatar);
       };
       const detach = () => {
-        image.onload = null;
+        image.onload = image.onerror = null;
       };
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, detach);
       this.events.once(Phaser.Scenes.Events.DESTROY, detach);
@@ -657,35 +673,42 @@ export class WorldScene extends Phaser.Scene {
   private updateGuide(delta: number, moved: boolean) {
     if (!this.player || !this.guideMarker) return;
     const { zoom, worldView } = this.cameras.main;
-    let item: Encounter | undefined;
-    let guest: Encounter | undefined;
-    if (this.guideState?.active !== false) {
-      for (const [candidate, sprite] of this.encounters) {
-        const y = this.prompts.get(candidate)?.y ?? sprite.y;
-        if (y < worldView.top + 102 / zoom || y > worldView.bottom - 126 / zoom)
-          continue;
-        if (
-          candidate.target.kind === "collectible" &&
-          (!item || candidate.y > item.y)
-        )
-          item = candidate;
-        if (
-          candidate.target.kind === "npc" &&
-          (!guest ||
-            Math.abs(candidate.y - this.player.y) <
-              Math.abs(guest.y - this.player.y))
-        )
-          guest = candidate;
-      }
-    }
+    const { center, bottom } = this.player.body;
+    const { collectible, npc } =
+      this.guideState?.active === false
+        ? {}
+        : guideTargets(
+            this.encounters.keys(),
+            this.nearby,
+            center.x,
+            bottom,
+            (candidate) => {
+              const y =
+                this.prompts.get(candidate)?.y ??
+                this.encounters.get(candidate)!.y;
+              return (
+                y >= worldView.top + 102 / zoom &&
+                y <= worldView.bottom - 126 / zoom
+              );
+            }
+          );
+    const item = collectible === "offscreen" ? undefined : collectible;
+    const guest = npc === "offscreen" ? undefined : npc;
+    const camera =
+      item?.target.kind === "collectible" && item.target.id === "camera";
     const state = this.guide.update(delta, {
       moved,
-      guest: !!guest,
-      collectible:
-        item?.target.kind === "collectible"
-          ? item.target.id === "camera"
-            ? "camera"
-            : "collectible"
+      guest: guest
+        ? true
+        : npc === "offscreen" || this.loadingGuests > 0
+          ? "offscreen"
+          : false,
+      collectible: item
+        ? camera
+          ? "camera"
+          : "collectible"
+        : collectible === "offscreen"
+          ? "offscreen"
           : null,
       partner: this.nearby?.target.kind === "proposal"
     });
@@ -805,9 +828,10 @@ export class WorldScene extends Phaser.Scene {
 
   public setPaused(paused: boolean): void {
     this.isPaused = paused;
-    if (paused) this.guideMarker?.clear();
     this.input?.keyboard?.resetKeys();
     if (paused) {
+      this.guideMarker?.clear();
+      this.pendingTap = undefined;
       this.cancelWalk();
       this.analogVector = { x: 0, y: 0 };
       this.stopPlayerMotion();
@@ -822,23 +846,14 @@ export class WorldScene extends Phaser.Scene {
     // Listen on the canvas only. HUD gestures and dialog dismissals never
     // start a walk, even if their controls disappear during the tap.
     const canvas = this.game.canvas;
-    let down: PointerEvent | undefined;
-    const start = (e: PointerEvent) => {
-      down = !this.isPaused && e.isPrimary && e.button === 0 ? e : undefined;
-    };
     const cancel = () => {
-      down = undefined;
+      this.pendingTap = undefined;
     };
-    const end = (e: PointerEvent) => {
-      const first = down;
+    const start = (e: PointerEvent) => {
       cancel();
-      if (
-        this.isPaused ||
-        !first ||
-        e.pointerId !== first.pointerId ||
-        Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) > 12
-      )
-        return;
+      if (this.isPaused || !e.isPrimary || e.button !== 0) return;
+      // The camera can scroll during a press. Resolve the original world
+      // point and sprite now, but wait for a valid release before walking.
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const point = this.cameras.main.getWorldPoint(
@@ -846,19 +861,44 @@ export class WorldScene extends Phaser.Scene {
         ((e.clientY - rect.top) * this.scale.height) / rect.height
       );
       const mark = this.guideMarker?.centerAt(point);
-      if (mark && this.guideState?.step === "move") this.walkTo(mark);
-      else this.walkTo(point, this.targetAt(mark ?? point));
+      this.pendingTap =
+        mark && this.guideState?.step === "move"
+          ? { event: e, point: mark }
+          : { event: e, point, target: this.targetAt(mark ?? point) };
+    };
+    const move = (e: PointerEvent) => {
+      const first = this.pendingTap?.event;
+      if (
+        first &&
+        (first.pointerId !== e.pointerId ||
+          Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) > 12)
+      )
+        cancel();
+    };
+    const end = (e: PointerEvent) => {
+      move(e);
+      const tap = this.pendingTap;
+      cancel();
+      if (
+        this.isPaused ||
+        !tap ||
+        (tap.target && !this.encounters.has(tap.target))
+      )
+        return;
+      this.walkTo(tap.point, tap.target);
     };
     const blur = () => {
       cancel();
       this.cancelWalk();
     };
     canvas.addEventListener("pointerdown", start);
+    canvas.addEventListener("pointermove", move);
     canvas.addEventListener("pointerup", end);
     canvas.addEventListener("pointercancel", cancel);
     window.addEventListener("blur", blur);
     const detach = () => {
       canvas.removeEventListener("pointerdown", start);
+      canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("pointerup", end);
       canvas.removeEventListener("pointercancel", cancel);
       window.removeEventListener("blur", blur);

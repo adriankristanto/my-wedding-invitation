@@ -227,3 +227,23 @@ test("tap through the classroom and remember the tutorial choice across POVs", a
   await replay.tap();
   await expect(tip).toContainText("Tap the path");
 });
+
+test("a press targets the original camera while the classroom scrolls", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  await page.route("**/characters*", (route) =>
+    route.fulfill({ json: { characters: [] } })
+  );
+  await page.goto(origin + "/i/preview-token/play?pov=adrian");
+  await page.getByRole("button", { name: "Skip tutorial" }).tap();
+  const canvas = page.locator("canvas");
+  // Walk up the aisle and press the camera before the map starts scrolling.
+  await canvas.tap({ position: { x: 195, y: 76 } });
+  await canvas.click({ position: { x: 73, y: 397 }, delay: 3200 });
+  await expect(page.getByRole("dialog")).toContainText(
+    "You have found a collectible!",
+    { timeout: 10000 }
+  );
+});

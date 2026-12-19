@@ -43,6 +43,34 @@ describe("walking to a tap", () => {
       }
     }
   );
+  it.each(["adrian", "josephine"] as const)(
+    "can leave tight spaces at the museum and classroom for %s",
+    (pov) => {
+      const obstacles = [
+        ...getWorldLayout(pov).colliders,
+        ...guestSlots.flat().map(guestFootprint)
+      ];
+      const edge = { x: 1048, y: 5100 };
+      const checkWalk = (
+        start: { x: number; y: number },
+        goal: typeof start
+      ) => {
+        const path = walkPath(start, goal, obstacles, 0);
+        let prev = start;
+        for (const next of path) {
+          expect(clearSegment(prev, next, obstacles)).toBe(true);
+          prev = next;
+        }
+        expect(prev).toEqual(goal);
+      };
+      checkWalk({ x: 540, y: 4900 }, edge);
+      checkWalk(edge, { x: 540, y: 4900 });
+      // An off-grid start is possible with either the joystick or the arrival tolerance.
+      checkWalk({ x: 1045, y: 5099.5 }, { x: 540, y: 5350 });
+      checkWalk({ x: 1048, y: 5570 }, { x: 540, y: 5350 });
+      checkWalk({ x: 650, y: 8184 }, { x: 540, y: 8400 });
+    }
+  );
   it("turns around an obstacle without cutting its corners, even from contact", () => {
     const obstacles = [{ x: 400, y: 8500, width: 300, height: 200 }];
     const from = { x: 540, y: 8740 },

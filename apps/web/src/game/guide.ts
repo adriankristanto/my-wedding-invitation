@@ -1,3 +1,5 @@
+import type { Encounter } from "./story";
+
 export type GuideStep =
   "move" | "thread" | "camera" | "collectible" | "npc" | "memories" | "partner";
 export type GuideState = { active: boolean; step: GuideStep | null };
@@ -15,21 +17,49 @@ function firstVisit() {
 
 type Context = {
   moved: boolean;
-  collectible: "camera" | "collectible" | null;
-  guest: boolean;
+  collectible: "camera" | "collectible" | "offscreen" | null;
+  guest: boolean | "offscreen";
   partner: boolean;
 };
 
-const steps = ["move", "thread", "collectible", "npc", "memories"] as const;
+// Interact and the tutorial must agree on which guest or item is marked.
+// Keep unavailable encounters distinct from ones outside the visible area.
+export function guideTargets(
+  encounters: Iterable<Encounter>,
+  nearby: Encounter | null,
+  x: number,
+  y: number,
+  visible: (candidate: Encounter) => boolean
+) {
+  const targets: Partial<
+    Record<"collectible" | "npc", Encounter | "offscreen">
+  > = {};
+  const distance = (e: Encounter) => Math.hypot(e.x - x, e.y - y);
+  for (const candidate of encounters) {
+    const kind = candidate.target.kind;
+    if (kind !== "collectible" && kind !== "npc") continue;
+    targets[kind] ??= "offscreen";
+    if (nearby?.target.kind === kind && nearby !== candidate) continue;
+    if (!visible(candidate)) continue;
+    const current = targets[kind];
+    if (current === "offscreen" || distance(candidate) < distance(current))
+      targets[kind] = candidate;
+  }
+  return targets;
+}
+
+const duration = { thread: 3600, collectible: 6500, npc: 5500, memories: 5000 };
+type Lesson = keyof typeof duration;
 
 // Advance on actual movement and interactions. Later tips are optional and
 // time out so the player can simply keep walking past a discovery.
 export class Guide {
-  private index = firstVisit() ? 0 : steps.length;
-  private elapsed = 0;
+  private active = firstVisit();
+  private showing?: Lesson;
+  private readonly elapsed = new Map<Lesson, number>();
   private idle = 0;
   private covered = false;
-  private readonly tried = new Set<string>();
+  private readonly tried = new Set<"move" | Lesson>();
   private last?: GuideState;
 
   action(action: GuideAction | "collectible" | "npc" | "proposal") {
@@ -37,8 +67,9 @@ export class Guide {
     if (action === "covered" || action === "uncovered") {
       this.covered = action === "covered";
     } else if (action === "replay") {
-      this.index = 0;
-      this.elapsed = 0;
+      this.active = true;
+      this.showing = undefined;
+      this.elapsed.clear();
       this.tried.clear();
     } else if (action === "skip" || action === "proposal") {
       this.finish();
@@ -46,7 +77,7 @@ export class Guide {
   }
 
   private finish() {
-    this.index = steps.length;
+    this.active = false;
     this.idle = 0;
     try {
       localStorage.setItem(key, "done");
@@ -55,41 +86,50 @@ export class Guide {
     }
   }
 
+  private show(lesson: Lesson, step: GuideStep = lesson) {
+    this.showing = lesson;
+    return step;
+  }
+
   private tutorial(delta: number, context: Context): GuideStep | null {
-    this.elapsed += delta;
-    while (this.index < steps.length) {
-      const step = steps[this.index]!;
-      if (!this.tried.has(step)) {
-        if (step === "move") return step;
-        if (step === "thread" && this.elapsed < 3600) return step;
-        if (
-          step === "collectible" &&
-          context.collectible &&
-          this.elapsed < 6500
-        )
-          return context.collectible;
-        if (step === "npc" && context.guest && this.elapsed < 5500) return step;
-        if (step === "memories" && this.elapsed < 5000) return step;
-      }
-      this.index++;
-      this.elapsed = 0;
+    if (!this.tried.has("move")) return "move";
+
+    // Count only time the lesson was shown. An offscreen target can come
+    // back into view, and another lesson may be available in the meantime.
+    if (this.showing) {
+      const elapsed = (this.elapsed.get(this.showing) ?? 0) + delta;
+      this.elapsed.set(this.showing, elapsed);
+      if (elapsed >= duration[this.showing]) this.tried.add(this.showing);
     }
+    this.showing = undefined;
+    if (!this.tried.has("thread")) return this.show("thread");
+    // No remaining collectibles or guests in this game. These lessons
+    // can be skipped permanently, unlike temporarily hidden targets.
+    if (context.collectible === null) this.tried.add("collectible");
+    if (context.guest === false) this.tried.add("npc");
+    const item = this.tried.has("collectible") ? null : context.collectible;
+    const guest = !this.tried.has("npc") && context.guest;
+    if (item && item !== "offscreen") return this.show("collectible", item);
+    if (guest === true) return this.show("npc");
+    if (item || guest) return null;
+    if (!this.tried.has("memories")) return this.show("memories");
     this.finish();
     return null;
   }
 
   update(delta: number, context: Context): GuideState {
-    if (context.moved && this.index === 0) this.tried.add("move");
+    if (this.active && context.moved) this.tried.add("move");
     let step: GuideStep | null = null;
     if (!this.covered) {
-      if (this.index < steps.length) step = this.tutorial(delta, context);
+      if (this.active) step = this.tutorial(delta, context);
+      if (step || context.moved) this.idle = 0;
       else {
-        this.idle = context.moved ? 0 : this.idle + delta;
+        this.idle += delta;
         if (this.idle >= 9000 && this.idle < 13000)
           step = context.partner ? "partner" : "thread";
       }
     }
-    const active = this.index < steps.length;
+    const active = this.active;
     if (!this.last || this.last.active !== active || this.last.step !== step)
       this.last = { active, step };
     return this.last;

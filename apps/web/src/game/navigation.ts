@@ -10,6 +10,11 @@ import type { MoveVector as Point } from "./types";
 // All coordinates refer to the bottom centre of the player's shoes.
 const step = 20;
 const half = PLAYER_HITBOX_WIDTH / 2;
+// Include both playable edges. A grid anchored at x=0 misses the narrow
+// passage between the Chapter 3 museum table and the right edge.
+const span = WORLD_WIDTH - 2 * half;
+const cols = Math.ceil(span / step) + 1;
+const stepX = span / (cols - 1);
 const clearance = 5;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -70,7 +75,6 @@ export function walkPath(
   if (inReach?.(start)) return [start];
   if (!inReach && clearSegment(start, goal, obstacles, clearance))
     return [goal];
-  const cols = WORLD_WIDTH / step;
   const y0 =
     Math.ceil(Math.max(minY, Math.min(start.y, goal.y) - 640) / step) * step;
   const rows =
@@ -88,13 +92,13 @@ export function walkPath(
     ) {
       blocked.fill(
         1,
-        row * cols + Math.max(0, Math.ceil(left / step)),
-        row * cols + Math.min(cols, Math.floor(right / step) + 1)
+        row * cols + Math.max(0, Math.ceil((left - half) / stepX)),
+        row * cols + Math.min(cols, Math.floor((right - half) / stepX) + 1)
       );
     }
   }
   const point = (index: number) => ({
-    x: (index % cols) * step,
+    x: half + (index % cols) * stepX,
     y: y0 + Math.floor(index / cols) * step
   });
   const costs = new Float64Array(blocked.length).fill(Infinity);
@@ -105,13 +109,7 @@ export function walkPath(
     closest = Infinity;
   function visit(index: number, cost: number, from: number) {
     const p = point(index);
-    if (
-      p.x < half ||
-      p.x > WORLD_WIDTH - half ||
-      blocked[index] ||
-      cost >= costs[index]!
-    )
-      return;
+    if (blocked[index] || cost >= costs[index]!) return;
     const gap = distance(p, goal);
     if (gap < closest) {
       best = index;
@@ -124,7 +122,8 @@ export function walkPath(
   }
   // Seed from nearby clear nodes so joystick users can start off-grid.
   const center =
-    Math.round((start.y - y0) / step) * cols + Math.round(start.x / step);
+    Math.round((start.y - y0) / step) * cols +
+    Math.round((start.x - half) / stepX);
   for (let row = -2; row <= 2; row++)
     for (let col = -2; col <= 2; col++) {
       const index = center + row * cols + col;
@@ -133,6 +132,33 @@ export function walkPath(
       if (distance(p, start) < step * 3 && clearSegment(start, p, obstacles))
         visit(index, distance(p, start), -1);
     }
+  // Manual movement can squeeze into a gap narrower than the grid's safety
+  // margin. Back out along either axis to the nearest reachable clear node.
+  let exit: Point | undefined;
+  if (!open.size) {
+    let nearest = -1;
+    let gap = Infinity;
+    for (let i = 0; i < blocked.length; i++) {
+      if (blocked[i]) continue;
+      const p = point(i);
+      const d = Math.abs(start.x - p.x) + Math.abs(start.y - p.y);
+      if (d >= gap) continue;
+      const turn = [
+        { x: start.x, y: p.y },
+        { x: p.x, y: start.y }
+      ].find(
+        (corner) =>
+          clearSegment(start, corner, obstacles) &&
+          clearSegment(corner, p, obstacles)
+      );
+      if (turn) {
+        nearest = i;
+        gap = d;
+        exit = turn;
+      }
+    }
+    if (nearest >= 0) visit(nearest, gap, -1);
+  }
   let arrival = -1;
   while (open.size && (inReach || closest > step * 0.72)) {
     let current = -1;
@@ -143,21 +169,25 @@ export function walkPath(
       break;
     }
     open.delete(current);
-    for (const next of [
-      current - 1,
-      current + 1,
-      current - cols,
-      current + cols
-    ]) {
-      if (next >= 0 && next < blocked.length)
-        visit(next, costs[current]! + step, current);
-    }
+    const col = current % cols;
+    if (col > 0) visit(current - 1, costs[current]! + stepX, current);
+    if (col + 1 < cols) visit(current + 1, costs[current]! + stepX, current);
+    if (current >= cols) visit(current - cols, costs[current]! + step, current);
+    if (current + cols < blocked.length)
+      visit(current + cols, costs[current]! + step, current);
   }
   if (inReach) best = arrival;
   if (best < 0) return [];
   const path: Point[] = [];
-  if (!inReach && clearSegment(point(best), goal, obstacles)) path.push(goal);
+  // Only leave the grid for a final short step we can retrace on the next tap.
+  if (
+    !inReach &&
+    closest <= step * 2 &&
+    clearSegment(point(best), goal, obstacles, clearance)
+  )
+    path.push(goal);
   for (let i = best; i >= 0; i = parent[i]!) path.push(point(i));
+  if (exit) path.push(exit);
   // Straighten grid steps into natural diagonals, leaving room to turn.
   const route: Point[] = [];
   let from = start;
