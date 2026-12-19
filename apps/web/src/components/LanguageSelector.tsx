@@ -95,7 +95,8 @@ export default function LanguageSelector({
   };
 
   return (
-    <div ref={menuContainerRef} className="relative">
+    // Anchor to the whole header when the menu and sound controls can't fit side by side.
+    <div ref={menuContainerRef} className="@min-[16rem]:relative">
       <button
         ref={triggerRef}
         type="button"
@@ -105,9 +106,9 @@ export default function LanguageSelector({
         onClick={() => setIsMenuOpen((open) => !open)}
         onKeyDown={handleTriggerKeyDown}
         // On the cover, an outside tap dismisses the menu before the full-screen open action can receive it.
-        className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${onCover && isMenuOpen ? "before:fixed before:inset-0" : ""}`}
+        className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 @max-[16rem]:px-1 text-sm font-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${onCover && isMenuOpen ? "before:fixed before:inset-0" : ""}`}
       >
-        <Languages aria-hidden="true" className="size-5" />
+        <Languages aria-hidden="true" className="size-5 @max-[16rem]:hidden" />
         <span className="min-w-6">{activeLanguage}</span>
         <ChevronDown
           aria-hidden="true"
@@ -123,7 +124,7 @@ export default function LanguageSelector({
         <div
           role="menu"
           aria-label={t("nav.languageButtonLabel")}
-          className="absolute top-full right-0 z-10 mt-2 max-h-[calc(100dvh-4rem)] w-44 divide-y divide-ink/10 overflow-y-auto rounded-xl border border-ink/10 bg-surface shadow-lg"
+          className="absolute inset-x-0 top-full z-10 mx-auto mt-2 max-h-[calc(100dvh-4rem)] w-44 max-w-[calc(100%-1.5rem)] @min-[16rem]:left-auto @min-[16rem]:max-w-none divide-y divide-ink/10 overflow-y-auto rounded-xl border border-ink/10 bg-surface shadow-lg"
         >
           {LANGUAGE_OPTIONS.map((option, index) => {
             const isSelected = option.code === i18n.language;
@@ -143,11 +144,13 @@ export default function LanguageSelector({
                   isSelected ? "text-ink" : "text-muted"
                 }`}
               >
-                <span lang={option.code}>{option.label}</span>
+                <span lang={option.code} className="min-w-0 wrap-anywhere">
+                  {option.label}
+                </span>
                 {isSelected && (
                   <span
                     aria-hidden="true"
-                    className="flex size-4 items-center justify-center rounded-full bg-ink text-surface"
+                    className="flex size-4 shrink-0 items-center justify-center rounded-full bg-ink text-surface"
                   >
                     <Check className="size-3 stroke-3" />
                   </span>

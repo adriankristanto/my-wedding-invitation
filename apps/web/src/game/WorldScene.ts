@@ -1,3 +1,4 @@
+import { blocksGameKeyboard } from "./keyboard";
 import { RedThreadEffect } from "./redThread/RedThreadEffect";
 import speechUrl from "../assets/game/story/speech.webp?no-inline";
 import { mapArtwork } from "./memoryArt";
@@ -145,15 +146,6 @@ type MovementKeys = {
   down: Phaser.Input.Keyboard.Key;
   left: Phaser.Input.Keyboard.Key;
   right: Phaser.Input.Keyboard.Key;
-};
-
-const isInteractiveUiFocused = (): boolean => {
-  const active = document.activeElement;
-  if (!(active instanceof HTMLElement)) return false;
-  const tag = active.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  const role = active.getAttribute("role");
-  return role === "menuitem" || role === "menu" || role === "dialog";
 };
 
 export class WorldScene extends Phaser.Scene {
@@ -309,7 +301,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.prepareNextZone();
-    const allowKeyboard = !isInteractiveUiFocused();
+    const allowKeyboard = !blocksGameKeyboard(document.activeElement);
     const input = {
       up:
         allowKeyboard &&

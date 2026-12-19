@@ -35,13 +35,11 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
     : measurement.tooLarge
       ? t("errors.textTooLarge")
       : null;
+  const fieldError =
+    limitError ?? (validationError ? t(validationError) : null);
   const formError =
-    limitError ??
-    (validationError
-      ? t(validationError)
-      : wishSubmission.status === "error"
-        ? t("confirmed.wishSubmitError")
-        : null);
+    fieldError ??
+    (wishSubmission.status === "error" ? t("confirmed.wishSubmitError") : null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -85,8 +83,10 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
       <textarea
         id="wedding-wish-input"
         rows={4}
-        aria-invalid={!!limitError}
-        aria-describedby="message-count"
+        aria-invalid={!!fieldError}
+        aria-describedby={
+          fieldError ? "message-count message-error" : "message-count"
+        }
         disabled={isSubmitting}
         value={message}
         onChange={(event) => {
@@ -107,6 +107,7 @@ const WishForm = ({ onWishSaved }: WishFormProps) => {
 
       {formError && (
         <p
+          id="message-error"
           role="alert"
           className="mt-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-center text-xs font-medium text-red-700"
         >

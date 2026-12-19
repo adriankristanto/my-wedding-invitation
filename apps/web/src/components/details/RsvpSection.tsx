@@ -108,7 +108,7 @@ const RsvpSection = () => {
       id="rsvp"
       tabIndex={-1}
       aria-labelledby="rsvp-heading"
-      className="scroll-mt-14 bg-ink px-6 pt-12 pb-16 text-center text-surface focus:outline-none"
+      className="scroll-mt-14 bg-ink px-6 @max-[18rem]:px-3 @max-[18rem]:wrap-anywhere pt-12 pb-16 text-center text-surface focus:outline-none"
     >
       <p className="text-xs font-medium tracking-[0.28em] text-surface/80 uppercase">
         {t("rsvp.eyebrow")}
@@ -139,7 +139,7 @@ const RsvpSection = () => {
             {t("rsvp.question")}
           </legend>
 
-          <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-3 @max-[18rem]:grid-cols-1">
             <button
               disabled={isSubmitting}
               type="button"

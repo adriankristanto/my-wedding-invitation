@@ -65,7 +65,7 @@ async function mockInvitation(page) {
       });
     if (path === "/api/invites/preview-token")
       return route.fulfill({ json: guest });
-    if (path.startsWith("/i/"))
+    if (path === "/" || path.startsWith("/i/"))
       return route.fulfill({ path: "dist/index.html" });
     if (path.startsWith("/assets/") || path === "/favicon.svg")
       return route.fulfill({ path: "dist" + path });
@@ -120,3 +120,45 @@ for (const [locale, language] of [
     }
   });
 }
+
+test.describe("narrow screens with enlarged text", () => {
+  test.use({ locale: "id-ID", viewport: { width: 320, height: 568 } });
+  for (const scale of [150, 200]) {
+    test(`language controls fit at ${scale}% text size`, async ({ page }) => {
+      await mockInvitation(page);
+      for (const path of [
+        "/i/preview-token",
+        "/i/preview-token/details",
+        "/"
+      ]) {
+        await page.goto(origin + path);
+        await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+        if (path.endsWith("/details")) {
+          await expect(page.locator("#rsvp")).toBeVisible();
+        }
+        const selector = page.getByRole("button", { name: /ganti bahasa/i });
+        await expect(selector).toBeInViewport({ ratio: 1 });
+        if (path !== "/") {
+          await expect(
+            page.getByRole("button", { name: /matikan suara/i })
+          ).toBeInViewport({ ratio: 1 });
+        }
+        await selector.tap();
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeInViewport({ ratio: 1 });
+        for (const element of [menu, page.locator("html")]) {
+          expect(
+            await element.evaluate((el) => el.scrollWidth <= el.clientWidth)
+          ).toBe(true);
+        }
+        await page.touchscreen.tap(160, 525);
+        await expect(menu).toBeHidden();
+        if (path === "/i/preview-token") {
+          await expect(
+            page.getByRole("button", { name: /ketuk untuk membuka undangan/i })
+          ).toBeVisible();
+        }
+      }
+    });
+  }
+});

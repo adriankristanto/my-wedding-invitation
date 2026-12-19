@@ -80,7 +80,7 @@ const CountdownTimer = () => {
 
   return (
     <div
-      className="mt-6 grid w-full max-w-xs grid-cols-4 gap-2"
+      className="mt-6 grid w-full max-w-xs grid-cols-4 gap-2 @max-[18rem]:grid-cols-2"
       aria-label={t("details.countdownLabel")}
     >
       {units.map((unit) => (

@@ -13,6 +13,7 @@ import { useAudioStore } from "./stores/useAudioStore";
 import App from "./App";
 import * as apiClient from "./api/client";
 import * as game from "./game/mountGame";
+import { blocksGameKeyboard } from "./game/keyboard";
 
 const mockReducedMotion = (prefersReduced: boolean) => {
   vi.stubGlobal(
@@ -478,6 +479,7 @@ describe("App", () => {
       screen.getByRole("menuitemradio", { name: "English" })
     ).toHaveFocus();
 
+    expect(blocksGameKeyboard(document.activeElement)).toBe(true);
     await user.keyboard("{ArrowDown}");
     expect(
       screen.getByRole("menuitemradio", { name: "Bahasa Indonesia" })
@@ -485,6 +487,7 @@ describe("App", () => {
 
     await user.keyboard("{Enter}");
     expect(langTrigger).toHaveFocus();
+    expect(blocksGameKeyboard(document.activeElement)).toBe(false);
     expect(langTrigger).toHaveTextContent("ID");
     expect(document.documentElement.lang).toBe("id");
     expect(document.title).toBe("Undangan Pernikahan Adrian & Josephine");
@@ -618,18 +621,20 @@ describe("App", () => {
     await user.click(
       await screen.findByRole("button", { name: /submit message/i })
     );
-    expect(screen.getByText(/please write a message/i)).toBeInTheDocument();
+    const message = screen.getByRole("textbox");
+    expect(message).toHaveAttribute("aria-invalid", "true");
+    expect(message).toHaveAccessibleDescription(/please write a message/i);
     await user.click(screen.getByRole("button", { name: /change language/i }));
     await user.click(
       screen.getByRole("menuitemradio", { name: "Bahasa Indonesia" })
     );
-    expect(screen.getByText(/silakan tulis ucapan/i)).toBeInTheDocument();
-    const message = screen.getByRole("textbox");
+    expect(message).toHaveAccessibleDescription(/silakan tulis ucapan/i);
     fireEvent.change(message, { target: { value: "💍❤️" } });
-    expect(screen.getByText("2/1000")).toBeInTheDocument();
+    expect(message).toHaveAttribute("aria-invalid", "false");
+    expect(message).toHaveAccessibleDescription("2/1000");
     fireEvent.change(message, { target: { value: "字".repeat(1001) } });
     expect(message).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText("1001/1000")).toBeInTheDocument();
+    expect(message).toHaveAccessibleDescription(/1001\/1000.*persingkat/i);
     fireEvent.change(message, { target: { value: "" } });
     const draft = "Selamat, Adrian & Josephine!";
     await user.type(screen.getByRole("textbox"), draft);

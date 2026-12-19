@@ -276,7 +276,7 @@ const LoadingScreen = ({
         </div>
       )}
       {onOpen && (
-        <div className="absolute inset-x-0 top-0 mx-auto flex h-14 max-w-md items-center justify-end px-5 text-white">
+        <div className="@container absolute inset-x-0 top-0 mx-auto flex h-14 max-w-md items-center justify-end px-[min(1.25rem,6.25vw)] text-white">
           <InvitationControls onCover />
         </div>
       )}

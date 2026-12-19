@@ -12,7 +12,7 @@ export default function InvitationControls({
   const { isMuted, toggleMute } = useAudioStore();
   const Icon = isMuted ? VolumeX : Volume2;
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 @max-[16rem]:gap-1">
       <LanguageSelector onCover={onCover} />
       <span aria-hidden="true" className="h-6 w-px bg-current opacity-30" />
       <button

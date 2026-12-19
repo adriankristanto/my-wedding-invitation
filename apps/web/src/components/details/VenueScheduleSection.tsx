@@ -86,7 +86,7 @@ const VenueScheduleSection = () => {
 
       {/* Schedule Banners (Holy Matrimony & Wedding Reception) */}
       <section aria-label={t("details.schedule")} className="flex flex-col">
-        <div className="relative flex min-h-44 items-center overflow-hidden bg-ink px-8 py-9 text-left text-surface">
+        <div className="relative flex min-h-44 items-center overflow-hidden bg-ink px-8 py-9 @max-[18rem]:px-3 @max-[18rem]:wrap-anywhere text-left text-surface">
           <img
             src={matrimonyUrl}
             alt=""
@@ -107,7 +107,7 @@ const VenueScheduleSection = () => {
           </div>
         </div>
 
-        <div className="relative flex min-h-44 items-center justify-end overflow-hidden bg-ink px-8 py-9 text-right text-surface">
+        <div className="relative flex min-h-44 items-center justify-end overflow-hidden bg-ink px-8 py-9 @max-[18rem]:px-3 @max-[18rem]:wrap-anywhere text-right text-surface">
           <img
             src={receptionUrl}
             alt=""

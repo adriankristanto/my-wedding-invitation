@@ -12,6 +12,7 @@ import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
 import { getCharacters } from "../../api/client";
 import { useInviteContext } from "../../hooks/useInviteContext";
 import { useAudioStore } from "../../stores/useAudioStore";
+import { blocksGameKeyboard } from "../../game/keyboard";
 import { mountGame } from "../../game/mountGame";
 import type {
   GameInstance,
@@ -231,13 +232,7 @@ const GameStage = ({ pov, homeTo, onSwitchPov, onReload }: GameStageProps) => {
         event.defaultPrevented
       )
         return;
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest(
-          "input,textarea,select,[contenteditable],dialog,[role=menu]"
-        )
-      )
-        return;
+      if (blocksGameKeyboard(event.target)) return;
       if (event.code === "KeyE") gameRef.current?.triggerInteract();
     };
     window.addEventListener("keydown", interact);

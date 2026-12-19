@@ -9,13 +9,13 @@ export default function NavigationBar({ homeTo }: { homeTo?: string }) {
   const logo = <WeddingLogo aria-hidden="true" className="h-7 w-auto" />;
   return (
     <header className="sticky top-0 z-20 bg-surface">
-      <div className="mx-auto flex h-14 max-w-md items-center justify-between px-5">
+      <div className="@container relative mx-auto flex h-14 max-w-md items-center justify-between px-[min(1.25rem,6.25vw)]">
         {homeTo ? (
           <>
             <Link
               to={homeTo}
               aria-label={t("nav.homeLinkLabel")}
-              className="press-icon flex min-h-11 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+              className="press-icon flex min-h-11 min-w-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
             >
               {logo}
             </Link>
