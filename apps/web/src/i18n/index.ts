@@ -4,7 +4,7 @@ import {
 } from "@my-wedding-invitation/shared/languages";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { experienceKeys } from "../experience";
+import { experienceKeys, saveExperienceValue } from "../experience";
 import { en } from "./locales/en";
 import { id } from "./locales/id";
 import { zhHant } from "./locales/zh-Hant";
@@ -70,12 +70,11 @@ export function applyInitialLanguage(search: string, guestDefault?: Language) {
 
 export function selectLanguage(language: Language) {
   void i18n.changeLanguage(language);
-  try {
-    localStorage.setItem(experienceKeys.getState().language, language);
-    temporaryChoice = undefined;
-  } catch {
-    temporaryChoice = language;
-  }
+  const saved = saveExperienceValue(
+    experienceKeys.getState().language,
+    language
+  );
+  temporaryChoice = saved ? undefined : language;
 }
 
 i18n.on("languageChanged", (language) => {

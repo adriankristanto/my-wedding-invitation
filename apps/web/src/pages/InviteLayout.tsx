@@ -110,18 +110,21 @@ const InviteLayout = () => {
   const { pathname, hash, search } = useLocation();
   const navigate = useNavigate();
   // Read the current query without refetching on language or POV changes.
-  const prepareVisit = useEffectEvent((guest: GuestDto) => {
-    const params = new URLSearchParams(search);
-    if (token && isHeroPath(pathname, token) && params.has("reset")) {
-      applyExperienceReset(params);
-      params.delete("reset");
-      void navigate(
-        { pathname, search: params.toString(), hash },
-        { replace: true }
-      );
+  const prepareVisit = useEffectEvent(
+    async (guest: GuestDto, signal: AbortSignal) => {
+      const params = new URLSearchParams(search);
+      if (token && isHeroPath(pathname, token) && params.has("reset")) {
+        await applyExperienceReset(params, signal);
+        if (signal.aborted) return;
+        params.delete("reset");
+        void navigate(
+          { pathname, search: params.toString(), hash },
+          { replace: true }
+        );
+      }
+      applyInitialLanguage(search, guest.defaultLanguage);
     }
-    applyInitialLanguage(search, guest.defaultLanguage);
-  });
+  );
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
@@ -218,22 +221,24 @@ const InviteLayout = () => {
   useEffect(() => {
     if (!token) return;
 
-    let isCancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const startsOnHero = isHeroPath(pathnameRef.current, token);
     const shouldPlayIntro = startsOnHero && !prefersReducedMotion();
 
     const cancelImageWait = shouldPlayIntro
       ? waitForImageReady(heroMainUrl, HERO_IMAGE_MAX_WAIT_MS, (status) => {
-          if (!isCancelled) {
+          if (!signal.aborted) {
             setHeroImageEntry({ requestKey, status });
           }
         })
       : undefined;
 
     getInvite(token)
-      .then((guest) => {
-        if (!isCancelled) {
-          prepareVisit(guest);
+      .then(async (guest) => {
+        if (signal.aborted) return;
+        await prepareVisit(guest, signal);
+        if (!signal.aborted) {
           setResult({
             requestKey,
             status: "loaded",
@@ -244,7 +249,7 @@ const InviteLayout = () => {
         }
       })
       .catch((error: unknown) => {
-        if (isCancelled) return;
+        if (signal.aborted) return;
         if (error instanceof ApiError && error.status === 404) {
           setResult({ requestKey, status: "not-found" });
         } else {
@@ -253,7 +258,7 @@ const InviteLayout = () => {
       });
 
     return () => {
-      isCancelled = true;
+      controller.abort();
       cancelImageWait?.();
     };
   }, [token, requestKey]);

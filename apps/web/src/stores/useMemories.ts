@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { experienceKeys } from "../experience";
+import { experienceKeys, saveExperienceValue } from "../experience";
 import { memories, notes, type Memory, type Note } from "../game/story";
 
 export type Discovery = Memory | Note;
@@ -38,11 +38,7 @@ function loadIds<T extends string>(key: string, allowed: readonly T[]): T[] {
 
 // Only anonymous IDs survive navigation, never guest data or tokens.
 function saveIds(key: string, ids: Discovery[]) {
-  try {
-    localStorage.setItem(key, JSON.stringify(ids));
-  } catch {
-    // Continue in memory when the browser disables storage.
-  }
+  saveExperienceValue(key, JSON.stringify(ids));
 }
 
 const discoveries = [...memories, ...notes];
@@ -121,11 +117,7 @@ export const useMemories = create<{
 }>()((set) => ({
   ...snapshot(),
   markHintSeen: () => {
-    try {
-      localStorage.setItem(keys.sparkleHintSeen, "1");
-    } catch {
-      // Keep the hint dismissed for this session even without storage.
-    }
+    saveExperienceValue(keys.sparkleHintSeen, "1");
     set({ hintSeen: true });
   },
   unlock: (id) =>

@@ -1,4 +1,4 @@
-import { experienceKeys } from "../experience";
+import { experienceKeys, saveExperienceValue } from "../experience";
 import type { Encounter } from "./story";
 
 export type GuideStep =
@@ -103,11 +103,7 @@ export class Guide {
   private finish() {
     this.active = false;
     this.idle = 0;
-    try {
-      localStorage.setItem(this.key, "done");
-    } catch {
-      /* Session only. */
-    }
+    saveExperienceValue(this.key, "done");
   }
 
   private show(lesson: Lesson, step: GuideStep = lesson) {
