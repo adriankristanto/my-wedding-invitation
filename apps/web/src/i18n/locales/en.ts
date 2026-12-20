@@ -38,6 +38,12 @@ export const en = {
       "We couldn’t reset the game in this browser. Try again or continue without resetting.",
     continue: "Continue without reloading"
   },
+  credits: {
+    label: "Credits",
+    builtBy: "Built by",
+    artBy: "Art by",
+    madeWithLove: "Made with love"
+  },
   notifications: {
     dismiss: "Dismiss notification",
     review: "Review",

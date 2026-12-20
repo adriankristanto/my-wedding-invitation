@@ -690,7 +690,12 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(checkCall(callY + 10)).toBeNull();
     expect(checkCall(callY)).toBeNull();
     act(() => config?.callbacks.onInteract?.({ kind: "proposal" }));
+    expect(screen.queryByRole("region", { name: "Credits" })).toBeNull();
     fireEvent.click(screen.getByText(/will you marry me/i));
+    const credits = within(screen.getByRole("region", { name: "Credits" }));
+    expect(credits.getByText("akadrian")).toBeVisible();
+    expect(credits.getByText("ferdinanfiv")).toBeVisible();
+    expect(credits.queryByRole("link")).toBeNull();
     expect(screen.getByRole("link", { name: /RSVP now/i })).toHaveAttribute(
       "href",
       "/i/valid-token/details"

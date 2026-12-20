@@ -40,6 +40,12 @@ export const id = {
       "Permainan tidak bisa diatur ulang di browser ini. Coba lagi atau lanjutkan tanpa mengatur ulang.",
     continue: "Lanjut tanpa memuat ulang"
   },
+  credits: {
+    label: "Tim kreatif",
+    builtBy: "Dikembangkan oleh",
+    artBy: "Ilustrasi oleh",
+    madeWithLove: "Dibuat dengan cinta"
+  },
   notifications: {
     dismiss: "Tutup notifikasi",
     review: "Periksa",

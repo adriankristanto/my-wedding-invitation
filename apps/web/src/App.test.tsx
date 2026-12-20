@@ -1111,6 +1111,14 @@ describe("App", () => {
       screen.getByRole("link", { name: /create my avatar/i })
     ).toHaveAttribute("href", "/i/valid-token/avatar");
 
+    const credits = within(screen.getByRole("region", { name: "Credits" }));
+    expect(credits.getByText("Built by")).toBeVisible();
+    expect(credits.getByText("akadrian")).toBeVisible();
+    expect(credits.getByText("Art by")).toBeVisible();
+    expect(credits.getByText("ferdinanfiv")).toBeVisible();
+    expect(credits.getByText("Made with love")).toBeVisible();
+    expect(credits.queryByRole("link")).toBeNull();
+
     await expect(container).toHaveNoAccessibilityViolations();
 
     await user.type(
