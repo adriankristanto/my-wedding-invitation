@@ -7,7 +7,7 @@ import {
   useRef,
   useState
 } from "react";
-import { Outlet, useLocation, useParams } from "react-router";
+import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
   GuestDto,
@@ -22,6 +22,7 @@ import {
   upsertRsvp,
   upsertWish
 } from "../api/client";
+import { applyExperienceReset } from "../experience";
 import { createInvitePaths } from "../invitePaths";
 import { applyInitialLanguage, languageHint } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
@@ -107,8 +108,18 @@ const prefersReducedMotion = (): boolean =>
 const InviteLayout = () => {
   const { token } = useParams();
   const { pathname, hash, search } = useLocation();
-  // Read the current hint without refetching the invitation on POV changes.
-  const applyGuestLanguage = useEffectEvent((guest: GuestDto) => {
+  const navigate = useNavigate();
+  // Read the current query without refetching on language or POV changes.
+  const prepareVisit = useEffectEvent((guest: GuestDto) => {
+    const params = new URLSearchParams(search);
+    if (token && isHeroPath(pathname, token) && params.has("reset")) {
+      applyExperienceReset(params);
+      params.delete("reset");
+      void navigate(
+        { pathname, search: params.toString(), hash },
+        { replace: true }
+      );
+    }
     applyInitialLanguage(search, guest.defaultLanguage);
   });
   const { t } = useTranslation();
@@ -222,7 +233,7 @@ const InviteLayout = () => {
     getInvite(token)
       .then((guest) => {
         if (!isCancelled) {
-          applyGuestLanguage(guest);
+          prepareVisit(guest);
           setResult({
             requestKey,
             status: "loaded",

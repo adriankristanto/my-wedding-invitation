@@ -1,16 +1,14 @@
 import { useEffect } from "react";
 import { create } from "zustand";
+import { experienceKeys } from "../experience";
 import { memories, notes, type Memory, type Note } from "../game/story";
 
 export type Discovery = Memory | Note;
-const storageKey = "wedding.discoveries.v1";
-const collectionKey = "wedding.readCollectibles.v1";
-const hintKey = "wedding.sparkleHintSeen.v1";
-const readKey = "wedding.readNotes.v1";
+let keys = experienceKeys.getState();
 
 function loadHintSeen() {
   try {
-    return localStorage.getItem(hintKey) === "1";
+    return localStorage.getItem(keys.sparkleHintSeen) === "1";
   } catch {
     return false;
   }
@@ -48,7 +46,10 @@ function saveIds(key: string, ids: Discovery[]) {
 }
 
 const discoveries = [...memories, ...notes];
-const found = loadIds(storageKey, discoveries);
+function snapshot() {
+  const found = loadIds(keys.discoveries, discoveries);
+  return { found, read: initialRead(found), hintSeen: loadHintSeen() };
+}
 
 export function isMemory(id: Discovery): id is Memory {
   return memories.some((memory) => memory === id);
@@ -56,13 +57,13 @@ export function isMemory(id: Discovery): id is Memory {
 
 // Before collectible badges existed there was no record of opening an item.
 // Seed just once, including an empty list for first-time players.
-function initialRead() {
-  const read: Discovery[] = loadIds(readKey, notes);
+function initialRead(found: Discovery[]) {
+  const read: Discovery[] = loadIds(keys.readNotes, notes);
   try {
-    const saved = localStorage.getItem(collectionKey);
+    const saved = localStorage.getItem(keys.readCollectibles);
     if (saved === null) {
       const previous = found.filter(isMemory);
-      saveIds(collectionKey, previous);
+      saveIds(keys.readCollectibles, previous);
       read.push(...previous);
     } else {
       read.push(...parseIds(saved, memories));
@@ -96,16 +97,16 @@ function mergeRead(
 ) {
   return [
     ...mergeIds(
-      readKey,
+      keys.readNotes,
       notes,
       read.filter((id) => !isMemory(id)),
-      event?.key === readKey ? event.newValue : null
+      event?.key === keys.readNotes ? event.newValue : null
     ),
     ...mergeIds(
-      collectionKey,
+      keys.readCollectibles,
       memories,
       read.filter(isMemory),
-      event?.key === collectionKey ? event.newValue : null
+      event?.key === keys.readCollectibles ? event.newValue : null
     )
   ].filter((id) => found.includes(id));
 }
@@ -118,12 +119,10 @@ export const useMemories = create<{
   unlock: (id: Discovery) => void;
   markRead: (id: Discovery) => void;
 }>()((set) => ({
-  found,
-  read: initialRead(),
-  hintSeen: loadHintSeen(),
+  ...snapshot(),
   markHintSeen: () => {
     try {
-      localStorage.setItem(hintKey, "1");
+      localStorage.setItem(keys.sparkleHintSeen, "1");
     } catch {
       // Keep the hint dismissed for this session even without storage.
     }
@@ -132,7 +131,9 @@ export const useMemories = create<{
   unlock: (id) =>
     set((state) => {
       if (state.found.includes(id)) return state;
-      return { found: mergeIds(storageKey, discoveries, [...state.found, id]) };
+      return {
+        found: mergeIds(keys.discoveries, discoveries, [...state.found, id])
+      };
     }),
   markRead: (id) =>
     set((state) => {
@@ -140,6 +141,12 @@ export const useMemories = create<{
       return { read: mergeRead(state.found, [...state.read, id]) };
     })
 }));
+
+// Details and Play are lazy routes. Refresh an already loaded store too.
+experienceKeys.subscribe((nextKeys) => {
+  keys = nextKeys;
+  useMemories.setState(snapshot());
+});
 
 export function useUnread() {
   const { found, read } = useMemories();
@@ -151,10 +158,10 @@ export function useSyncMemories() {
     function refresh(event?: StorageEvent) {
       useMemories.setState((state) => {
         const found = mergeIds(
-          storageKey,
+          keys.discoveries,
           discoveries,
           state.found,
-          event?.key === storageKey ? event.newValue : null
+          event?.key === keys.discoveries ? event.newValue : null
         );
         const read = mergeRead(found, state.read, event);
         return { found, read, hintSeen: state.hintSeen || loadHintSeen() };
@@ -162,10 +169,10 @@ export function useSyncMemories() {
     }
     function onStorage(event: StorageEvent) {
       if (
-        event.key !== storageKey &&
-        event.key !== readKey &&
-        event.key !== collectionKey &&
-        event.key !== hintKey
+        event.key !== keys.discoveries &&
+        event.key !== keys.readNotes &&
+        event.key !== keys.readCollectibles &&
+        event.key !== keys.sparkleHintSeen
       )
         return;
       if (event.storageArea && event.storageArea !== window.localStorage)

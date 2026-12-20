@@ -109,3 +109,11 @@ wedding_ssh 'systemctl start wedding-backup.service && journalctl -u wedding-bac
 ```
 
 Look for a new `Uploaded and checked` entry dated after the import and confirm the object in R2. If the backup fails, retry only the backup. Send each guest only their own URL.
+
+## Replay the invitation for beta testing
+
+Send each tester their existing private invitation link with `?reset=beta2` appended. If the link already has a query, use `&reset=beta2` instead, for example `/i/EXAMPLE?lang=id&reset=beta2`. Use the invitation home page and open it in the same browser used for testing.
+
+After the invitation loads, the first visit starts the tutorial and memories afresh and clears the saved language choice. The link language or guest default applies again. The reset parameter disappears. Reopening that link keeps the new progress. Only `beta2` is recognised.
+
+This applies once per browser profile on this site, across all invitation links in that profile. Other devices keep their progress. RSVPs, wishes and avatars stay intact. No import or token rotation is needed.
