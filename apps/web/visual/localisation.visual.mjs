@@ -337,6 +337,20 @@ for (const [width, height, scale] of [
       )
       .toBe(true);
     if (width === 320 && scale === 100) {
+      const saveBox = await save.boundingBox();
+      expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(
+        (await alert.boundingBox()).y
+      );
+      // Hit-test the editor controls while the error is still visible.
+      await page.getByRole("tab", { name: "Outfit" }).tap();
+      await page
+        .getByRole("link", { name: /close avatar customizer/i })
+        .tap({ timeout: 3000 });
+      await expect(page).toHaveURL(
+        origin + "/i/preview-token/confirmed#avatar"
+      );
+      await page.getByRole("link", { name: "Review", exact: true }).tap();
+      await page.getByRole("tab", { name: "Accessories" }).tap();
       await page.getByRole("button", { name: "Try again" }).tap();
     } else {
       await save.tap();

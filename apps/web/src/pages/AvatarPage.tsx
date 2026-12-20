@@ -25,16 +25,10 @@ const TABS: readonly CustomizerTab[] = ["skin-hair", "outfit", "accessories"];
 const AvatarPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const {
-    guest,
-    paths,
-    characterSubmission,
-    submitCharacter,
-    clearCharacterError
-  } = useInviteContext();
+  const { guest, paths, characterSubmission, submitCharacter, editCharacter } =
+    useInviteContext();
 
   const [activeTab, setActiveTab] = useState<CustomizerTab>("skin-hair");
-  const [draft, setDraft] = useState<AvatarConfig | null>(null);
   const [validationError, setValidationError] = useState<
     "avatar.validationError" | null
   >(null);
@@ -73,14 +67,11 @@ const AvatarPage = () => {
 
   const isSubmitting = characterSubmission.status === "submitting";
   const hasSavedAvatar = guest.character !== null;
-  const submittedPayload =
-    characterSubmission.status !== "idle" ? characterSubmission.payload : null;
-
-  const config: AvatarConfig = draft
-    ? draft
-    : submittedPayload
-      ? parseAvatarConfig(submittedPayload.customisations)
-      : parseAvatarConfig(guest.character?.customisations);
+  const character =
+    characterSubmission.status === "idle"
+      ? guest.character
+      : characterSubmission.payload;
+  const config = parseAvatarConfig(character?.customisations);
 
   const errorMessage = validationError ? t(validationError) : null;
 
@@ -90,8 +81,7 @@ const AvatarPage = () => {
 
   const updateConfig = (updater: (prev: AvatarConfig) => AvatarConfig) => {
     setValidationError(null);
-    clearCharacterError();
-    setDraft(updater(config));
+    editCharacter({ customisations: serializeAvatarConfig(updater(config)) });
   };
 
   const toggleAccessory = (accessoryId: AccessoryId) => {
@@ -155,14 +145,7 @@ const AvatarPage = () => {
 
     setValidationError(null);
     const saved = await submitCharacter(parsed.data);
-    if (saved) {
-      if (isMountedRef.current) {
-        setDraft(null);
-        void navigate(confirmedTo);
-      }
-    } else if (isMountedRef.current) {
-      setDraft(null);
-    }
+    if (saved && isMountedRef.current) void navigate(confirmedTo);
   };
 
   const tabLabel = (tab: CustomizerTab) => {

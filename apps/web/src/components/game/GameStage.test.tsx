@@ -28,13 +28,13 @@ const makeInviteContext = (): InviteOutletContext => ({
   updateGuest: vi.fn(),
   rsvpSubmission: { status: "idle" },
   submitRsvp: vi.fn().mockResolvedValue(true),
-  clearRsvpError: vi.fn(),
+  editRsvp: vi.fn(),
   wishSubmission: { status: "idle" },
   submitWish: vi.fn().mockResolvedValue(true),
-  clearWishError: vi.fn(),
+  editWish: vi.fn(),
   characterSubmission: { status: "idle" },
   submitCharacter: vi.fn().mockResolvedValue(true),
-  clearCharacterError: vi.fn()
+  editCharacter: vi.fn()
 });
 
 const renderGameStage = (

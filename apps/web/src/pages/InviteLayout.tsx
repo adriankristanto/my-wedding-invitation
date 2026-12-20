@@ -33,7 +33,7 @@ import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
 import RouteErrorBoundary from "../components/RouteErrorBoundary";
 import type { InviteOutletContext } from "../hooks/useInviteContext";
-import { useSubmission } from "../hooks/useSubmission";
+import { useSubmission, useSubmissionNotices } from "../hooks/useSubmission";
 import InviteNotification from "../components/InviteNotification";
 
 type FetchResult =
@@ -273,16 +273,26 @@ const Invitation = ({ token }: { token: string }) => {
     [requestKey]
   );
 
-  const rsvp = useSubmission("rsvp", async (payload: UpsertRsvpRequest) => {
-    const saved = await upsertRsvp(token, payload);
-    updateGuest((prev) => ({ ...prev, rsvp: saved }));
-  });
-  const wish = useSubmission("wish", async (payload: UpsertWishRequest) => {
-    const saved = await upsertWish(token, payload);
-    updateGuest((prev) => ({ ...prev, wish: saved }));
-  });
+  const feedback = useSubmissionNotices();
+  const rsvp = useSubmission(
+    "rsvp",
+    feedback.update,
+    async (payload: UpsertRsvpRequest) => {
+      const saved = await upsertRsvp(token, payload);
+      updateGuest((prev) => ({ ...prev, rsvp: saved }));
+    }
+  );
+  const wish = useSubmission(
+    "wish",
+    feedback.update,
+    async (payload: UpsertWishRequest) => {
+      const saved = await upsertWish(token, payload);
+      updateGuest((prev) => ({ ...prev, wish: saved }));
+    }
+  );
   const character = useSubmission(
     "avatar",
+    feedback.update,
     async (payload: UpsertCharacterRequest) => {
       const saved = await upsertCharacter(token, payload);
       updateGuest((prev) => ({ ...prev, character: saved }));
@@ -320,13 +330,13 @@ const Invitation = ({ token }: { token: string }) => {
         updateGuest,
         rsvpSubmission: rsvp.state,
         submitRsvp: rsvp.submit,
-        clearRsvpError: rsvp.clearError,
+        editRsvp: rsvp.edit,
         wishSubmission: wish.state,
         submitWish: wish.submit,
-        clearWishError: wish.clearError,
+        editWish: wish.edit,
         characterSubmission: character.state,
         submitCharacter: character.submit,
-        clearCharacterError: character.clearError
+        editCharacter: character.edit
       }
     : null;
 
@@ -349,7 +359,8 @@ const Invitation = ({ token }: { token: string }) => {
             <NavigationBar homeTo={paths.home} />
             <InviteNotification
               paths={paths}
-              notices={[rsvp.notice, wish.notice, character.notice]}
+              notices={feedback.notices}
+              onDismiss={feedback.dismiss}
             />
             <main
               ref={mainRef}

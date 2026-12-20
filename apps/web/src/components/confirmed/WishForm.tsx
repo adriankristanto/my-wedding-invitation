@@ -13,18 +13,17 @@ import {
 
 const WishForm = () => {
   const { t } = useTranslation();
-  const { guest, wishSubmission, submitWish, clearWishError } =
-    useInviteContext();
+  const { guest, wishSubmission, submitWish, editWish } = useInviteContext();
 
   const isSubmitting = wishSubmission.status === "submitting";
-  const [draftMessage, setDraftMessage] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<
     "confirmed.wishValidationError" | null
   >(null);
 
-  const submittedMessage =
-    wishSubmission.status !== "idle" ? wishSubmission.payload.message : null;
-  const message = draftMessage ?? submittedMessage ?? guest.wish?.message ?? "";
+  const message =
+    wishSubmission.status === "idle"
+      ? (guest.wish?.message ?? "")
+      : wishSubmission.payload.message;
   const measurement = measureGuestText(message, wishLimit);
   const limitError = measurement.tooLong
     ? t("errors.textTooLong", { count: wishLimit.characters })
@@ -44,7 +43,6 @@ const WishForm = () => {
     }
 
     setValidationError(null);
-    setDraftMessage(null);
 
     await submitWish(parsed.data);
   };
@@ -69,9 +67,8 @@ const WishForm = () => {
         disabled={isSubmitting}
         value={message}
         onChange={(event) => {
-          setDraftMessage(event.target.value);
+          editWish({ message: event.target.value });
           setValidationError(null);
-          clearWishError();
         }}
         placeholder={t("confirmed.wishPlaceholder")}
         className="w-full resize-none rounded-2xl border-2 border-muted aria-invalid:border-red-700 bg-ink/4 px-4 py-3.5 text-sm font-medium text-ink placeholder:text-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60"

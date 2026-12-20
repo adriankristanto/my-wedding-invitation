@@ -760,6 +760,132 @@ describe("App", () => {
     }
   });
 
+  it("keeps unfinished wishes and avatar choices when reviewing a failed RSVP", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice",
+      seatLimit: 1,
+      defaultLanguage: "en",
+      rsvp: {
+        isAttending: true,
+        dietaryRestrictions: null,
+        updatedAt: "2026-12-15T00:00:00Z"
+      },
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+    vi.spyOn(apiClient, "upsertRsvp").mockRejectedValue(new Error("Offline"));
+    render(
+      <MemoryRouter initialEntries={["/i/guest/details"]}>
+        <App />
+      </MemoryRouter>
+    );
+    await user.type(await screen.findByRole("textbox"), "No nuts");
+    await user.click(screen.getByRole("button", { name: /update your rsvp/i }));
+    await user.click(screen.getByRole("link", { name: /view wishes/i }));
+    await user.type(await screen.findByRole("textbox"), "An unfinished wish");
+    const review = () =>
+      user.click(screen.getByRole("link", { name: "Review" }));
+    await review();
+    expect(await screen.findByRole("textbox")).toHaveValue("No nuts");
+    await user.click(screen.getByRole("link", { name: /view wishes/i }));
+    expect(await screen.findByRole("textbox")).toHaveValue(
+      "An unfinished wish"
+    );
+
+    const openAvatar = () =>
+      user.click(screen.getByRole("link", { name: /create my avatar/i }));
+    await openAvatar();
+    await user.click(await screen.findByRole("button", { name: "Curly afro" }));
+    await review();
+    const dietary = await screen.findByRole("textbox");
+    await user.type(dietary, " or dairy");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("link", { name: /view wishes/i }));
+    await openAvatar();
+    expect(
+      await screen.findByRole("button", { name: "Curly afro" })
+    ).toHaveAttribute("aria-pressed", "true");
+    await user.click(
+      screen.getByRole("link", { name: /close avatar customizer/i })
+    );
+    await user.click(
+      await screen.findByRole("link", { name: /change your rsvp/i })
+    );
+    expect(await screen.findByRole("textbox")).toHaveValue("No nuts or dairy");
+  });
+
+  it("shows a new success before an earlier error and clears stale success on edit", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice",
+      seatLimit: 1,
+      defaultLanguage: "en",
+      rsvp: null,
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+    vi.spyOn(apiClient, "upsertCharacter").mockRejectedValue(
+      new Error("Offline")
+    );
+    vi.spyOn(apiClient, "upsertWish").mockImplementation(
+      async (_, payload) => ({ ...payload, updatedAt: "2026-12-15T00:00:00Z" })
+    );
+    render(
+      <MemoryRouter initialEntries={["/i/guest/avatar"]}>
+        <App />
+      </MemoryRouter>
+    );
+    await user.click(await screen.findByRole("tab", { name: "Accessories" }));
+    await user.click(screen.getByRole("button", { name: /create my avatar/i }));
+    await user.click(
+      screen.getByRole("link", { name: /close avatar customizer/i })
+    );
+    const field = await screen.findByRole("textbox");
+    const error = "We couldn't save your avatar.";
+    const success = "Thank you! Your wish was saved.";
+    await user.type(field, "Best wishes");
+    expect(screen.getByRole("alert")).toHaveTextContent(error);
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: /submit message/i })
+        );
+      });
+      act(() => {
+        vi.advanceTimersByTime(3999);
+      });
+      expect(screen.getByText(success)).toBeVisible();
+      expect(screen.queryByText(error)).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent(error);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await user.type(field, "!");
+    await user.click(screen.getByRole("button", { name: /update message/i }));
+    expect(await screen.findByText(success)).toBeVisible();
+    await user.type(field, " More");
+    expect(screen.queryByText(success)).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(error);
+  });
+
   it("isolates notifications and drafts when a different invitation opens mid-save", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({

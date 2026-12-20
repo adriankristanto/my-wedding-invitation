@@ -17,37 +17,23 @@ import {
   dietaryLimit
 } from "@my-wedding-invitation/shared/guestText";
 
-type RsvpDraft = {
-  isAttending: boolean | null;
-  dietary: string;
-};
-
 const RsvpSection = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { guest, paths, rsvpSubmission, submitRsvp, clearRsvpError } =
+  const { guest, paths, rsvpSubmission, submitRsvp, editRsvp } =
     useInviteContext();
 
   const isSubmitting = rsvpSubmission.status === "submitting";
   const hasRsvp = guest.rsvp !== null;
-  const [draft, setDraft] = useState<RsvpDraft | null>(null);
   const [validationError, setValidationError] = useState<
     "rsvp.validationError" | "rsvp.selectRequired" | null
   >(null);
   const isMountedRef = useRef(true);
 
-  const submittedPayload =
-    rsvpSubmission.status !== "idle" ? rsvpSubmission.payload : null;
-  const isAttending = draft
-    ? draft.isAttending
-    : submittedPayload
-      ? submittedPayload.isAttending
-      : (guest.rsvp?.isAttending ?? null);
-  const dietary = draft
-    ? draft.dietary
-    : submittedPayload
-      ? (submittedPayload.dietaryRestrictions ?? "")
-      : (guest.rsvp?.dietaryRestrictions ?? "");
+  const response =
+    rsvpSubmission.status === "idle" ? guest.rsvp : rsvpSubmission.payload;
+  const isAttending = response?.isAttending ?? null;
+  const dietary = response?.dietaryRestrictions ?? "";
   const measurement = measureGuestText(
     isAttending ? dietary : "",
     dietaryLimit
@@ -90,7 +76,6 @@ const RsvpSection = () => {
     }
 
     setValidationError(null);
-    setDraft(null);
 
     const didSucceed = await submitRsvp(res.data);
 
@@ -143,9 +128,8 @@ const RsvpSection = () => {
               type="button"
               aria-pressed={isAttending === true}
               onClick={() => {
-                setDraft({ isAttending: true, dietary });
+                editRsvp({ isAttending: true, dietaryRestrictions: dietary });
                 setValidationError(null);
-                clearRsvpError();
               }}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === true
@@ -161,9 +145,8 @@ const RsvpSection = () => {
               type="button"
               aria-pressed={isAttending === false}
               onClick={() => {
-                setDraft({ isAttending: false, dietary });
+                editRsvp({ isAttending: false, dietaryRestrictions: dietary });
                 setValidationError(null);
-                clearRsvpError();
               }}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === false
@@ -211,12 +194,11 @@ const RsvpSection = () => {
                 }
                 value={dietary}
                 onChange={(event) => {
-                  setDraft({
+                  editRsvp({
                     isAttending,
-                    dietary: event.target.value
+                    dietaryRestrictions: event.target.value
                   });
                   setValidationError(null);
-                  clearRsvpError();
                 }}
                 placeholder={t("rsvp.dietaryPlaceholder")}
                 className="mt-2 w-full resize-none rounded-xl border border-surface/30 aria-invalid:border-rosegold bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
