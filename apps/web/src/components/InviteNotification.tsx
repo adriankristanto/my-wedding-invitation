@@ -92,25 +92,26 @@ export default function InviteNotification({
   if (!notice) return null;
   const { source, error } = notice;
   const Icon = error ? CircleAlert : CircleCheck;
+  const tone = error
+    ? "border-[#bf4933] bg-[#ffe1d3] text-[#952e1d]"
+    : "border-emerald-700 bg-emerald-100 text-emerald-800";
   const actionClass =
-    "flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl px-[6px] whitespace-nowrap shrink-0 @max-[14rem]:col-start-2 @max-[14rem]:row-start-2 @max-[14rem]:justify-self-start @max-[14rem]:px-0 font-bold text-rosegold underline underline-offset-4 focus-visible:outline-2";
+    "flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl px-[6px] whitespace-nowrap shrink-0 @max-[14rem]:col-start-2 @max-[14rem]:row-start-2 @max-[14rem]:justify-self-start @max-[14rem]:px-0 font-bold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2";
   const content = (
     <div
       key={source + (error ? "-error" : "-success")}
-      className="invite-notice pointer-events-auto mx-auto flex w-fit max-w-[min(26rem,100%)] items-center gap-x-[6px] overflow-y-auto rounded-2xl border border-white/25 bg-ink py-[4px] pr-[4px] pl-[12px] @max-[14rem]:grid @max-[14rem]:grid-cols-[auto_1fr_auto] @max-[14rem]:items-start text-sm font-medium text-white shadow-lg"
+      className={`invite-notice ${tone} pointer-events-auto mx-auto flex w-fit max-w-[min(26rem,100%)] items-center gap-x-[6px] overflow-y-auto rounded-2xl border py-[4px] pr-[4px] pl-[12px] @max-[14rem]:grid @max-[14rem]:grid-cols-[auto_1fr_auto] @max-[14rem]:items-start text-sm font-semibold shadow-lg`}
       data-error={error}
     >
       <Icon
         aria-hidden="true"
-        className={
-          error
-            ? "size-[20px] shrink-0 @max-[14rem]:mt-[10px] text-rosegold"
-            : "size-[20px] shrink-0 @max-[14rem]:mt-[10px] text-emerald-300"
-        }
+        stroke="white"
+        strokeWidth={2.75}
+        className="size-[20px] shrink-0 @max-[14rem]:mt-[10px] [&_circle]:fill-current [&_circle]:stroke-current"
       />
       <p
         role={error ? "alert" : "status"}
-        className="min-w-0 wrap-anywhere @max-[14rem]:col-start-2 @max-[14rem]:row-start-1"
+        className="min-w-0 text-ink wrap-anywhere @max-[14rem]:col-start-2 @max-[14rem]:row-start-1"
       >
         {t(
           error
@@ -132,7 +133,7 @@ export default function InviteNotification({
         type="button"
         onClick={() => onDismiss(notice)}
         aria-label={t("notifications.dismiss")}
-        className="grid @max-[14rem]:row-start-1 @max-[14rem]:col-start-3 size-[44px] shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-white/10 focus-visible:outline-2"
+        className="grid @max-[14rem]:row-start-1 @max-[14rem]:col-start-3 size-[44px] shrink-0 cursor-pointer place-items-center rounded-xl text-ink hover:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         <X aria-hidden="true" className="size-[20px]" />
       </button>
