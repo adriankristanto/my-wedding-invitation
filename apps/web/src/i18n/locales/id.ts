@@ -125,8 +125,9 @@ export const id = {
     yesOption: "Hadir",
     noOption: "Tidak hadir",
     yesMessage: "Sampai jumpa di hari pernikahan kami!",
-    noMessage:
-      "Sayang sekali kita belum bisa bertemu. Kami tetap menantikan ucapan Anda!",
+    noMessage: "Sayang sekali kita belum bisa bertemu.",
+    submitHint: "Silakan kirim konfirmasi Anda di bawah ini.",
+    updateHint: "Untuk menyimpan perubahan, ketuk “Perbarui konfirmasi”.",
     seatsLabel: "Jumlah kursi yang disediakan",
     seatsReserved: "{{count}} orang",
     seatsHint:

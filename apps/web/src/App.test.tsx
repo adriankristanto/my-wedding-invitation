@@ -637,7 +637,12 @@ describe("App", () => {
       })
     ).toBeInTheDocument();
 
+    const scroll = vi.mocked(window.scrollTo);
+    scroll.mockClear();
     await user.click(screen.getByRole("button", { name: "YES!" }));
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(upsertRsvpSpy).not.toHaveBeenCalled();
+    expect(screen.getByText("Please submit your RSVP below.")).toBeVisible();
     expect(screen.getByText("Seats reserved for you")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
 
@@ -658,6 +663,8 @@ describe("App", () => {
     expect(submit).toBeDisabled();
     fireEvent.change(dietary, { target: { value: "" } });
     await user.type(dietary, "No shellfish");
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(upsertRsvpSpy).not.toHaveBeenCalled();
 
     await expect(container).toHaveNoAccessibilityViolations();
 

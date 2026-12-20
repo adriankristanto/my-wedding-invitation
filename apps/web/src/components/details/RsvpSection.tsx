@@ -1,5 +1,11 @@
 import SubmitLabel from "../SubmitLabel";
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type SubmitEvent
+} from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import FieldFeedback from "../FieldFeedback";
@@ -52,11 +58,14 @@ const RsvpSection = () => {
     "rsvp.validationError" | "rsvp.selectRequired" | null
   >(null);
   const isMountedRef = useRef(true);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const [selections, setSelections] = useState(0);
 
   const response =
     rsvpSubmission.status === "idle" ? savedRsvp : rsvpSubmission.payload;
   const isAttending = response?.isAttending ?? null;
   const dietary = response?.dietaryRestrictions ?? "";
+  const showHint = isAttending !== null && (!hasRsvp || selections > 0);
   const hasChanges =
     hasRsvp &&
     (isAttending !== savedRsvp.isAttending ||
@@ -80,6 +89,46 @@ const RsvpSection = () => {
       isMountedRef.current = false;
     };
   }, []);
+
+  function selectAttendance(attending: boolean) {
+    editRsvp({ isAttending: attending, dietaryRestrictions: dietary });
+    setValidationError(null);
+    setSelections((count) => count + 1);
+  }
+
+  // Run after the new fields render, only on an explicit choice (even a
+  // repeated one). Restoring a draft and typing must never trigger a scroll.
+  useLayoutEffect(() => {
+    const button = submitRef.current;
+    if (!selections || !button?.form) return;
+    const reduced = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    const form = button.form.getBoundingClientRect();
+    const header = document.querySelector("header")?.offsetHeight ?? 0;
+    const footer = document.querySelector(".invite-footer")?.clientHeight ?? 0;
+    // Go to the page end when the form fits there. Otherwise keep its top
+    // below the navbar, giving the bottom priority on very short screens.
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const offset = Math.max(
+      form.top - header - 12,
+      form.bottom + footer + 8 - window.innerHeight
+    );
+    window.scrollTo({
+      top: Math.max(0, Math.min(end, window.scrollY + offset)),
+      behavior: reduced ? "instant" : "smooth"
+    });
+
+    if (button.disabled) return;
+    const glow = "0 0 0 3px #fff, 0 0 20px 6px #ffac8c88";
+    const highlight = button.animate?.(
+      { boxShadow: reduced ? [glow, glow] : ["none", glow, "none"] },
+      reduced
+        ? { duration: 2000 }
+        : { delay: 300, duration: 1000, iterations: 2, easing: "ease-in-out" }
+    );
+    return () => highlight?.cancel();
+  }, [selections]);
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -173,10 +222,7 @@ const RsvpSection = () => {
               disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === true}
-              onClick={() => {
-                editRsvp({ isAttending: true, dietaryRestrictions: dietary });
-                setValidationError(null);
-              }}
+              onClick={() => selectAttendance(true)}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === true
                   ? "border-rosegold bg-rosegold text-ink"
@@ -190,10 +236,7 @@ const RsvpSection = () => {
               disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === false}
-              onClick={() => {
-                editRsvp({ isAttending: false, dietaryRestrictions: dietary });
-                setValidationError(null);
-              }}
+              onClick={() => selectAttendance(false)}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === false
                   ? "border-surface bg-surface text-ink"
@@ -274,12 +317,22 @@ const RsvpSection = () => {
           </p>
         )}
 
+        {showHint && (
+          <p
+            role="status"
+            className="mt-5 text-center text-sm font-semibold text-surface"
+          >
+            {t(hasRsvp ? "rsvp.updateHint" : "rsvp.submitHint")}
+          </p>
+        )}
+
         {isAttending !== null && (
           <button
+            ref={submitRef}
             type="submit"
             aria-busy={isSubmitting}
             disabled={isSubmitting || !measurement.valid}
-            className="relative mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+            className={`relative ${showHint ? "mt-2" : "mt-6"} w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold`}
           >
             <SubmitLabel pending={isSubmitting ? t("rsvp.submitting") : null}>
               {hasRsvp ? t("rsvp.updateSubmit") : t("rsvp.submit")}

@@ -123,8 +123,9 @@ export const en = {
     yesOption: "YES!",
     noOption: "No",
     yesMessage: "Great, we can’t wait to see you!",
-    noMessage:
-      "We’ll miss you! We’d still love to hear from you in the guestbook.",
+    noMessage: "We’ll miss you!",
+    submitHint: "Please submit your RSVP below.",
+    updateHint: "To save changes, update your RSVP below.",
     seatsLabel: "Seats reserved for you",
     seatsReserved: "{{count}}",
     seatsHint:

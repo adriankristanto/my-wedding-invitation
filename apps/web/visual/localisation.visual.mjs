@@ -124,6 +124,75 @@ test("progress follows the visible content and the chevron retires on scroll", a
   await expect(track).toHaveCount(0);
 });
 
+for (const [width, height, motion, language, updating] of [
+  [390, 844, "no-preference", "en", false],
+  [320, 550, "reduce", "id", false],
+  [568, 320, "reduce", "zh-Hant", true]
+]) {
+  test(
+    "RSVP choices reveal the submit action without saving at " + width + "px",
+    async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: motion });
+      await mockInvitation(page, language, updating ? guest.rsvp : null);
+      const saves = [];
+      await page.route("**/rsvps/mine", (route) => {
+        const payload = route.request().postDataJSON();
+        saves.push(payload);
+        return route.fulfill({
+          json: { ...payload, updatedAt: "2026-12-20T01:02:03Z" }
+        });
+      });
+      await page.goto(origin + "/i/preview-token/details");
+      const form = page.locator("#rsvp-form");
+      const choices = form.locator("fieldset button");
+      const submit = form.locator('button[type="submit"]');
+      await expect(choices.first()).toBeVisible();
+      await page.evaluate(() => globalThis.document.fonts.ready);
+
+      for (const choice of [0, 0, 1]) {
+        await form.evaluate((el) =>
+          globalThis.scrollTo(
+            0,
+            el.getBoundingClientRect().top + globalThis.scrollY - 150
+          )
+        );
+        await choices.nth(choice).tap();
+        await expect(choices.nth(choice)).toHaveAttribute(
+          "aria-pressed",
+          "true"
+        );
+        await expect(submit).toBeInViewport({ ratio: 1 });
+        await expect(form.getByRole("status")).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() =>
+            submit.evaluate((el) => globalThis.getComputedStyle(el).boxShadow)
+          )
+          .not.toBe("none");
+        if (width === 390) {
+          await expect
+            .poll(() =>
+              page.evaluate(
+                () =>
+                  globalThis.document.documentElement.scrollHeight -
+                  globalThis.scrollY -
+                  globalThis.innerHeight
+              )
+            )
+            .toBeLessThan(2);
+          expect((await form.boundingBox()).y).toBeGreaterThan(56);
+        }
+        expect(saves).toHaveLength(0);
+      }
+      await submit.tap();
+      await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
+      expect(saves).toEqual([
+        { isAttending: false, dietaryRestrictions: null }
+      ]);
+    }
+  );
+}
+
 test("the link language survives an RSVP reload and yields to an explicit choice", async ({
   page
 }) => {
