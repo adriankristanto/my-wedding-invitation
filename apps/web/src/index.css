@@ -116,8 +116,17 @@
   animation: avatar-shelf-scroll 26s linear infinite;
 }
 
-@keyframes memory-float {
-  to {
+@keyframes kiss-bounce {
+  0%,
+  28%,
+  52%,
+  100% {
+    transform: translateY(0);
+  }
+  14% {
+    transform: translateY(-0.75rem);
+  }
+  40% {
     transform: translateY(-0.4375rem);
   }
 }

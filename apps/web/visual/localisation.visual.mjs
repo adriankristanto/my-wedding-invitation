@@ -120,6 +120,18 @@ for (const [locale, language] of [
         await page.goto(origin + "/i/preview-token/details");
         const form = page.locator("#rsvp");
         await expect(form.locator("textarea")).toBeVisible();
+        const heading = page.locator("#couple-intro-heading");
+        await page.evaluate(() => globalThis.document.fonts.ready);
+        expect(
+          await heading.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.clientHeight <=
+                Math.ceil(
+                  parseFloat(globalThis.getComputedStyle(el).lineHeight)
+                )
+          )
+        ).toBe(true);
         // The sticky page header would obscure part of the full-height section.
         await page.addStyleTag({
           content: "header { position: static !important; }"
@@ -143,6 +155,22 @@ for (const [locale, language] of [
     }
   });
 }
+
+test("the kiss bounces only before discovery and when motion is allowed", async ({
+  page
+}) => {
+  await mockInvitation(page, "en");
+  await page.goto(origin + "/i/preview-token/details");
+  const kiss = page.getByRole("button", { name: "Kiss", exact: true });
+  const image = kiss.locator("img");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(image).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(image).toHaveCSS("animation-name", "kiss-bounce");
+  await kiss.tap();
+  await expect(kiss).toBeDisabled();
+  await expect(image).toHaveCSS("animation-name", "none");
+});
 
 test.describe("narrow screens with enlarged text", () => {
   test.use({ locale: "id-ID", viewport: { width: 320, height: 568 } });

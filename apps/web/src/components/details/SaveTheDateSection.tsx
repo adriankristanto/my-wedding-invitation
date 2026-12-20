@@ -83,7 +83,7 @@ const SaveTheDateSection = () => {
             className={
               found
                 ? undefined
-                : "motion-safe:animate-[memory-float_950ms_ease-in-out_infinite_alternate]"
+                : "motion-safe:animate-[kiss-bounce_2.2s_ease-in-out_infinite]"
             }
             src={kiss}
             alt={t("game.kiss")}

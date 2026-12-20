@@ -179,13 +179,13 @@ const RsvpSection = () => {
         </fieldset>
 
         {isAttending === true && (
-          <div className="mt-6 space-y-5">
+          <div className="mt-3 space-y-5">
             <p className="text-center font-accent text-base text-rosegold italic">
               {t("rsvp.yesMessage")}
             </p>
 
             <div>
-              <p className="text-xs font-bold tracking-wider text-surface/80 uppercase">
+              <p className="font-accent text-lg text-surface italic">
                 {t("rsvp.seatsLabel")}
               </p>
               <div className="mt-2 rounded-xl flex justify-center px-4 py-3 text-sm font-semibold text-surface">
@@ -199,7 +199,7 @@ const RsvpSection = () => {
             <div>
               <label
                 htmlFor="dietary-input"
-                className="block text-xs font-bold tracking-wider text-surface/80 uppercase"
+                className="block font-accent text-lg text-surface italic"
               >
                 {t("rsvp.dietaryLabel")}
               </label>
@@ -232,7 +232,7 @@ const RsvpSection = () => {
         )}
 
         {isAttending === false && (
-          <p className="mt-6 text-center font-accent text-base text-surface/90 italic">
+          <p className="mt-3 text-center font-accent text-base text-surface/90 italic">
             {t("rsvp.noMessage")}
           </p>
         )}

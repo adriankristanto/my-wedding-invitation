@@ -399,7 +399,7 @@ export function Proposal(props: ExitProps) {
                     alt=""
                   />
                   <img
-                    className="absolute top-[4.7%] left-[7.7%] w-[84.6%] mix-blend-soft-light"
+                    className="absolute bottom-0 left-[7.7%] h-[100cqh] w-[84.6%] mix-blend-soft-light"
                     src={light}
                     alt=""
                   />
