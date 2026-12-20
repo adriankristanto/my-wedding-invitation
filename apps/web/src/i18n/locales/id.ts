@@ -256,6 +256,7 @@ export const id = {
       collectible: "Ketuk benda yang bersinar untuk mengumpulkan kenangan.",
       npc: "Ketuk balon percakapan untuk membaca ucapan tamu.",
       memories: "Buka Kenangan untuk melihat yang sudah kamu temukan.",
+      interact: "Ketuk Interaksi untuk melanjutkan.",
       partner: "Ketuk {{name}} untuk melanjutkan."
     },
     found: "Ditemukan {{number}}/{{total}}",
@@ -329,6 +330,7 @@ export const id = {
     return: "Kembali bermain",
     incoming: "Panggilan video masuk…",
     receive: "Angkat",
+    endCallHint: "Ketuk untuk menutup",
     endCall: "Akhiri panggilan",
     callTitle: "Panggilan video jarak jauh",
     greeting: "Gimana di Swiss?",

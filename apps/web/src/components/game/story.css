@@ -16,6 +16,36 @@
   @apply mt-2 block rounded-lg px-2 py-1 shadow-md;
 }
 
+/* Keep the hang-up action in view on short phones. Each panel has
+   a 960:566 aspect ratio. Leave space for the title and controls. */
+@media (max-height: 520px) and (min-width: 480px) {
+  dialog:has(.video-call) {
+    max-width: 42rem;
+  }
+  .video-call {
+    width: min(96%, calc((100dvh - 136px) * 1920 / 566));
+  }
+  .call-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .call-messages {
+    max-width: 70%;
+    font-size: 10px;
+  }
+}
+
+.end-call-hint::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: translateY(-50%) scaleY(0.55) rotate(45deg);
+}
+
 .ending-heart {
   filter: drop-shadow(0 0 10px #ffffff55);
 }
@@ -25,14 +55,31 @@
     --call-color: 80 202 64;
     animation: call-glow 1.6s ease-in-out infinite;
   }
+  .end-call-hint {
+    animation: call-nudge 0.7s ease-in-out infinite alternate;
+  }
+  /* Keep the glow independent of the icon's rectangular image bounds. */
   .end-call[data-complete="true"] {
-    --call-color: 255 84 76;
-    animation: call-glow 1.6s ease-in-out 1s infinite;
+    isolation: isolate;
+  }
+  .end-call[data-complete="true"]::before {
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      circle closest-side,
+      rgb(255 84 76 / 70%) 60%,
+      rgb(255 84 76 / 0%) 100%
+    );
+    opacity: 0;
+    animation: end-call-glow 1.6s ease-in-out 1s infinite;
   }
   .ending-heart {
     animation: heartbeat 2s ease-in-out infinite;
   }
-  .call-messages li {
+  .call-panels[data-complete="false"] .call-messages li {
     animation: message-in 0.35s ease-out backwards;
   }
   .story-wave {
@@ -47,6 +94,23 @@
   }
 }
 
+@keyframes call-nudge {
+  from {
+    transform: translateX(-4px);
+  }
+  to {
+    transform: translateX(4px);
+  }
+}
+@keyframes end-call-glow {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
 @keyframes message-in {
   from {
     grid-template-rows: 0fr;

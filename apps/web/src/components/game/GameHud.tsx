@@ -106,7 +106,8 @@ const GameHud = ({
       ? activeInteraction?.kind === "npc"
       : step === "camera" || step === "collectible"
         ? activeInteraction?.kind === "collectible"
-        : step === "partner" && activeInteraction?.kind === "proposal";
+        : (step === "partner" || step === "interact") &&
+          activeInteraction?.kind === "proposal";
   const name = pov === "adrian" ? wedding.bride.first : wedding.groom.first;
 
   return (

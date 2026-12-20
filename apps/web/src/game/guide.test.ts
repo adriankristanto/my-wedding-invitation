@@ -1,11 +1,11 @@
 import { afterEach, it, expect } from "vitest";
-import { Guide, guideTargets } from "./guide";
+import { Guide, guideTargets, proposalHint } from "./guide";
 
 const scene = {
   moved: false,
   collectible: "camera" as const,
   guest: true,
-  partner: false
+  proposal: null
 };
 afterEach(() => localStorage.removeItem("wedding.walkthrough.v1"));
 
@@ -32,16 +32,37 @@ it("skips unavailable targets, suspends for notifications, and times out optiona
   expect(guide.update(5600, scene).step).toBe("memories");
   expect(guide.update(5000, scene).active).toBe(false);
 });
-it("allows replay after skipping and gives one brief hint per idle period", () => {
+it("allows replay after skipping and shows movement before direction once per idle period", () => {
   new Guide().action("skip");
   const guide = new Guide();
-  expect(guide.update(8999, scene)).toEqual({ active: false, step: null });
-  expect(guide.update(1, scene).step).toBe("thread");
+  expect(guide.update(4999, scene)).toEqual({ active: false, step: null });
+  expect(guide.update(1, scene)).toEqual({ active: false, step: "move" });
+  expect(guide.update(4000, scene).step).toBe("thread");
   expect(guide.update(4000, scene).step).toBeNull();
   guide.update(16, { ...scene, moved: true });
-  expect(guide.update(9000, { ...scene, partner: true }).step).toBe("partner");
+  expect(guide.update(5000, { ...scene, proposal: "partner" }).step).toBe(
+    "partner"
+  );
+  expect(guide.update(4000, { ...scene, proposal: "partner" }).step).toBe(
+    "partner"
+  );
   guide.action("replay");
   expect(guide.update(16, scene).step).toBe("move");
+});
+
+it("only points to a clear proposal marker and falls back to an available action", () => {
+  const guide = new Guide();
+  guide.action("skip");
+  const idle = (y: number | undefined, height: number, inReach: boolean) =>
+    guide.update(100, { ...scene, proposal: proposalHint(y, height, inReach) })
+      .step;
+  guide.update(4900, scene);
+  expect(idle(-150, 319, false)).toBe("move");
+  expect(idle(9, 512, false)).toBe("move");
+  expect(idle(120, 788, false)).toBe("partner");
+  expect(idle(260, 319, true)).toBe("interact");
+  expect(idle(undefined, 788, true)).toBe("interact");
+  expect(idle(-150, 319, true)).toBe("interact");
 });
 
 it("keeps offscreen lessons pending, including while showing an idle hint", () => {
@@ -99,4 +120,24 @@ it("remembers movement during a discovery without using up the next tip", () => 
   expect(guide.update(16, { ...scene, moved: true }).step).toBeNull();
   guide.action("uncovered");
   expect(guide.update(16, scene).step).toBe("thread");
+});
+
+it("offers a walk while waiting, yielding to movement, discoveries and visible lessons", () => {
+  const guide = new Guide();
+  const hidden = {
+    ...scene,
+    guest: "offscreen",
+    collectible: "offscreen"
+  } as const;
+  guide.update(16, { ...hidden, moved: true });
+  guide.update(3600, hidden);
+  expect(guide.update(1500, hidden)).toEqual({ active: true, step: "move" });
+  expect(guide.update(16, { ...hidden, moved: true }).step).toBeNull();
+  guide.action("covered");
+  expect(guide.update(6000, hidden).step).toBeNull();
+  guide.action("uncovered");
+  expect(guide.update(4999, hidden).step).toBeNull();
+  expect(guide.update(1, hidden).step).toBe("move");
+  expect(guide.update(16, scene).step).toBe("camera");
+  expect(guide.update(5100, scene).step).toBe("camera");
 });

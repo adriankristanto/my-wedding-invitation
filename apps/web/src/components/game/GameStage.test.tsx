@@ -39,9 +39,9 @@ const makeInviteContext = (): InviteOutletContext => ({
 
 const renderGameStage = (
   pov: StoryPov = "josephine",
-  onReload?: () => void
+  onReload?: () => void,
+  context = makeInviteContext()
 ) => {
-  const context = makeInviteContext();
   return render(
     <MemoryRouter initialEntries={["/"]}>
       <Routes>
@@ -517,11 +517,89 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     ).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Go to RSVP page" })
-    ).toHaveAttribute("href", "/i/valid-token/details#rsvp");
+    ).toHaveAttribute("href", "/i/valid-token/details");
     fireEvent.click(screen.getByRole("button", { name: "Back to the game" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(rsvp).toBeVisible();
     expect(mount).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps guests who have already replied on the confirmation route", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const context = makeInviteContext();
+    context.guest.rsvp = {
+      isAttending: false,
+      dietaryRestrictions: null,
+      updatedAt: "2026-12-01T00:00:00Z"
+    };
+    renderGameStage("adrian", undefined, context);
+    fireEvent.click(await screen.findByRole("button", { name: "RSVP" }));
+    expect(
+      screen.getByRole("link", { name: "Go to RSVP page" })
+    ).toHaveAttribute("href", "/i/valid-token/confirmed");
+  });
+
+  it("offers the end-call hint without an animation event with reduced motion", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("button", { name: "RSVP" });
+    vi.useFakeTimers();
+    try {
+      act(() =>
+        mount.mock.calls[0]?.[1].callbacks.onInteract?.(
+          createCallTrigger()(callY)!
+        )
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Receive" }));
+      act(() => vi.advanceTimersByTime(1499));
+      expect(screen.queryByText(/tap to close/i)).toBeNull();
+      act(() => vi.advanceTimersByTime(1));
+      fireEvent.click(screen.getByText(/tap to close/i));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the conversation complete and the same hint timer when motion returns", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("button", { name: "RSVP" });
+    act(() =>
+      mount.mock.calls[0]![1].callbacks.onInteract?.(
+        createCallTrigger()(callY)!
+      )
+    );
+    const events = new EventTarget();
+    const motion = {
+      ...window.matchMedia("(prefers-reduced-motion: reduce)"),
+      matches: false,
+      addEventListener: events.addEventListener.bind(events),
+      removeEventListener: events.removeEventListener.bind(events)
+    };
+    vi.spyOn(window, "matchMedia").mockReturnValue(motion);
+    const setReduced = (matches: boolean) => {
+      motion.matches = matches;
+      act(() => {
+        events.dispatchEvent(new Event("change"));
+      });
+    };
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Receive" }));
+      const panels = screen.getByRole("dialog").querySelector(".call-panels");
+      expect(panels).toHaveAttribute("data-complete", "false");
+      setReduced(true);
+      act(() => vi.advanceTimersByTime(1000));
+      setReduced(false);
+      expect(panels).toHaveAttribute("data-complete", "true");
+      act(() => vi.advanceTimersByTime(500));
+      expect(screen.getByText(/tap to close/i)).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("allows an empty collection to finish the call, see the proposal and reach RSVP", async () => {
@@ -531,6 +609,12 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     await screen.findByRole("heading", { name: /josephine’s pov/i });
     const config = mount.mock.calls[0]?.[1];
     expect(useMemories.getState().found).toEqual([]);
+    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    vi.spyOn(window, "matchMedia").mockReturnValue({
+      ...motion,
+      matches: false
+    });
+    const ringtone = vi.spyOn(sound, "incomingCall");
     const checkCall = createCallTrigger();
     act(() => config?.callbacks.onInteract?.(checkCall(callY)!));
     fireEvent(
@@ -542,7 +626,16 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(checkCall(callY + 10)).toBeNull();
     act(() => config?.callbacks.onInteract?.(checkCall(callY)!));
     expect(useMemories.getState().found).not.toContain("twoNewYears");
-    fireEvent.click(screen.getByText("Receive"));
+    const notification = screen.getByRole("dialog", {
+      name: /Incoming video call/i
+    });
+    expect(ringtone).toHaveBeenLastCalledWith(true);
+    expect(notification).toHaveTextContent("Incoming video call...");
+    expect(
+      within(notification).getByRole("img", { name: "Adrian & Josephine" })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Receive" }));
+    expect(ringtone).toHaveBeenLastCalledWith(false);
     expect(useMemories.getState().found).toContain("twoNewYears");
     expect(screen.queryByText("Two New Years")).toBeNull();
     const messages = screen.getAllByRole("listitem");
@@ -573,8 +666,19 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       if (message !== lastMessage) finish(message);
     }
     expect(hangup).toHaveAttribute("data-complete", "false");
-    finish(lastMessage);
-    expect(hangup).toHaveAttribute("data-complete", "true");
+    vi.useFakeTimers();
+    try {
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.queryByText(/tap to close/i)).toBeNull();
+      finish(lastMessage);
+      expect(hangup).toHaveAttribute("data-complete", "true");
+      act(() => vi.advanceTimersByTime(1499));
+      expect(screen.queryByText(/tap to close/i)).toBeNull();
+      act(() => vi.advanceTimersByTime(1));
+      expect(hangup).toHaveTextContent("Tap to close");
+    } finally {
+      vi.useRealTimers();
+    }
     fireEvent.click(hangup);
     expect(screen.getByText("Two New Years")).toBeVisible();
     expect(checkCall(callY + 10)).toBeNull();
@@ -583,7 +687,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     fireEvent.click(screen.getByText(/will you marry me/i));
     expect(screen.getByRole("link", { name: /RSVP now/i })).toHaveAttribute(
       "href",
-      "/i/valid-token/details#rsvp"
+      "/i/valid-token/details"
     );
     fireEvent.click(screen.getByText("Back to the game"));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -746,6 +850,22 @@ describe("GameStage lifecycle (ADR 0003)", () => {
       await screen.findByRole("heading", { name: /adrian’s pov — chapter 1/i })
     ).toBeInTheDocument();
     expect(externalButton).toHaveFocus();
+  });
+
+  it("highlights Interact when the proposal is in reach but its marker is obscured", async () => {
+    vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
+    const mount = vi.spyOn(mountGameModule, "mountGame");
+    renderGameStage();
+    await screen.findByRole("button", { name: "RSVP" });
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    act(() => {
+      callbacks.onInteractionChanged?.({ kind: "proposal" });
+      callbacks.onGuide?.({ active: false, step: "interact" });
+    });
+    expect(screen.getByText("Tap Interact to continue.")).toBeVisible();
+    const button = screen.getByRole("button", { name: "Interact" });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute("data-guided", "true");
   });
 
   it("lets guests skip and replay guidance without restarting the game", async () => {
@@ -951,7 +1071,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /go to rsvp/i })).toHaveAttribute(
       "href",
-      "/i/valid-token/details#rsvp"
+      "/i/valid-token/details"
     );
     expect(
       screen.getByRole("link", { name: /back to invitation/i })
