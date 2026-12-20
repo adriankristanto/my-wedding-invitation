@@ -17,6 +17,28 @@ import {
   dietaryLimit
 } from "@my-wedding-invitation/shared/guestText";
 
+// Reserve the larger translation so editing a response never moves the form.
+function RsvpStatusText({
+  saved,
+  draft,
+  changed
+}: {
+  saved: string;
+  draft: string;
+  changed: boolean;
+}) {
+  return (
+    <span className="grid items-center">
+      <span
+        aria-hidden="true"
+        className="invisible col-start-1 row-start-1 before:content-[attr(data-text)]"
+        data-text={changed ? saved : draft}
+      />
+      <span className="col-start-1 row-start-1">{changed ? draft : saved}</span>
+    </span>
+  );
+}
+
 const RsvpSection = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -24,16 +46,22 @@ const RsvpSection = () => {
     useInviteContext();
 
   const isSubmitting = rsvpSubmission.status === "submitting";
-  const hasRsvp = guest.rsvp !== null;
+  const savedRsvp = guest.rsvp;
+  const hasRsvp = savedRsvp !== null;
   const [validationError, setValidationError] = useState<
     "rsvp.validationError" | "rsvp.selectRequired" | null
   >(null);
   const isMountedRef = useRef(true);
 
   const response =
-    rsvpSubmission.status === "idle" ? guest.rsvp : rsvpSubmission.payload;
+    rsvpSubmission.status === "idle" ? savedRsvp : rsvpSubmission.payload;
   const isAttending = response?.isAttending ?? null;
   const dietary = response?.dietaryRestrictions ?? "";
+  const hasChanges =
+    hasRsvp &&
+    (isAttending !== savedRsvp.isAttending ||
+      (isAttending === true &&
+        dietary.trim() !== (savedRsvp.dietaryRestrictions ?? "")));
   const measurement = measureGuestText(
     isAttending ? dietary : "",
     dietaryLimit
@@ -100,12 +128,30 @@ const RsvpSection = () => {
         id="rsvp-heading"
         className="mx-auto mt-2 max-w-xs font-display text-3xl leading-snug text-surface"
       >
-        {hasRsvp ? t("rsvp.confirmedTitle") : t("rsvp.title")}
+        {hasRsvp ? (
+          <RsvpStatusText
+            saved={t("rsvp.confirmedTitle")}
+            draft={t("rsvp.unsavedTitle")}
+            changed={hasChanges}
+          />
+        ) : (
+          t("rsvp.title")
+        )}
       </h2>
 
       {hasRsvp && (
         <p className="mx-auto mt-2 max-w-xs font-accent text-sm text-surface/80 italic">
-          {t("rsvp.confirmedSubtitle")}
+          <RsvpStatusText
+            saved={t("rsvp.confirmedSubtitle")}
+            draft={t("rsvp.savedResponse", {
+              response: t(
+                savedRsvp.isAttending
+                  ? "confirmed.attendingYes"
+                  : "confirmed.attendingNo"
+              )
+            })}
+            changed={hasChanges}
+          />
         </p>
       )}
 

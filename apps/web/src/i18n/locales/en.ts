@@ -116,6 +116,8 @@ export const en = {
     eyebrow: "RSVP",
     title: "Kindly Confirm Your Attendance",
     confirmedTitle: "Your RSVP Is Confirmed",
+    unsavedTitle: "Unsaved Changes",
+    savedResponse: "Last saved RSVP: {{response}}",
     confirmedSubtitle: "Need to make changes? Update your response below.",
     question: "Will you be attending?",
     yesOption: "YES!",

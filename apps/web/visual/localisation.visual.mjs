@@ -414,6 +414,50 @@ test.describe("narrow screens with enlarged text", () => {
   }
 });
 
+test("Review opens a failed wish immediately and the feed never steals focus", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await mockInvitation(page, "en");
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route("**/wishes?*", async (route) => {
+    if (++requests > 1) await pending;
+    await route.fulfill({
+      json: { wishes: [], total: 0, limit: 3, offset: 0 }
+    });
+  });
+  await page.route("**/wishes/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  await page.goto(origin + "/i/preview-token/confirmed");
+  const wish = page.locator("#wedding-wish-input");
+  await expect(
+    page.getByText("Be the first to leave us a wedding wish!")
+  ).toBeVisible();
+  await wish.fill("Best wishes!");
+  await page.locator("#wish-form button").tap();
+  await expect(page.locator(".invite-notice")).toBeVisible();
+  await page.locator("header a").tap();
+  await page.locator(".invite-notice a").tap();
+  try {
+    await expect(page.locator("#wishes")).toBeFocused();
+    await expect(wish).toBeInViewport({ ratio: 1 });
+    await expect(wish).toHaveValue("Best wishes!");
+    await wish.tap();
+    await expect(wish).toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(
+    page.getByText("Be the first to leave us a wedding wish!")
+  ).toBeVisible();
+  await expect(wish).toBeFocused();
+});
+
 test("dismissing a notice keeps centred actions in place", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockInvitation(page, "en");
@@ -440,7 +484,7 @@ test("dismissing a notice keeps centred actions in place", async ({ page }) => {
   }
 });
 
-test("save errors stay above the keyboard and game controls", async ({
+test("save errors clear the keyboard, hide in gameplay and return on POV selection", async ({
   page
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -506,11 +550,8 @@ test("save errors stay above the keyboard and game controls", async ({
     [568, 320]
   ]) {
     await page.setViewportSize({ width, height });
-    await expect
-      .poll(async () =>
-        Math.round((await hud.boundingBox()).y - (await bottom()))
-      )
-      .toBe(12);
+    await expect(notice).toHaveCount(0);
+    await expect(page.locator(".game-guide")).toContainText("Tap the path");
     expect(
       await page.evaluate(
         () => globalThis.document.documentElement.scrollHeight
@@ -519,6 +560,7 @@ test("save errors stay above the keyboard and game controls", async ({
   }
   await page.getByRole("button", { name: "Switch POV" }).tap();
   await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect(notice).toContainText("We couldn't save your RSVP.");
   await expect.poll(bottom).toBeCloseTo(312, 0);
   await notice.getByRole("link", { name: "Review" }).tap();
   await expect(notice.getByRole("button", { name: "Try again" })).toBeVisible();

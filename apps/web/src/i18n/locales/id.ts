@@ -117,6 +117,8 @@ export const id = {
     eyebrow: "RSVP",
     title: "Konfirmasi Kehadiran",
     confirmedTitle: "Konfirmasi Anda Sudah Kami Terima",
+    unsavedTitle: "Perubahan Belum Tersimpan",
+    savedResponse: "Jawaban terakhir yang tersimpan: {{response}}",
     confirmedSubtitle:
       "Ada perubahan? Silakan perbarui jawaban Anda di bawah ini.",
     question: "Apakah Anda akan hadir?",

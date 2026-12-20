@@ -179,10 +179,12 @@
 
 /* On short screens the space above the joystick is the walking path. */
 @media (max-height: 600px) {
+  .hud-controls {
+    position: static;
+  }
   .story-anchor {
-    position: absolute;
-    inset-inline: 0;
     top: 2.25rem;
+    bottom: auto;
     margin-bottom: 0;
   }
   .story-notice {

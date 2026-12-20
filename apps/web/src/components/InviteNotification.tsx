@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import { CircleAlert, CircleCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
@@ -8,14 +7,12 @@ import type { InviteOutletContext } from "../hooks/useInviteContext";
 
 type Props = {
   notices: SubmissionNotice[];
-  gameHost: HTMLDivElement | null;
   onDismiss: (notice: SubmissionNotice) => void;
   paths: InviteOutletContext["paths"];
 };
 
 export default function InviteNotification({
   notices,
-  gameHost,
   paths,
   onDismiss
 }: Props) {
@@ -36,7 +33,7 @@ export default function InviteNotification({
   const footer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const bar = footer.current;
-    if (!bar || !notice || gameHost) return;
+    if (!bar || !notice) return;
     const main = document.getElementById("main-content");
     const viewport = window.visualViewport;
 
@@ -87,7 +84,7 @@ export default function InviteNotification({
       main?.removeEventListener("focusin", keepActionVisible);
       main?.style.removeProperty("--notice-clearance");
     };
-  }, [gameHost, notice, pathname]);
+  }, [notice, pathname]);
 
   if (!notice) return null;
   const { source, error } = notice;
@@ -139,13 +136,6 @@ export default function InviteNotification({
       </button>
     </div>
   );
-
-  if (gameHost) {
-    return createPortal(
-      <div className="@container mx-3 mb-3">{content}</div>,
-      gameHost
-    );
-  }
 
   return (
     <div

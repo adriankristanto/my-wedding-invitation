@@ -112,6 +112,8 @@ export const zhHant = {
     eyebrow: "RSVP",
     title: "出席回覆",
     confirmedTitle: "我們已收到您的回覆",
+    unsavedTitle: "變更尚未儲存",
+    savedResponse: "上次儲存的回覆：{{response}}",
     confirmedSubtitle: "計畫有變嗎？您可以在下方更新回覆。",
     question: "您會來參加我們的婚禮嗎？",
     yesOption: "會出席",

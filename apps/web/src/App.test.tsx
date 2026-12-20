@@ -681,6 +681,79 @@ describe("App", () => {
     ).toHaveAttribute("href", "/i/valid-token/details?lang=en#rsvp");
   });
 
+  it("distinguishes failed RSVP changes from the saved response through dismissal and navigation", async () => {
+    const user = userEvent.setup();
+    const saved = {
+      isAttending: true,
+      dietaryRestrictions: null,
+      updatedAt: "2026-12-15T00:00:00Z"
+    };
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice",
+      seatLimit: 1,
+      defaultLanguage: "en",
+      rsvp: saved,
+      wish: null,
+      character: null
+    });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+    const save = vi
+      .spyOn(apiClient, "upsertRsvp")
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValue({ ...saved, isAttending: false });
+    render(
+      <MemoryRouter initialEntries={["/i/guest/details"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const dietary = await screen.findByRole("textbox");
+    await user.type(dietary, "No nuts");
+    expect(
+      screen.getByRole("heading", { name: "Unsaved Changes" })
+    ).toBeVisible();
+    await user.clear(dietary);
+    expect(
+      screen.getByRole("heading", { name: "Your RSVP Is Confirmed" })
+    ).toBeVisible();
+
+    const update = () =>
+      user.click(screen.getByRole("button", { name: /update your rsvp/i }));
+    await user.click(screen.getByRole("button", { name: "No" }));
+    await update();
+    await user.click(
+      await screen.findByRole("button", { name: "Dismiss notification" })
+    );
+    expect(screen.getByText("Last saved RSVP: Attending")).toBeVisible();
+    await user.click(screen.getByRole("link", { name: /view wishes/i }));
+    await user.click(
+      await screen.findByRole("link", { name: /review & retry rsvp/i })
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Unsaved Changes" })
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "No" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByText("Last saved RSVP: Attending")).toBeVisible();
+    await update();
+    expect(await screen.findByText("Unable to attend")).toBeVisible();
+    expect(save).toHaveBeenCalledTimes(2);
+    await user.click(
+      screen.getByRole("link", { name: /change your rsvp here/i })
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Your RSVP Is Confirmed" })
+    ).toBeVisible();
+    expect(screen.queryByText("Unsaved Changes")).toBeNull();
+  });
+
   it("keeps failed wishes through dismissal, translates feedback and retries the edited message", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({

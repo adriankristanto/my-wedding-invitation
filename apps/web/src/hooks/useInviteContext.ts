@@ -18,7 +18,6 @@ export type InviteOutletContext = {
   token: string;
   paths: ReturnType<typeof createInvitePaths>;
   isIntroActive: boolean;
-  setGameNoticeHost: (host: HTMLDivElement | null) => void;
   updateGuest: (updater: (prev: GuestDto) => GuestDto) => void;
   rsvpSubmission: SubmissionState<UpsertRsvpRequest>;
   submitRsvp: (payload: UpsertRsvpRequest) => Promise<boolean>;

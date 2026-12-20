@@ -7,7 +7,13 @@ import {
   useRef,
   useState
 } from "react";
-import { Outlet, useLocation, useNavigate, useParams } from "react-router";
+import {
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useParams
+} from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
   GuestDto,
@@ -23,7 +29,7 @@ import {
   upsertWish
 } from "../api/client";
 import { applyExperienceReset } from "../experience";
-import { createInvitePaths } from "../invitePaths";
+import { createInvitePaths, storyPovFromQuery } from "../invitePaths";
 import { applyInitialLanguage, languageHint } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
@@ -273,9 +279,11 @@ const Invitation = ({ token }: { token: string }) => {
     [requestKey]
   );
 
-  const [gameNoticeHost, setGameNoticeHost] = useState<HTMLDivElement | null>(
-    null
-  );
+  // Keep failed submissions queued outside the game. The POV picker can
+  // show them again without obstructing the walking path or tutorial.
+  const inGame =
+    useMatch("/i/:token/play") &&
+    storyPovFromQuery(new URLSearchParams(search));
   const feedback = useSubmissionNotices();
   const rsvp = useSubmission(
     "rsvp",
@@ -330,7 +338,6 @@ const Invitation = ({ token }: { token: string }) => {
         token,
         paths,
         isIntroActive: isSplashActive,
-        setGameNoticeHost,
         updateGuest,
         rsvpSubmission: rsvp.state,
         submitRsvp: rsvp.submit,
@@ -361,12 +368,13 @@ const Invitation = ({ token }: { token: string }) => {
           </a>
           <div className="flex min-h-dvh flex-col">
             <NavigationBar homeTo={paths.home} />
-            <InviteNotification
-              paths={paths}
-              gameHost={gameNoticeHost}
-              notices={feedback.notices}
-              onDismiss={feedback.dismiss}
-            />
+            {!inGame && (
+              <InviteNotification
+                paths={paths}
+                notices={feedback.notices}
+                onDismiss={feedback.dismiss}
+              />
+            )}
             <main
               ref={mainRef}
               id="main-content"
