@@ -58,9 +58,23 @@
   .end-call-hint {
     animation: call-nudge 0.7s ease-in-out infinite alternate;
   }
-  .end-call[data-complete="true"] img {
-    --call-color: 255 84 76;
-    animation: call-glow 1.6s ease-in-out 1s infinite;
+  /* Keep the glow independent of the icon's rectangular image bounds. */
+  .end-call[data-complete="true"] {
+    isolation: isolate;
+  }
+  .end-call[data-complete="true"]::before {
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      circle closest-side,
+      rgb(255 84 76 / 70%) 60%,
+      rgb(255 84 76 / 0%) 100%
+    );
+    opacity: 0;
+    animation: end-call-glow 1.6s ease-in-out 1s infinite;
   }
   .ending-heart {
     animation: heartbeat 2s ease-in-out infinite;
@@ -75,17 +89,26 @@
 
 /* With reduced motion all messages are visible as soon as the call opens. */
 @media (prefers-reduced-motion: reduce) {
-  .end-call img {
+  .end-call {
     box-shadow: 0 0 0 3px #ffaca6;
   }
 }
 
 @keyframes call-nudge {
   from {
-    transform: translateY(-4px);
+    transform: translateX(-4px);
   }
   to {
-    transform: translateY(4px);
+    transform: translateX(4px);
+  }
+}
+@keyframes end-call-glow {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
   }
 }
 @keyframes message-in {
