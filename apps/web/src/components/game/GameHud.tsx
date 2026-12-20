@@ -2,6 +2,7 @@ import type { GuideState } from "../../game/guide";
 import type { StoryPov } from "../../game/types";
 import { wedding } from "../../wedding";
 import { useRef } from "react";
+import { useInviteContext } from "../../hooks/useInviteContext";
 import { DiscoveryFlight, StoryNotice } from "./DiscoveryFeedback";
 import type { Delivery, StoryAlert } from "./useDiscoveryFeedback";
 import { useUnread, type Discovery } from "../../stores/useMemories";
@@ -90,6 +91,7 @@ const GameHud = ({
 }: GameHudProps) => {
   const { t } = useTranslation();
 
+  const { setGameNoticeHost } = useInviteContext();
   const badge = useRef<HTMLSpanElement>(null);
   const unread = useUnread();
   const count = unread.filter(
@@ -184,15 +186,8 @@ const GameHud = ({
         </div>
       </div>
 
-      {/* Bottom HUD: Analog Joystick + Our Memories / RSVP pills + Interact button */}
-      <div
-        data-guide={step}
-        className="hud-controls relative flex items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]"
-      >
-        <div
-          aria-live="polite"
-          className="story-anchor absolute inset-x-4 bottom-full mb-3"
-        >
+      <div className="mt-auto flex min-h-0 flex-col justify-end">
+        <div aria-live="polite" className="story-anchor mx-4 mb-3 empty:hidden">
           {!paused && story && visibleNotes && visibleNotes.length > 0 && (
             <StoryNotice
               key={story.ids[0]}
@@ -202,6 +197,14 @@ const GameHud = ({
             />
           )}
         </div>
+        {/* Let the controls and story notice determine the available space. */}
+        <div ref={setGameNoticeHost} />
+      </div>
+      {/* Bottom HUD: Analog Joystick + Our Memories / RSVP pills + Interact button */}
+      <div
+        data-guide={step}
+        className="hud-controls flex shrink-0 items-end justify-between gap-1.5 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[390px]:gap-2.5 min-[390px]:px-3 min-[390px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]"
+      >
         {/* Analog Virtual Joystick (bottom-left) */}
         {/* Release pointer capture when a cutscene interrupts a drag. */}
         <VirtualJoystick key={String(paused)} onChange={onMoveVectorChange} />

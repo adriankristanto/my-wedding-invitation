@@ -273,6 +273,9 @@ const Invitation = ({ token }: { token: string }) => {
     [requestKey]
   );
 
+  const [gameNoticeHost, setGameNoticeHost] = useState<HTMLDivElement | null>(
+    null
+  );
   const feedback = useSubmissionNotices();
   const rsvp = useSubmission(
     "rsvp",
@@ -327,6 +330,7 @@ const Invitation = ({ token }: { token: string }) => {
         token,
         paths,
         isIntroActive: isSplashActive,
+        setGameNoticeHost,
         updateGuest,
         rsvpSubmission: rsvp.state,
         submitRsvp: rsvp.submit,
@@ -359,6 +363,7 @@ const Invitation = ({ token }: { token: string }) => {
             <NavigationBar homeTo={paths.home} />
             <InviteNotification
               paths={paths}
+              gameHost={gameNoticeHost}
               notices={feedback.notices}
               onDismiss={feedback.dismiss}
             />

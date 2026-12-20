@@ -57,6 +57,8 @@ async function mockInvitation(page, defaultLanguage, rsvp = guest.rsvp) {
           .join("\n")
       });
     }
+    // WebKit also routes Phaser's in-memory images through this handler.
+    if (url.protocol === "blob:") return route.continue();
     if (url.origin !== origin) return route.abort();
     const path = url.pathname;
     if (path.startsWith("/font/"))
@@ -168,6 +170,15 @@ for (const [locale, language] of [
               el.scrollHeight <= el.clientHeight
           )
         ).toBe(true);
+        // Measure the resting position after the entrance animation.
+        await expect
+          .poll(() =>
+            notification.evaluate((el) => el.getBoundingClientRect().bottom)
+          )
+          .toBeCloseTo(568 - 8, 0);
+        const noticeBox = await notification.boundingBox();
+        const submitBox = await submit.boundingBox();
+        expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(noticeBox.y);
         await notification.locator('button[type="button"]').tap();
         await expect(field).toHaveValue("OK");
         expect(await position()).toBeCloseTo(before, 0);
@@ -401,6 +412,116 @@ test.describe("narrow screens with enlarged text", () => {
       }
     });
   }
+});
+
+test("dismissing a notice keeps centred actions in place", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  await page.route("**/rsvps/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  for (const target of ["home", "play"]) {
+    await page.goto(origin + "/i/preview-token/details#rsvp");
+    await page.locator("#rsvp-form button[type=submit]").tap();
+    await expect(page.locator(".invite-notice")).toBeVisible();
+    await page.locator("header a").tap();
+    const homeAction = page.getByRole("link", { name: /play our story/i });
+    if (target === "play") await homeAction.tap();
+    const action =
+      target === "play"
+        ? page.getByRole("button", { name: /play this story/i })
+        : homeAction;
+    await expect(action).toBeVisible();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const before = await action.boundingBox();
+    await page.getByRole("button", { name: "Dismiss notification" }).tap();
+    await expect(page.locator(".invite-notice")).toHaveCount(0);
+    expect((await action.boundingBox()).y).toBeCloseTo(before.y, 0);
+  }
+});
+
+test("save errors stay above the keyboard and game controls", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  await page.route("**/wishes?*", (route) =>
+    route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+  );
+  await page.route("**/characters?*", (route) =>
+    route.fulfill({ json: { characters: [] } })
+  );
+  await page.route("**/rsvps/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  await page.goto(origin + "/i/preview-token/details#rsvp");
+  await page.locator("#rsvp-form button[type=submit]").tap();
+  const notice = page.locator(".invite-notice");
+  const bottom = () =>
+    notice.evaluate((el) => el.getBoundingClientRect().bottom);
+  await expect.poll(bottom).toBeCloseTo(836, 0);
+  await page.locator('main a[href$="/confirmed"]').tap();
+  const wish = page.locator("#wedding-wish-input");
+  await wish.tap();
+  await expect(wish).toBeFocused();
+  // Emulate a keyboard opening and the browser panning the visual viewport.
+  await page.evaluate(() => {
+    const viewport = globalThis.visualViewport;
+    Object.defineProperty(viewport, "height", {
+      configurable: true,
+      value: 440
+    });
+    viewport.dispatchEvent(new globalThis.Event("resize"));
+  });
+  await expect.poll(bottom).toBeCloseTo(432, 0);
+  await expect
+    .poll(() => wish.evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThanOrEqual((await notice.boundingBox()).y);
+  await page.evaluate(() => {
+    const viewport = globalThis.visualViewport;
+    Object.defineProperty(viewport, "offsetTop", {
+      configurable: true,
+      value: 50
+    });
+    viewport.dispatchEvent(new globalThis.Event("scroll"));
+  });
+  await expect.poll(bottom).toBeCloseTo(482, 0);
+  await page.evaluate(() => {
+    const viewport = globalThis.visualViewport;
+    delete viewport.height;
+    delete viewport.offsetTop;
+    viewport.dispatchEvent(new globalThis.Event("resize"));
+  });
+  await page.locator("header a").tap();
+  await expect(page.locator("[data-hero-image]")).toBeVisible();
+  await expect.poll(bottom).toBeCloseTo(836, 0);
+  await page.getByRole("link", { name: /play our story/i }).tap();
+  await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect.poll(bottom).toBeCloseTo(836, 0);
+  await page.getByRole("button", { name: /play this story/i }).tap();
+  const hud = page.locator(".hud-controls");
+  await expect(hud).toBeVisible({ timeout: 18000 });
+  for (const [width, height] of [
+    [390, 844],
+    [568, 320]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(async () =>
+        Math.round((await hud.boundingBox()).y - (await bottom()))
+      )
+      .toBe(12);
+    expect(
+      await page.evaluate(
+        () => globalThis.document.documentElement.scrollHeight
+      )
+    ).toBe(height);
+  }
+  await page.getByRole("button", { name: "Switch POV" }).tap();
+  await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect.poll(bottom).toBeCloseTo(312, 0);
+  await notice.getByRole("link", { name: "Review" }).tap();
+  await expect(notice.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 test("tap through the classroom and remember the tutorial choice across POVs", async ({

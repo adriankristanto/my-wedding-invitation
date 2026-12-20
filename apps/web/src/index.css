@@ -179,12 +179,10 @@
 
 /* On short screens the space above the joystick is the walking path. */
 @media (max-height: 600px) {
-  .hud-controls {
-    position: static;
-  }
   .story-anchor {
+    position: absolute;
+    inset-inline: 0;
     top: 2.25rem;
-    bottom: auto;
     margin-bottom: 0;
   }
   .story-notice {
@@ -234,10 +232,26 @@
   }
 }
 
+/* A footer must not shrink the centred home and POV pages when it appears. */
+.invite-footer ~ main {
+  min-height: calc(100dvh - 3.5rem);
+}
+
+/* Reserve scroll clearance even for keyboard navigation between fields. */
+main :is(a, button, textarea) {
+  scroll-margin-bottom: var(--notice-clearance, 0px);
+}
+
+.invite-footer {
+  position: sticky;
+  bottom: var(--keyboard-inset, 0px);
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+}
+
 @keyframes notice-enter {
   from {
     opacity: 0;
-    transform: translateY(var(--notice-offset, -6px));
+    transform: translateY(var(--notice-offset, 6px));
   }
 }
 @keyframes notice-exit {
@@ -247,6 +261,10 @@
 }
 @layer base {
   .invite-notice {
+    max-height: max(
+      54px,
+      calc(100dvh - 3.5rem - 16px - var(--keyboard-inset, 0px))
+    );
     animation: notice-enter 180ms ease-out;
   }
   .invite-notice[data-error="false"] {

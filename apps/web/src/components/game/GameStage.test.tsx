@@ -25,6 +25,7 @@ const makeInviteContext = (): InviteOutletContext => ({
   token: "valid-token",
   paths: createInvitePaths("valid-token"),
   isIntroActive: false,
+  setGameNoticeHost: vi.fn(),
   updateGuest: vi.fn(),
   rsvpSubmission: { status: "idle" },
   submitRsvp: vi.fn().mockResolvedValue(true),
