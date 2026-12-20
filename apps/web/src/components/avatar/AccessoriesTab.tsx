@@ -1,3 +1,4 @@
+import SubmitLabel from "../SubmitLabel";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ACCESSORIES, type AccessoryId } from "./avatarConfig";
@@ -41,7 +42,7 @@ const AccessoriesTab = ({
       <div
         role="group"
         aria-label={t("avatar.accessoriesHeading")}
-        className="mx-auto mt-4 mb-8 grid max-w-65 grid-cols-2 gap-3"
+        className="mx-auto mt-4 grid max-w-65 grid-cols-2 gap-3"
       >
         {ACCESSORIES.map((accessory) => (
           <OptionPillButton
@@ -55,22 +56,27 @@ const AccessoriesTab = ({
         ))}
       </div>
 
-      {errorNotice}
-      <button
-        type="button"
-        aria-busy={isSubmitting}
-        disabled={isSubmitting}
-        onClick={onSave}
-        className="w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-6 py-4 text-sm font-extrabold tracking-[0.12em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
+      <form
+        id="avatar-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!isSubmitting) onSave();
+        }}
       >
-        <span className="inline-block">
-          {isSubmitting
-            ? t("avatar.savingCta")
-            : hasSavedAvatar
-              ? t("avatar.saveCta")
-              : t("avatar.createCta")}
-        </span>
-      </button>
+        <div className="grid min-h-8 items-center text-center">
+          {errorNotice}
+        </div>
+        <button
+          type="submit"
+          aria-busy={isSubmitting}
+          disabled={isSubmitting}
+          className="relative w-full cursor-pointer rounded-2xl border-2 border-surface bg-surface px-6 py-4 text-sm font-extrabold tracking-[0.12em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <SubmitLabel pending={isSubmitting ? t("avatar.savingCta") : null}>
+            {hasSavedAvatar ? t("avatar.saveCta") : t("avatar.createCta")}
+          </SubmitLabel>
+        </button>
+      </form>
     </div>
   );
 };

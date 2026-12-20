@@ -1,6 +1,8 @@
+import SubmitLabel from "../SubmitLabel";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import FieldFeedback from "../FieldFeedback";
 import { ArrowRight } from "lucide-react";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
 import PillLink from "../PillLink";
@@ -56,12 +58,7 @@ const RsvpSection = () => {
       ? t("errors.textTooLarge")
       : null;
   const errorMessage =
-    limitError ??
-    (validationError
-      ? t(validationError)
-      : rsvpSubmission.status === "error"
-        ? t("rsvp.submitError")
-        : null);
+    limitError ?? (validationError ? t(validationError) : null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -130,6 +127,7 @@ const RsvpSection = () => {
       <WeddingLogo aria-hidden="true" className="mx-auto my-6 h-auto w-14" />
 
       <form
+        id="rsvp-form"
         onSubmit={(event) => void handleSubmit(event)}
         noValidate
         className="mx-auto mt-4 rounded-3xl border border-surface/25 bg-surface/8 px-5 py-7 text-left"
@@ -207,8 +205,10 @@ const RsvpSection = () => {
                 disabled={isSubmitting}
                 id="dietary-input"
                 rows={3}
-                aria-invalid={!!limitError}
-                aria-describedby="dietary-count"
+                aria-invalid={!!errorMessage}
+                aria-describedby={
+                  errorMessage ? "dietary-count dietary-error" : "dietary-count"
+                }
                 value={dietary}
                 onChange={(event) => {
                   setDraft({
@@ -219,14 +219,14 @@ const RsvpSection = () => {
                   clearRsvpError();
                 }}
                 placeholder={t("rsvp.dietaryPlaceholder")}
-                className="mt-2 w-full resize-none rounded-xl border border-surface/30 bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-2 w-full resize-none rounded-xl border border-surface/30 aria-invalid:border-rosegold bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <p
-                id="dietary-count"
-                className="mt-1 text-right text-xs text-surface/65 tabular-nums"
-              >
-                {measurement.count}/{dietaryLimit.characters}
-              </p>
+              <FieldFeedback
+                field="dietary"
+                count={measurement.count}
+                limit={dietaryLimit.characters}
+                error={errorMessage}
+              />
             </div>
           </div>
         )}
@@ -237,7 +237,7 @@ const RsvpSection = () => {
           </p>
         )}
 
-        {errorMessage && (
+        {isAttending !== true && errorMessage && (
           <p
             role="alert"
             className="mt-5 rounded-xl border border-rosegold/60 bg-rosegold/15 px-4 py-2.5 text-center text-xs font-medium text-rosegold"
@@ -251,15 +251,11 @@ const RsvpSection = () => {
             type="submit"
             aria-busy={isSubmitting}
             disabled={isSubmitting || !measurement.valid}
-            className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+            className="relative mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
-            <span className="inline-block">
-              {isSubmitting
-                ? t("rsvp.submitting")
-                : hasRsvp
-                  ? t("rsvp.updateSubmit")
-                  : t("rsvp.submit")}
-            </span>
+            <SubmitLabel pending={isSubmitting ? t("rsvp.submitting") : null}>
+              {hasRsvp ? t("rsvp.updateSubmit") : t("rsvp.submit")}
+            </SubmitLabel>
           </button>
         )}
       </form>

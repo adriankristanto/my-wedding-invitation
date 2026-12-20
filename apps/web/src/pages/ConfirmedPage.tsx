@@ -74,7 +74,7 @@ const ConfirmedPage = () => {
   }, [hash, wishesSettled]);
 
   return (
-    <div className="mx-auto w-full max-w-md bg-ink">
+    <div className="mx-auto w-full max-w-md bg-ink wrap-anywhere">
       <RsvpSummarySection />
       <WeddingWishesSection onInitialFeedSettle={handleInitialFeedSettle} />
       <JoinGameSection />

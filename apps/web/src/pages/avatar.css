@@ -50,7 +50,8 @@
 }
 
 /* Keep long translated actions reachable with enlarged text. */
-.avatar-options [role="tabpanel"] > button {
+.avatar-options [role="tabpanel"] > button,
+.avatar-options #avatar-form > button {
   padding: 14px 12px;
   letter-spacing: normal;
 }

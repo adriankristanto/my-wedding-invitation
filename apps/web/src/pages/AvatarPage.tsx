@@ -82,11 +82,7 @@ const AvatarPage = () => {
       ? parseAvatarConfig(submittedPayload.customisations)
       : parseAvatarConfig(guest.character?.customisations);
 
-  const errorMessage = validationError
-    ? t(validationError)
-    : characterSubmission.status === "error"
-      ? t("avatar.submitError")
-      : null;
+  const errorMessage = validationError ? t(validationError) : null;
 
   useEffect(() => {
     if (errorMessage) errorRef.current?.scrollIntoView?.({ block: "start" });
@@ -179,7 +175,7 @@ const AvatarPage = () => {
     <p
       ref={errorRef}
       role="alert"
-      className="mb-[12px] rounded-xl border border-rosegold/60 bg-rosegold/15 px-[12px] py-[8px] text-xs font-medium text-rosegold"
+      className="text-xs font-medium text-rosegold"
     >
       {errorMessage}
     </p>
@@ -255,9 +251,6 @@ const AvatarPage = () => {
 
         {/* Lower Dark Controls */}
         <div className="avatar-options min-w-0 px-[min(6vw,24px)] pt-6 pb-[min(4svh,32px)] text-center text-surface wrap-anywhere">
-          {/* A pending save can fail after switching tabs or reopening the editor. */}
-          {activeTab !== "accessories" && errorNotice}
-
           <SkinHairTab
             hidden={activeTab !== "skin-hair"}
             skinTone={config.skinTone}
@@ -300,7 +293,7 @@ const AvatarPage = () => {
 
           <AccessoriesTab
             hidden={activeTab !== "accessories"}
-            errorNotice={activeTab === "accessories" && errorNotice}
+            errorNotice={errorNotice}
             selectedAccessories={config.accessories}
             hasSavedAvatar={hasSavedAvatar}
             isSubmitting={isSubmitting}

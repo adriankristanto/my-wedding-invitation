@@ -39,9 +39,19 @@ export const zhHant = {
     failed: "無法在這個瀏覽器重設遊戲。請再試一次，或保留目前的進度繼續。",
     continue: "暫不重新整理，繼續使用"
   },
+  notifications: {
+    dismiss: "關閉通知",
+    review: "查看",
+    rsvpSaved: "您的回覆已儲存。",
+    wishSaved: "謝謝您！您的祝福已儲存。",
+    avatarSaved: "您的角色已儲存。",
+    rsvpError: "無法儲存您的回覆。",
+    wishError: "無法儲存您的祝福。",
+    avatarError: "無法儲存您的角色。"
+  },
   errors: {
-    textTooLong: "請將內容縮短至 {{count}} 個字以內。",
-    textTooLarge: "文字資料量過大，請縮短內容。",
+    textTooLong: "最多 {{count}} 個字。",
+    textTooLarge: "請縮短內容。",
     missingTokenTitle: "請開啟您的專屬邀請函",
     missingTokenBody: "請使用我們傳給您的專屬連結，查看婚禮邀請函。",
     notFoundTitle: "找不到這份邀請函",
@@ -118,18 +128,14 @@ export const zhHant = {
     submitting: "傳送中…",
     viewConfirmedLink: "查看祝福與角色",
     selectRequired: "請先選擇是否出席。",
-    validationError: "請確認填寫的內容後再試一次。",
-    submitError: "無法儲存您的回覆，請再試一次。"
+    validationError: "請確認填寫的內容後再試一次。"
   },
   confirmed: {
     pagination: "賓客祝福分頁",
     eyebrow: "RSVP",
     title: "謝謝您的回覆",
-    updatingTitle: "正在更新您的回覆",
-    errorTitle: "變更尚未儲存",
     unconfirmedTitle: "期待您的回覆",
     rsvpPendingNotice: "正在儲存變更…",
-    rsvpErrorNotice: "變更尚未儲存，請確認後再試一次。",
     retryRsvpCta: "確認並重新送出",
     responsePrefix: "您的回覆：",
     attendingYes: "會出席",
@@ -149,9 +155,7 @@ export const zhHant = {
     wishSubmit: "送出祝福",
     wishUpdate: "更新祝福",
     wishSubmitting: "傳送中…",
-    wishSaved: "謝謝您！我們已收到您的祝福。",
-    wishValidationError: "請寫下您的祝福，最多 1,000 個字。",
-    wishSubmitError: "無法儲存您的祝福，請再試一次。",
+    wishValidationError: "請寫下您的祝福。",
     guestsHeading: "親友的祝福",
     wishesLoading: "正在載入祝福…",
     wishesEmpty: "來當第一個送上祝福的人吧！",
@@ -168,7 +172,6 @@ export const zhHant = {
     editAvatarCta: "編輯我的角色",
     retryAvatarCta: "確認並重新儲存",
     avatarPendingNotice: "正在儲存角色…",
-    avatarErrorNotice: "無法儲存您的角色，請確認後再試一次。",
     playGameCta: "直接進入遊戲",
     yourAvatarBadge: "您",
     avatarShelfLabel: "一排走過畫面的賓客角色"
@@ -237,8 +240,7 @@ export const zhHant = {
     createCta: "建立我的角色",
     saveCta: "儲存我的角色",
     savingCta: "儲存中…",
-    validationError: "請確認角色設定後再試一次。",
-    submitError: "無法儲存您的角色，請再試一次。"
+    validationError: "請確認角色設定後再試一次。"
   },
   game: {
     guide: {

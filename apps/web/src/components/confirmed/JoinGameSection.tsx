@@ -41,7 +41,7 @@ const JoinGameSection = () => {
       aria-labelledby="join-game-heading"
       className="scroll-mt-14 bg-ink py-14 text-center text-surface focus:outline-none"
     >
-      <div className="px-8">
+      <div className="px-[min(2rem,8vw)]">
         <p className="text-xs font-medium tracking-[0.28em] text-surface/85 uppercase">
           {t("confirmed.avatarEyebrow")}
         </p>
@@ -94,35 +94,21 @@ const JoinGameSection = () => {
         </div>
       </div>
 
-      <div className="px-8">
+      <div className="px-[min(2rem,8vw)]">
         <p className="mx-auto mt-7 max-w-xs font-accent text-base leading-relaxed text-surface/90 italic">
           {t(hasAvatar ? "confirmed.savedAvatarBody" : "confirmed.avatarBody")}
         </p>
-
-        {isSavingAvatar && (
-          <p
-            role="status"
-            className="mx-auto mt-5 max-w-xs rounded-xl border border-surface/25 bg-surface/10 px-4 py-2.5 text-xs font-medium text-surface/90"
-          >
-            {t("confirmed.avatarPendingNotice")}
-          </p>
-        )}
-
-        {hasAvatarError && (
-          <p
-            role="alert"
-            className="mx-auto mt-5 max-w-xs rounded-xl border border-rosegold/60 bg-rosegold/15 px-4 py-2.5 text-xs font-medium text-rosegold"
-          >
-            {t("confirmed.avatarErrorNotice")}
-          </p>
-        )}
 
         <div className="mx-auto mt-8 flex max-w-xs flex-col gap-3.5">
           <Link
             to={paths.avatar}
             className="block w-full rounded-2xl border-2 border-surface bg-surface px-6 py-4 text-center text-sm font-extrabold tracking-[0.15em] text-ink uppercase transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
           >
-            <span className="inline-block">{avatarCtaLabel}</span>
+            <span className="inline-block">
+              {isSavingAvatar
+                ? t("confirmed.avatarPendingNotice")
+                : avatarCtaLabel}
+            </span>
           </Link>
 
           <Link

@@ -233,3 +233,32 @@
     padding: 0.25rem 0.5rem;
   }
 }
+
+@keyframes notice-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--notice-offset, -6px));
+  }
+}
+@keyframes notice-exit {
+  to {
+    opacity: 0;
+  }
+}
+@layer base {
+  .invite-notice {
+    animation: notice-enter 180ms ease-out;
+  }
+  .invite-notice[data-error="false"] {
+    animation:
+      notice-enter 180ms ease-out,
+      notice-exit 160ms 3840ms ease-in forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Keep a short fade without moving the notification. */
+    .invite-notice {
+      --notice-offset: 0px;
+      animation-duration: 120ms, 160ms !important;
+    }
+  }
+}

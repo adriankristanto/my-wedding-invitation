@@ -103,6 +103,76 @@ for (const [locale, language] of [
 ]) {
   test.describe(language, () => {
     test.use({ locale });
+
+    test("validation and failed saves leave submit buttons in place", async ({
+      page
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await mockInvitation(page, language);
+      await page.route("**/wishes?*", (route) =>
+        route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+      );
+      for (const [path, limit] of [
+        ["details", 500],
+        ["confirmed", 1000]
+      ]) {
+        await page.goto(origin + "/i/preview-token/" + path);
+        const field = page.getByRole("textbox");
+        const submit = page.locator('form button[type="submit"]');
+        await field.waitFor();
+        await page.evaluate(() => globalThis.document.fonts.ready);
+        const position = () =>
+          submit.evaluate(
+            (el) => el.getBoundingClientRect().top + globalThis.scrollY
+          );
+        for (const scale of [100, 200]) {
+          await page.addStyleTag({ content: "html{font-size:" + scale + "%}" });
+          const initial = await position();
+          await field.fill("X".repeat(limit + 1));
+          await expect(field).toHaveAttribute("aria-invalid", "true");
+          expect(await position()).toBeCloseTo(initial, 0);
+          await field.fill("OK");
+          expect(await position()).toBeCloseTo(initial, 0);
+        }
+        let finishSave;
+        const pending = new Promise((resolve) => {
+          finishSave = resolve;
+        });
+        await page.route(
+          "**/mine",
+          async (route) => {
+            await pending;
+            await route.fulfill({
+              status: 500,
+              json: { error: "Save failed" }
+            });
+          },
+          { times: 1 }
+        );
+        const before = await position();
+        const height = await submit.evaluate((el) => el.offsetHeight);
+        await submit.tap();
+        try {
+          await expect(submit).toHaveAttribute("aria-busy", "true");
+          expect(await submit.evaluate((el) => el.offsetHeight)).toBe(height);
+        } finally {
+          finishSave();
+        }
+        await expect(page.getByRole("alert")).toBeVisible();
+        expect(await position()).toBeCloseTo(before, 0);
+        const notification = page.locator(".invite-notice");
+        expect(
+          await notification.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight
+          )
+        ).toBe(true);
+        await notification.locator('button[type="button"]').tap();
+        await expect(field).toHaveValue("OK");
+        expect(await position()).toBeCloseTo(before, 0);
+      }
+    });
     for (const width of [320, 390]) {
       test(`invitation at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 740 });
@@ -266,7 +336,11 @@ for (const [width, height, scale] of [
         })
       )
       .toBe(true);
-    await save.tap();
+    if (width === 320 && scale === 100) {
+      await page.getByRole("button", { name: "Try again" }).tap();
+    } else {
+      await save.tap();
+    }
     await expect(page).toHaveURL(origin + "/i/preview-token/confirmed#avatar");
     expect(attempts).toHaveLength(2);
     expect(attempts[1]).toEqual(attempts[0]);
