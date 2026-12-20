@@ -20,7 +20,7 @@ const SwatchButton = ({
       aria-label={label}
       aria-pressed={selected}
       onClick={onClick}
-      className="tap-area press-option group size-10 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
+      className="tap-area press-option group size-[40px] cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
     >
       <span
         style={{ backgroundColor: hex }}

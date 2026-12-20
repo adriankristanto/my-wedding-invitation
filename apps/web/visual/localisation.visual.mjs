@@ -172,6 +172,60 @@ test("the kiss bounces only before discovery and when motion is allowed", async 
   await expect(image).toHaveCSS("animation-name", "none");
 });
 
+for (const [width, height, scale, motion] of [
+  [390, 740, 100, "no-preference"],
+  [320, 568, 200, "reduce"],
+  [568, 320, 100, "reduce"]
+]) {
+  test(`avatar stays visible while editing at ${width}×${height}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: motion });
+    await mockInvitation(page, "id");
+    await page.goto(origin + "/i/preview-token/avatar");
+    await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    const preview = page.locator("main svg[role=img]");
+    const tabs = page.getByRole("tab");
+    await expect(preview).toBeVisible();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const initial = await preview.boundingBox();
+    for (let i = 0; i < 3; i++) {
+      if (i) await tabs.nth(i).tap();
+      await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
+      await page.evaluate(() =>
+        globalThis.scrollTo({
+          top: globalThis.document.body.scrollHeight,
+          behavior: "instant"
+        })
+      );
+      await expect(preview).toBeInViewport({ ratio: 1 });
+      const action = page.getByRole("tabpanel").getByRole("button").last();
+      // Check the action is actually tappable, even under a sticky preview.
+      await expect
+        .poll(() =>
+          action.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            return el.contains(
+              globalThis.document.elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2
+              )
+            );
+          })
+        )
+        .toBe(true);
+      if (!i) {
+        const heightAfterScroll = () =>
+          preview.evaluate((el) => el.getBoundingClientRect().height);
+        if (motion === "reduce")
+          expect(await heightAfterScroll()).toBe(initial.height);
+        else await expect.poll(heightAfterScroll).toBeLessThan(initial.height);
+      }
+    }
+  });
+}
+
 test.describe("narrow screens with enlarged text", () => {
   test.use({ locale: "id-ID", viewport: { width: 320, height: 568 } });
   for (const scale of [150, 200]) {

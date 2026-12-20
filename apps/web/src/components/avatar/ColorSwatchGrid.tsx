@@ -20,7 +20,7 @@ const ColorSwatchGrid = ({
     <div
       role="group"
       aria-label={groupLabel}
-      className="mx-auto mt-4 grid max-w-[224px] grid-cols-4 justify-items-center gap-3.5"
+      className="mx-auto mt-4 grid max-w-[224px] grid-cols-4 justify-items-center gap-[14px]"
     >
       {PALETTE_COLORS.map((color) => (
         <SwatchButton

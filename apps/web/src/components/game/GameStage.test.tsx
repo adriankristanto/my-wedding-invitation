@@ -254,6 +254,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     unsubscribe();
     expect(second?.guestNpcs).toEqual(config?.guestNpcs);
     act(() => second?.callbacks.onInteract?.({ kind: "npc", index: 0 }));
+    expect(screen.getByText("Wedding guest")).toBeVisible();
     expect(screen.getByRole("dialog", { name: "Guest One" })).toHaveTextContent(
       "Congratulations!"
     );
@@ -483,7 +484,7 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(screen.getByText(/car park of the hotel/)).toBeVisible();
   });
 
-  it("uses a greeting only in dialogue when an avatar has no wish", async () => {
+  it("identifies guests without inventing a wish when there is none", async () => {
     const guest = {
       name: "Guest One",
       customisations: { skinTone: "peach" },
@@ -498,7 +499,9 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     act(() =>
       mount.mock.calls[0]?.[1].callbacks.onInteract?.({ kind: "npc", index: 0 })
     );
-    expect(screen.getByText("Congratulations!")).toBeVisible();
+    expect(screen.getByText("Wedding guest")).toBeVisible();
+    expect(screen.getByText("This guest joined our story.")).toBeVisible();
+    expect(screen.queryByText("Congratulations!")).toBeNull();
     fireEvent.click(screen.getByText(/click to continue/i));
     fireEvent.click(screen.getByRole("button", { name: "Our Memories" }));
     fireEvent.click(screen.getByText("Wishes"));

@@ -12,6 +12,7 @@ import {
   type AccessoryId,
   type AvatarConfig
 } from "../components/avatar/avatarConfig";
+import "./avatar.css";
 import AvatarRenderer from "../components/avatar/AvatarRenderer";
 import SkinHairTab from "../components/avatar/SkinHairTab";
 import OutfitTab from "../components/avatar/OutfitTab";
@@ -50,6 +51,23 @@ const AvatarPage = () => {
     return () => {
       isMountedRef.current = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+
+    // Keep the controls in document flow as the preview shrinks under the navbar.
+    let lastShrink = -1;
+    const updatePreview = () => {
+      const shrink = Math.min(64, Math.max(0, window.scrollY - 12));
+      if (shrink === lastShrink) return;
+      lastShrink = shrink;
+      card.style.setProperty("--preview-shrink", shrink + "px");
+    };
+    updatePreview();
+    window.addEventListener("scroll", updatePreview, { passive: true });
+    return () => window.removeEventListener("scroll", updatePreview);
   }, []);
 
   const isSubmitting = characterSubmission.status === "submitting";
@@ -117,8 +135,7 @@ const AvatarPage = () => {
       event.preventDefault();
       const nextTab = TABS[nextIndex];
       if (nextTab) {
-        setActiveTab(nextTab);
-        tabRefs.current[nextTab]?.focus();
+        advanceToTab(nextTab);
       }
     }
   };
@@ -154,23 +171,21 @@ const AvatarPage = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col bg-ink px-4 pt-6 pb-12">
+    <div className="avatar-editor mx-auto flex w-full max-w-md flex-1 flex-col bg-ink px-[16px] pt-[24px] pb-[12px] tall:pb-8">
       <div
         ref={cardRef}
         // scroll-mt-20 to clear both the h-14 navbar and the floating close button
-        className="relative w-full scroll-mt-20 rounded-3xl bg-[#353548] shadow-2xl"
+        className="avatar-card relative w-full scroll-mt-20 rounded-3xl bg-[#353548] shadow-2xl"
       >
-        {/* Floating Close Button */}
-        <Link
-          to={confirmedTo}
-          aria-label={t("avatar.closeLabel")}
-          className="press-icon absolute -top-3 -right-3 z-10 flex size-11 items-center justify-center rounded-full border-2 border-ink/15 bg-surface text-muted shadow-md transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
-        >
-          <X aria-hidden="true" className="size-5 stroke-[2.5]" />
-        </Link>
+        <div className="avatar-preview">
+          <Link
+            to={confirmedTo}
+            aria-label={t("avatar.closeLabel")}
+            className="press-icon absolute -top-[12px] -right-[12px] z-10 flex size-[44px] items-center justify-center rounded-full border-2 border-ink/15 bg-surface text-muted shadow-md transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+          >
+            <X aria-hidden="true" className="size-[20px] stroke-[2.5]" />
+          </Link>
 
-        {/* Upper Light Stage: Tabs + Upper Half of Live Avatar */}
-        <div className="rounded-t-3xl bg-[#f4f3f2] px-3 pt-10 pb-20 min-[390px]:pt-6 sm:px-4">
           <h1 className="sr-only">
             {hasSavedAvatar ? t("avatar.editTitle") : t("avatar.createTitle")}
           </h1>
@@ -178,7 +193,7 @@ const AvatarPage = () => {
           <div
             role="tablist"
             aria-label={t("avatar.tabsLabel")}
-            className="flex items-center justify-center gap-1.5 sm:gap-2"
+            className="flex flex-wrap items-center justify-center gap-x-[6px] gap-y-[10px]"
           >
             {TABS.map((tab, index) => {
               const isSelected = activeTab === tab;
@@ -194,9 +209,9 @@ const AvatarPage = () => {
                   aria-selected={isSelected}
                   aria-controls={`avatar-panel-${tab}`}
                   tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => advanceToTab(tab)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`tap-area press-option shrink-0 cursor-pointer rounded-full border-2 border-[#353548] px-3 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353548] sm:px-3.5 sm:text-xs ${
+                  className={`tap-area press-option min-w-0 cursor-pointer rounded-full border-2 border-[#353548] px-[8px] py-[6px] text-[clamp(11px,0.75rem,16px)] font-extrabold wrap-anywhere transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353548] ${
                     isSelected
                       ? "bg-[#353548] text-surface"
                       : "bg-transparent text-[#353548] hover:bg-[#353548]/10"
@@ -207,29 +222,24 @@ const AvatarPage = () => {
               );
             })}
           </div>
-        </div>
-
-        {/* Live Avatar Straddling Light Stage & Dark Controls */}
-        <div className="relative -mt-18 flex flex-col items-center px-6">
           <AvatarRenderer
             config={config}
             label={t("avatar.previewLabel")}
-            className="h-44 w-auto drop-shadow-sm"
+            className="mx-auto mt-[8px] w-auto drop-shadow-sm"
           />
-
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={handleRandomize}
-            className="tap-area mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-surface/25 bg-ink/35 px-3 py-1 text-[11px] font-bold tracking-wide text-surface/90 transition-colors hover:border-surface/50 hover:bg-ink/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Shuffle aria-hidden="true" className="size-3" />
-            <span>{t("avatar.randomize")}</span>
-          </button>
         </div>
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={handleRandomize}
+          className="avatar-randomize tap-area mx-auto flex cursor-pointer items-center gap-1.5 rounded-full border border-surface/25 bg-ink/35 px-3 py-1 text-[11px] font-bold tracking-wide text-surface/90 transition-colors hover:border-surface/50 hover:bg-ink/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Shuffle aria-hidden="true" className="size-3" />
+          <span>{t("avatar.randomize")}</span>
+        </button>
 
         {/* Lower Dark Controls */}
-        <div className="px-6 pt-6 pb-8 text-center text-surface">
+        <div className="avatar-options min-w-0 px-[min(6vw,24px)] pt-6 pb-[min(4svh,32px)] text-center text-surface wrap-anywhere">
           {errorMessage && (
             <p
               role="alert"

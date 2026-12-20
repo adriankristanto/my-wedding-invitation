@@ -84,12 +84,14 @@ export function QuitDialog(props: ExitProps) {
 }
 
 function Dialogue({
+  eyebrow,
   name,
   message,
   progress,
   children,
   onNext
 }: {
+  eyebrow?: string;
   name: string;
   message: ReactNode;
   progress?: string;
@@ -105,9 +107,16 @@ function Dialogue({
     >
       {children}
       <span className="flex min-w-0 flex-col gap-2 wrap-anywhere">
-        <strong className="bg-white pt-5 text-base leading-snug font-extrabold uppercase">
-          {name}
-        </strong>
+        <span className="bg-white pt-5">
+          {eyebrow && (
+            <span className="block text-xs font-semibold text-muted">
+              {eyebrow}
+            </span>
+          )}
+          <strong className="block text-base leading-snug font-extrabold uppercase">
+            {name}
+          </strong>
+        </span>
         <span className="relative text-sm leading-relaxed font-medium whitespace-pre-line text-ink">
           {message}
         </span>
@@ -126,7 +135,7 @@ export function GuestDialog({
 }: CloseProps & { guest: PublicCharacterDto }) {
   const probe = useRef<HTMLSpanElement>(null);
   const { t } = useTranslation();
-  const wish = guest.wishMessage?.trim() || t("game.fallbackWish");
+  const wish = guest.wishMessage?.trim() || t("game.guestJoined");
   const [pages, setPages] = useState([wish]);
   // Track a position in the wish so rotating the phone doesn't skip text.
   const [offset, setOffset] = useState(0);
@@ -164,6 +173,7 @@ export function GuestDialog({
     <StoryDialog label={guest.name} onClose={onClose}>
       <div className="mt-auto mb-[8%] pt-6">
         <Dialogue
+          eyebrow={t("game.guestLabel")}
           name={guest.name}
           message={
             <>

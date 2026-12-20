@@ -96,7 +96,7 @@ const JoinGameSection = () => {
 
       <div className="px-8">
         <p className="mx-auto mt-7 max-w-xs font-accent text-base leading-relaxed text-surface/90 italic">
-          {t("confirmed.avatarBody")}
+          {t(hasAvatar ? "confirmed.savedAvatarBody" : "confirmed.avatarBody")}
         </p>
 
         {isSavingAvatar && (
