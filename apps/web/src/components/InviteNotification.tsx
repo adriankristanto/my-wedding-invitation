@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import type { SubmissionNotice } from "../hooks/useSubmission";
 import type { InviteOutletContext } from "../hooks/useInviteContext";
+import { useRepeatedTapGuard } from "../hooks/useRepeatedTapGuard";
 
 type Props = {
   notices: SubmissionNotice[];
@@ -18,6 +19,7 @@ export default function InviteNotification({
 }: Props) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { rememberTap, guardRepeatedTap } = useRepeatedTapGuard();
   const destinations = {
     rsvp: paths.details + "#rsvp",
     wish: paths.confirmed + "#wishes",
@@ -169,11 +171,20 @@ export default function InviteNotification({
       </p>
       {error &&
         (onFormPage(notice) ? (
-          <button type="submit" form={source + "-form"} className={actionClass}>
+          <button
+            type="submit"
+            form={source + "-form"}
+            className={actionClass}
+            onClick={guardRepeatedTap}
+          >
             {t("errors.retry")}
           </button>
         ) : (
-          <Link className={actionClass} to={destinations[source]}>
+          <Link
+            className={actionClass}
+            to={destinations[source]}
+            onClick={rememberTap}
+          >
             {t("notifications.review")}
           </Link>
         ))}

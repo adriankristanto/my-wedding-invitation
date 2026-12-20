@@ -14,6 +14,7 @@ import { ArrowRight } from "lucide-react";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
 import PillLink from "../PillLink";
 import { useInviteContext } from "../../hooks/useInviteContext";
+import { useRepeatedTapGuard } from "../../hooks/useRepeatedTapGuard";
 import {
   upsertRsvpRequestSchema,
   type UpsertRsvpRequest
@@ -60,9 +61,8 @@ const RsvpSection = () => {
   >(null);
   const isMountedRef = useRef(true);
   const submitRef = useRef<HTMLButtonElement>(null);
-  const lastChoice = useRef<{ x: number; y: number; time: number } | null>(
-    null
-  );
+  const { rememberTap, guardRepeatedTap } = useRepeatedTapGuard();
+  const keyboardChoice = useRef<HTMLButtonElement | null>(null);
   const [selections, setSelections] = useState(0);
 
   const response =
@@ -94,28 +94,15 @@ const RsvpSection = () => {
     };
   }, []);
 
-  function selectAttendance(attending: boolean, event: MouseEvent) {
-    lastChoice.current =
-      event.clientX || event.clientY
-        ? { x: event.clientX, y: event.clientY, time: performance.now() }
-        : null;
+  function selectAttendance(
+    attending: boolean,
+    event: MouseEvent<HTMLButtonElement>
+  ) {
+    rememberTap(event);
+    keyboardChoice.current = event.detail === 0 ? event.currentTarget : null;
     editRsvp({ isAttending: attending, dietaryRestrictions: dietary });
     setValidationError(null);
     setSelections((count) => count + 1);
-  }
-
-  function guardRepeatedTap(event: MouseEvent) {
-    // Scrolling can put Submit under the same fingertip. Leave deliberate
-    // taps elsewhere and keyboard/assistive activation immediately available.
-    const choice = lastChoice.current;
-    if (
-      choice &&
-      event.detail > 0 &&
-      performance.now() - choice.time < 500 &&
-      Math.hypot(event.clientX - choice.x, event.clientY - choice.y) <= 32
-    ) {
-      event.preventDefault();
-    }
   }
 
   // Run after the new fields render, only on an explicit choice (even a
@@ -132,10 +119,16 @@ const RsvpSection = () => {
     // Go to the page end when the form fits there. Otherwise keep its top
     // below the navbar, giving the bottom priority on very short screens.
     const end = document.documentElement.scrollHeight - window.innerHeight;
-    const offset = Math.max(
+    let offset = Math.max(
       form.top - header - 12,
       form.bottom + footer + 8 - window.innerHeight
     );
+    // When the form is taller than the viewport, keep the focused choice
+    // and its focus ring below the sticky navbar for keyboard navigation.
+    if (keyboardChoice.current) {
+      const choice = keyboardChoice.current.getBoundingClientRect();
+      offset = Math.min(offset, choice.top - header - 8);
+    }
     window.scrollTo({
       top: Math.max(0, Math.min(end, window.scrollY + offset)),
       behavior: reduced ? "instant" : "smooth"

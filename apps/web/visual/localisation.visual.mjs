@@ -193,6 +193,42 @@ for (const [width, height, motion, language, updating] of [
   );
 }
 
+for (const [width, height] of [
+  [568, 320],
+  [320, 568]
+]) {
+  test(`keyboard RSVP choices stay below the navbar at ${width}×${height}`, async ({
+    page,
+    browserName
+  }) => {
+    await page.setViewportSize({ width, height });
+    await mockInvitation(page, "en", null);
+    await page.goto(origin + "/i/preview-token/details");
+    const choices = page.locator("#rsvp-form fieldset button");
+    const yes = choices.first();
+    const no = choices.last();
+    await yes.focus();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await yes.press("Space");
+    await expect(yes).toHaveAttribute("aria-pressed", "true");
+    const expectVisibleFocus = async (button) => {
+      await expect(button).toBeFocused();
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const header = await page.locator("header").boundingBox();
+      expect((await button.boundingBox()).y).toBeGreaterThan(
+        header.y + header.height
+      );
+    };
+    await expectVisibleFocus(yes);
+    // WebKit on macOS needs Option+Tab to include buttons in the tab order.
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+    await expectVisibleFocus(no);
+    await page.keyboard.press("Enter");
+    await expect(no).toHaveAttribute("aria-pressed", "true");
+    await expectVisibleFocus(no);
+  });
+}
+
 for (const [choice, motion] of [
   [0, "reduce"],
   [1, "no-preference"]
@@ -585,6 +621,53 @@ test.describe("narrow screens with enlarged text", () => {
     });
   }
 });
+
+for (const source of ["wish", "rsvp"]) {
+  test(`double-tapping Review cannot resubmit a failed ${source}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockInvitation(page, "en");
+    await page.route("**/wishes?*", (route) =>
+      route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+    );
+    const attempts = [];
+    const endpoint = source === "wish" ? "**/wishes/mine" : "**/rsvps/mine";
+    await page.route(endpoint, (route) => {
+      attempts.push(route.request().postDataJSON());
+      return route.fulfill({ status: 500, json: { error: "Save failed" } });
+    });
+    const path = source === "wish" ? "confirmed" : "details#rsvp";
+    await page.goto(origin + "/i/preview-token/" + path);
+    if (source === "wish") {
+      await page.locator("#wedding-wish-input").fill("Best wishes!");
+    } else {
+      await page.locator("#rsvp-form fieldset button").last().tap();
+    }
+    await page.locator(`#${source}-form button[type=submit]`).tap();
+    await expect(page.locator(".invite-notice")).toBeVisible();
+    await page.locator("header a").tap();
+    const review = page.getByRole("link", { name: "Review", exact: true });
+    const box = await review.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(x, y);
+    const retry = page.getByRole("button", { name: "Try again" });
+    await page.waitForFunction(
+      ([x, y]) =>
+        globalThis.document
+          .elementFromPoint(x, y)
+          ?.closest('.invite-notice button[type="submit"]'),
+      [x, y]
+    );
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(550);
+    expect(attempts).toHaveLength(1);
+    await retry.tap();
+    await expect.poll(() => attempts.length).toBe(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+  });
+}
 
 test("Review opens a failed wish immediately and the feed never steals focus", async ({
   page
