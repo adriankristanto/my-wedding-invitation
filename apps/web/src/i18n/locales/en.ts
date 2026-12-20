@@ -171,9 +171,9 @@ export const en = {
     avatarEyebrow: "Your avatar",
     avatarTitle: "Join Us in The Game",
     avatarBody:
-      "Create your avatar to join our story! Other guests can tap it to read your wish.",
+      "Create your avatar to join our story! Guests can tap it to see your name and any wish you’ve shared.",
     savedAvatarBody:
-      "Other guests can tap your avatar in the game to read your wish.",
+      "Other guests can tap your avatar in the game to see your name and any wish you’ve shared.",
     createAvatarCta: "Create my avatar",
     editAvatarCta: "Edit my avatar",
     retryAvatarCta: "Review & retry avatar",
@@ -250,7 +250,7 @@ export const en = {
     saveCta: "Save my avatar",
     savingCta: "Saving...",
     validationError: "Please check your avatar choices and try again.",
-    submitError: "We couldn't save your avatar right now. Please try again."
+    submitError: "We couldn't save your avatar. Please try again."
   },
   game: {
     guide: {
@@ -262,7 +262,7 @@ export const en = {
       thread: "Follow the red thread to find {{name}}.",
       camera: "Tap the camera to collect a memory.",
       collectible: "Tap the glowing item to collect a memory.",
-      npc: "These are our wedding guests! Tap one to read their wish.",
+      npc: "Meet our wedding guests! Tap one to see their name and any wish they’ve shared.",
       memories: "Find your discoveries in Our Memories.",
       interact: "Tap Interact to continue.",
       partner: "Tap {{name}} to continue."

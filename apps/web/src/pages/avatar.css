@@ -1,13 +1,13 @@
 .avatar-card {
   --preview-top: calc(3.5rem + 12px);
-  --shrink: min(var(--preview-shrink, 0px), 10svh);
+  --shrink: 0px;
   --full-height: min(176px, 30svh);
   --avatar-height: calc(var(--full-height) - var(--shrink));
 }
 
 .avatar-preview {
   position: sticky;
-  top: var(--preview-top);
+  top: var(--sticky-top, auto);
   z-index: 10;
   /* Keep the choices in place as the sticky preview shrinks. */
   margin-bottom: var(--shrink);
@@ -27,8 +27,22 @@
 }
 
 .avatar-options button,
+.avatar-options [role="alert"],
 .avatar-randomize {
-  scroll-margin-top: calc(var(--preview-top) + 264px);
+  scroll-margin-top: calc(var(--preview-top) + var(--preview-space, 0px));
+}
+
+/* Leave the full area below the navbar for controls on short screens
+   and for the error and retry button after a failed save. */
+@media (min-height: 520px) {
+  .avatar-card {
+    --shrink: min(var(--preview-shrink, 0px), 10svh);
+  }
+
+  .avatar-card:where(:not(:has([role="alert"]))) {
+    --sticky-top: var(--preview-top);
+    --preview-space: 264px;
+  }
 }
 
 .avatar-editor .tap-area::before {
@@ -63,6 +77,8 @@
 
   .avatar-card {
     --shrink: 0px;
+    --sticky-top: var(--preview-top);
+    --preview-space: 0px;
     --avatar-height: clamp(56px, 100svh - 3.5rem - 160px, 176px);
     grid-template-rows: auto 1fr;
     display: grid;
@@ -90,10 +106,5 @@
 
   .avatar-preview > a {
     right: 4px;
-  }
-
-  .avatar-options button,
-  .avatar-randomize {
-    scroll-margin-top: var(--preview-top);
   }
 }

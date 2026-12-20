@@ -226,6 +226,53 @@ for (const [width, height, scale, motion] of [
   });
 }
 
+for (const [width, height, scale] of [
+  [320, 568, 100],
+  [320, 410, 200],
+  [540, 320, 200]
+]) {
+  test(`avatar save failures are readable and retryable at ${width}×${height}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockInvitation(page, "en");
+    const attempts = [];
+    await page.route("**/characters/mine", (route) => {
+      const payload = route.request().postDataJSON();
+      attempts.push(payload);
+      return attempts.length === 1
+        ? route.fulfill({ status: 500, json: { error: "Save failed" } })
+        : route.fulfill({ json: payload });
+    });
+    await page.goto(origin + "/i/preview-token/avatar");
+    await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    await page.getByRole("tab", { name: "Accessories" }).tap();
+    await page.getByRole("button", { name: "Glasses" }).tap();
+    const save = page.getByRole("button", { name: "Create my avatar" });
+    await save.tap();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("couldn't save your avatar");
+    // A sticky element can obscure an alert that is technically in the viewport.
+    await expect
+      .poll(() =>
+        alert.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return [rect.top + 2, rect.bottom - 2].every((y) =>
+            el.contains(
+              globalThis.document.elementFromPoint(rect.x + rect.width / 2, y)
+            )
+          );
+        })
+      )
+      .toBe(true);
+    await save.tap();
+    await expect(page).toHaveURL(origin + "/i/preview-token/confirmed#avatar");
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+  });
+}
+
 test.describe("narrow screens with enlarged text", () => {
   test.use({ locale: "id-ID", viewport: { width: 320, height: 568 } });
   for (const scale of [150, 200]) {

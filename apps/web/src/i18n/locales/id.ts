@@ -172,9 +172,9 @@ export const id = {
     avatarEyebrow: "Avatar Anda",
     avatarTitle: "Ikut Bermain Bersama Kami",
     avatarBody:
-      "Buat avatar untuk menjadi bagian dari kisah kami! Tamu lain bisa mengetuknya untuk membaca ucapan Anda.",
+      "Buat avatar untuk bergabung dalam kisah kami! Tamu lain bisa mengetuknya untuk melihat nama dan ucapan Anda, jika ada.",
     savedAvatarBody:
-      "Tamu lain bisa mengetuk avatar Anda di dalam permainan untuk membaca ucapan Anda.",
+      "Tamu lain bisa mengetuk avatar Anda untuk melihat nama Anda dan membaca ucapan Anda, jika ada.",
     createAvatarCta: "Buat avatar saya",
     editAvatarCta: "Ubah avatar saya",
     retryAvatarCta: "Periksa dan simpan ulang",
@@ -251,7 +251,7 @@ export const id = {
     saveCta: "Simpan avatar saya",
     savingCta: "Menyimpan…",
     validationError: "Mohon periksa pilihan avatar Anda dan coba lagi.",
-    submitError: "Avatar Anda belum bisa disimpan. Silakan coba lagi."
+    submitError: "Avatar belum tersimpan. Silakan coba lagi."
   },
   game: {
     guide: {
@@ -263,7 +263,7 @@ export const id = {
       thread: "Ikuti benang merah untuk menemui {{name}}.",
       camera: "Ketuk kamera untuk mengumpulkan kenangan.",
       collectible: "Ketuk benda yang bersinar untuk mengumpulkan kenangan.",
-      npc: "Mereka tamu pernikahan kami! Ketuk salah satu untuk membaca ucapannya.",
+      npc: "Kenali tamu kami! Ketuk avatar untuk melihat nama dan ucapan, jika ada.",
       memories: "Buka Kenangan untuk melihat yang sudah kamu temukan.",
       interact: "Ketuk Interaksi untuk melanjutkan.",
       partner: "Ketuk {{name}} untuk melanjutkan."

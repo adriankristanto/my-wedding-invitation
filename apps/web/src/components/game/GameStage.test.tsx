@@ -496,9 +496,12 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     const mount = vi.spyOn(mountGameModule, "mountGame");
     renderGameStage();
     await screen.findByRole("button", { name: "Our Memories" });
-    act(() =>
-      mount.mock.calls[0]?.[1].callbacks.onInteract?.({ kind: "npc", index: 0 })
-    );
+    const callbacks = mount.mock.calls[0]![1].callbacks;
+    act(() => callbacks.onGuide?.({ active: true, step: "npc" }));
+    expect(
+      screen.getByText(/their name and any wish they’ve shared/)
+    ).toBeVisible();
+    act(() => callbacks.onInteract?.({ kind: "npc", index: 0 }));
     expect(screen.getByText("Wedding guest")).toBeVisible();
     expect(screen.getByText("This guest joined our story.")).toBeVisible();
     expect(screen.queryByText("Congratulations!")).toBeNull();

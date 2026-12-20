@@ -779,7 +779,9 @@ describe("App", () => {
     expect(screen.getByText("Attending")).toBeInTheDocument();
     expect(await screen.findByText("Charlie")).toBeInTheDocument();
     expect(
-      screen.getByText(/Create your avatar to join our story/)
+      screen.getByText(
+        /Create your avatar to join our story.*any wish you’ve shared/
+      )
     ).toBeVisible();
     expect(
       screen.getByRole("link", { name: /create my avatar/i })
@@ -952,7 +954,9 @@ describe("App", () => {
       })
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Other guests can tap your avatar in the game/)
+      screen.getByText(
+        /Other guests can tap your avatar in the game.*any wish you’ve shared/
+      )
     ).toBeVisible();
     expect(
       screen.getByRole("link", { name: /edit my avatar/i })

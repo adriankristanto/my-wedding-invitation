@@ -40,6 +40,7 @@ const AvatarPage = () => {
   >(null);
   const isMountedRef = useRef(true);
   const cardRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const tabRefs = useRef<Record<CustomizerTab, HTMLButtonElement | null>>({
     "skin-hair": null,
     outfit: null,
@@ -86,6 +87,10 @@ const AvatarPage = () => {
     : characterSubmission.status === "error"
       ? t("avatar.submitError")
       : null;
+
+  useEffect(() => {
+    if (errorMessage) errorRef.current?.scrollIntoView?.({ block: "start" });
+  }, [errorMessage]);
 
   const updateConfig = (updater: (prev: AvatarConfig) => AvatarConfig) => {
     setValidationError(null);
@@ -170,6 +175,16 @@ const AvatarPage = () => {
     return t("avatar.tabAccessories");
   };
 
+  const errorNotice = errorMessage && (
+    <p
+      ref={errorRef}
+      role="alert"
+      className="mb-[12px] rounded-xl border border-rosegold/60 bg-rosegold/15 px-[12px] py-[8px] text-xs font-medium text-rosegold"
+    >
+      {errorMessage}
+    </p>
+  );
+
   return (
     <div className="avatar-editor mx-auto flex w-full max-w-md flex-1 flex-col bg-ink px-[16px] pt-[24px] pb-[12px] tall:pb-8">
       <div
@@ -240,14 +255,8 @@ const AvatarPage = () => {
 
         {/* Lower Dark Controls */}
         <div className="avatar-options min-w-0 px-[min(6vw,24px)] pt-6 pb-[min(4svh,32px)] text-center text-surface wrap-anywhere">
-          {errorMessage && (
-            <p
-              role="alert"
-              className="mb-5 rounded-xl border border-rosegold/60 bg-rosegold/15 px-4 py-2.5 text-xs font-medium text-rosegold"
-            >
-              {errorMessage}
-            </p>
-          )}
+          {/* A pending save can fail after switching tabs or reopening the editor. */}
+          {activeTab !== "accessories" && errorNotice}
 
           <SkinHairTab
             hidden={activeTab !== "skin-hair"}
@@ -291,6 +300,7 @@ const AvatarPage = () => {
 
           <AccessoriesTab
             hidden={activeTab !== "accessories"}
+            errorNotice={activeTab === "accessories" && errorNotice}
             selectedAccessories={config.accessories}
             hasSavedAvatar={hasSavedAvatar}
             isSubmitting={isSubmitting}

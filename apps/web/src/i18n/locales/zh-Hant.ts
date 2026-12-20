@@ -161,8 +161,9 @@ export const zhHant = {
     avatarEyebrow: "您的角色",
     avatarTitle: "一起加入遊戲吧",
     avatarBody:
-      "建立角色，加入我們的故事吧！其他賓客可以輕點您的角色，閱讀您的祝福。",
-    savedAvatarBody: "其他賓客可以在遊戲中輕點您的角色，閱讀您的祝福。",
+      "建立角色，加入我們的故事吧！其他賓客輕點角色就能看到您的名字。如果您留下了祝福，也會一併顯示。",
+    savedAvatarBody:
+      "其他賓客在遊戲中輕點您的角色就能看到您的名字。如果您留下了祝福，也會一併顯示。",
     createAvatarCta: "建立我的角色",
     editAvatarCta: "編輯我的角色",
     retryAvatarCta: "確認並重新儲存",
@@ -249,7 +250,7 @@ export const zhHant = {
       thread: "跟著紅線去找 {{name}}。",
       camera: "輕點相機，收藏這段回憶。",
       collectible: "輕點發光的物品，收藏回憶。",
-      npc: "他們都是我們的婚禮賓客！輕點角色，看看這位賓客的祝福。",
+      npc: "來認識我們的婚禮賓客吧！輕點角色就能看到名字，有些賓客還留下了祝福。",
       memories: "到「我們的回憶」看看剛才的發現。",
       interact: "輕點「互動」繼續。",
       partner: "輕點 {{name}} 繼續。"
