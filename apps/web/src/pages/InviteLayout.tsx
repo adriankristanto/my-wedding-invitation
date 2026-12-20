@@ -7,7 +7,13 @@ import {
   useRef,
   useState
 } from "react";
-import { Outlet, useLocation, useNavigate, useParams } from "react-router";
+import {
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useParams
+} from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
   GuestDto,
@@ -23,7 +29,7 @@ import {
   upsertWish
 } from "../api/client";
 import { applyExperienceReset } from "../experience";
-import { createInvitePaths } from "../invitePaths";
+import { createInvitePaths, storyPovFromQuery } from "../invitePaths";
 import { applyInitialLanguage, languageHint } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
@@ -32,10 +38,9 @@ import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
 import RouteErrorBoundary from "../components/RouteErrorBoundary";
-import type {
-  InviteOutletContext,
-  SubmissionState
-} from "../hooks/useInviteContext";
+import type { InviteOutletContext } from "../hooks/useInviteContext";
+import { useSubmission, useSubmissionNotices } from "../hooks/useSubmission";
+import InviteNotification from "../components/InviteNotification";
 
 type FetchResult =
   | {
@@ -109,13 +114,28 @@ const prefersReducedMotion = (): boolean =>
 
 const InviteLayout = () => {
   const { token } = useParams();
+  if (!token) {
+    return (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <InviteFallback variant="missing-token" />
+      </>
+    );
+  }
+
+  // Keep drafts and notifications across pages, but isolate each invitation,
+  // including responses that arrive after switching to another guest.
+  return <Invitation key={token} token={token} />;
+};
+
+const Invitation = ({ token }: { token: string }) => {
   const { pathname, hash, search } = useLocation();
   const navigate = useNavigate();
   // Read the current query without refetching on language or POV changes.
   const prepareVisit = useEffectEvent((guest: GuestDto) => {
     const params = new URLSearchParams(search);
     const reset =
-      token && isHeroPath(pathname, token) && params.has("reset")
+      isHeroPath(pathname, token) && params.has("reset")
         ? applyExperienceReset(params)
         : undefined;
     if (reset === "complete") {
@@ -137,29 +157,17 @@ const InviteLayout = () => {
     status: ImageResult;
   } | null>(null);
   const [introDoneKey, setIntroDoneKey] = useState<string | null>(null);
-  const [rsvpSubmissionEntry, setRsvpSubmissionEntry] = useState<{
-    requestKey: string;
-    state: SubmissionState<UpsertRsvpRequest>;
-  } | null>(null);
-  const [wishSubmissionEntry, setWishSubmissionEntry] = useState<{
-    requestKey: string;
-    state: SubmissionState<UpsertWishRequest>;
-  } | null>(null);
-  const [characterSubmissionEntry, setCharacterSubmissionEntry] = useState<{
-    requestKey: string;
-    state: SubmissionState<UpsertCharacterRequest>;
-  } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const prevPathnameRef = useRef(pathname);
   const pathnameRef = useRef(pathname);
 
-  const requestKey = `${token ?? ""}:${retryCount}`;
+  const requestKey = `${token}:${retryCount}`;
   const activeResult = result?.requestKey === requestKey ? result : null;
   const isLoading = activeResult === null;
   const loadedGuest =
     activeResult?.status === "loaded" ? activeResult.guest : null;
   const isLoaded = loadedGuest !== null;
-  const isOnHero = Boolean(token && isHeroPath(pathname, token));
+  const isOnHero = isHeroPath(pathname, token);
   const needsOpening =
     activeResult?.status === "loaded" &&
     activeResult.startsOnHero &&
@@ -190,27 +198,12 @@ const InviteLayout = () => {
     );
   const isRevealingIntro =
     isSplashActive && !needsOpening && heroImageStatus === "ready";
-  const rsvpSubmission: SubmissionState<UpsertRsvpRequest> =
-    rsvpSubmissionEntry?.requestKey === requestKey
-      ? rsvpSubmissionEntry.state
-      : { status: "idle" };
-  const wishSubmission: SubmissionState<UpsertWishRequest> =
-    wishSubmissionEntry?.requestKey === requestKey
-      ? wishSubmissionEntry.state
-      : { status: "idle" };
-  const characterSubmission: SubmissionState<UpsertCharacterRequest> =
-    characterSubmissionEntry?.requestKey === requestKey
-      ? characterSubmissionEntry.state
-      : { status: "idle" };
-
   useEffect(() => {
     // pathname change should not re-trigger getInvite useEffect, so we store it in useRef
     pathnameRef.current = pathname;
   }, [pathname]);
 
   useEffect(() => {
-    // handles switching to a different token (/i/tokenA → /i/tokenB): pathname changes while tokenB is still loading
-    // while loading, mainRef.current is null
     if (!isLoaded) return;
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
@@ -222,8 +215,6 @@ const InviteLayout = () => {
   }, [pathname, hash, isLoaded]);
 
   useEffect(() => {
-    if (!token) return;
-
     let isCancelled = false;
     const startsOnHero = isHeroPath(pathnameRef.current, token);
     const shouldPlayIntro = startsOnHero && !prefersReducedMotion();
@@ -288,133 +279,35 @@ const InviteLayout = () => {
     [requestKey]
   );
 
-  const clearRsvpError = useCallback(() => {
-    setRsvpSubmissionEntry((current) =>
-      current?.requestKey === requestKey && current.state.status === "error"
-        ? null
-        : current
-    );
-  }, [requestKey]);
-
-  const submitRsvp = useCallback(
-    async (payload: UpsertRsvpRequest): Promise<boolean> => {
-      if (!token) return false;
-      setRsvpSubmissionEntry({
-        requestKey,
-        state: { status: "submitting", payload }
-      });
-      try {
-        const updatedRsvp = await upsertRsvp(token, payload);
-        updateGuest((prev) => ({
-          ...prev,
-          rsvp: updatedRsvp
-        }));
-        /**
-         * Trace tokenA finishing late while tokenB is active:
-         * 1. tokenA clicks Submit (slow network).
-         * 2. URL switches to tokenB, and tokenB also clicks Submit → current in state is now tokenB's submission!
-         * 3. Slow tokenA finally finishes and checks current?.requestKey === requestKey ("tokenB:0" === "tokenA:0"→ false).
-         * 4. Returning current leaves tokenB's active submission untouched instead of accidentally wiping it! (And if tokenB hadn't submitted yet, tokenB already derives { status: "idle" } anyway because "tokenA:0" !== "tokenB:0"!)
-         * So, we need to return current instead of null if the two tokens don't match
-         */
-        setRsvpSubmissionEntry((current) =>
-          current?.requestKey === requestKey ? null : current
-        );
-        return true;
-      } catch {
-        setRsvpSubmissionEntry((current) =>
-          current?.requestKey === requestKey
-            ? { requestKey, state: { status: "error", payload } }
-            : current
-        );
-        return false;
-      }
-    },
-    [token, requestKey, updateGuest]
+  // Keep failed submissions queued outside the game. The POV picker can
+  // show them again without obstructing the walking path or tutorial.
+  const playPage = useMatch("/i/:token/play");
+  const inGame = playPage && storyPovFromQuery(new URLSearchParams(search));
+  const feedback = useSubmissionNotices();
+  const rsvp = useSubmission(
+    "rsvp",
+    feedback.update,
+    async (payload: UpsertRsvpRequest) => {
+      const saved = await upsertRsvp(token, payload);
+      updateGuest((prev) => ({ ...prev, rsvp: saved }));
+    }
   );
-
-  const clearWishError = useCallback(() => {
-    setWishSubmissionEntry((current) =>
-      current?.requestKey === requestKey && current.state.status === "error"
-        ? null
-        : current
-    );
-  }, [requestKey]);
-
-  const submitWish = useCallback(
-    async (payload: UpsertWishRequest): Promise<boolean> => {
-      if (!token) return false;
-      setWishSubmissionEntry({
-        requestKey,
-        state: { status: "submitting", payload }
-      });
-      try {
-        const savedWish = await upsertWish(token, payload);
-        updateGuest((prev) => ({
-          ...prev,
-          wish: savedWish
-        }));
-        setWishSubmissionEntry((current) =>
-          current?.requestKey === requestKey ? null : current
-        );
-        return true;
-      } catch {
-        setWishSubmissionEntry((current) =>
-          current?.requestKey === requestKey
-            ? { requestKey, state: { status: "error", payload } }
-            : current
-        );
-        return false;
-      }
-    },
-    [token, requestKey, updateGuest]
+  const wish = useSubmission(
+    "wish",
+    feedback.update,
+    async (payload: UpsertWishRequest) => {
+      const saved = await upsertWish(token, payload);
+      updateGuest((prev) => ({ ...prev, wish: saved }));
+    }
   );
-
-  const clearCharacterError = useCallback(() => {
-    setCharacterSubmissionEntry((current) =>
-      current?.requestKey === requestKey && current.state.status === "error"
-        ? null
-        : current
-    );
-  }, [requestKey]);
-
-  const submitCharacter = useCallback(
-    async (payload: UpsertCharacterRequest): Promise<boolean> => {
-      if (!token) return false;
-      setCharacterSubmissionEntry({
-        requestKey,
-        state: { status: "submitting", payload }
-      });
-      try {
-        const savedCharacter = await upsertCharacter(token, payload);
-        updateGuest((prev) => ({
-          ...prev,
-          character: savedCharacter
-        }));
-        setCharacterSubmissionEntry((current) =>
-          current?.requestKey === requestKey ? null : current
-        );
-        return true;
-      } catch {
-        setCharacterSubmissionEntry((current) =>
-          current?.requestKey === requestKey
-            ? { requestKey, state: { status: "error", payload } }
-            : current
-        );
-        return false;
-      }
-    },
-    [token, requestKey, updateGuest]
+  const character = useSubmission(
+    "avatar",
+    feedback.update,
+    async (payload: UpsertCharacterRequest) => {
+      const saved = await upsertCharacter(token, payload);
+      updateGuest((prev) => ({ ...prev, character: saved }));
+    }
   );
-
-  if (!token) {
-    return (
-      <>
-        <meta name="robots" content="noindex, nofollow" />
-        <InviteFallback variant="missing-token" />
-      </>
-    );
-  }
 
   if (activeResult?.status === "not-found") {
     return (
@@ -445,15 +338,15 @@ const InviteLayout = () => {
         paths,
         isIntroActive: isSplashActive,
         updateGuest,
-        rsvpSubmission,
-        submitRsvp,
-        clearRsvpError,
-        wishSubmission,
-        submitWish,
-        clearWishError,
-        characterSubmission,
-        submitCharacter,
-        clearCharacterError
+        rsvpSubmission: rsvp.state,
+        submitRsvp: rsvp.submit,
+        editRsvp: rsvp.edit,
+        wishSubmission: wish.state,
+        submitWish: wish.submit,
+        editWish: wish.edit,
+        characterSubmission: character.state,
+        submitCharacter: character.submit,
+        editCharacter: character.edit
       }
     : null;
 
@@ -473,7 +366,17 @@ const InviteLayout = () => {
             {t("skipToContent")}
           </a>
           <div className="flex min-h-dvh flex-col">
-            <NavigationBar homeTo={paths.home} />
+            <NavigationBar
+              homeTo={paths.home}
+              progressKey={!isSplashActive && !playPage ? pathname : undefined}
+            />
+            {!inGame && (
+              <InviteNotification
+                paths={paths}
+                notices={feedback.notices}
+                onDismiss={feedback.dismiss}
+              />
+            )}
             <main
               ref={mainRef}
               id="main-content"

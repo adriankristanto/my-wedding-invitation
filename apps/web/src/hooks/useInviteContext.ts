@@ -9,6 +9,7 @@ import { useOutletContext } from "react-router";
 
 export type SubmissionState<T> =
   | { status: "idle" }
+  | { status: "draft"; payload: T }
   | { status: "submitting"; payload: T }
   | { status: "error"; payload: T };
 
@@ -20,13 +21,13 @@ export type InviteOutletContext = {
   updateGuest: (updater: (prev: GuestDto) => GuestDto) => void;
   rsvpSubmission: SubmissionState<UpsertRsvpRequest>;
   submitRsvp: (payload: UpsertRsvpRequest) => Promise<boolean>;
-  clearRsvpError: () => void;
+  editRsvp: (payload: UpsertRsvpRequest) => void;
   wishSubmission: SubmissionState<UpsertWishRequest>;
   submitWish: (payload: UpsertWishRequest) => Promise<boolean>;
-  clearWishError: () => void;
+  editWish: (payload: UpsertWishRequest) => void;
   characterSubmission: SubmissionState<UpsertCharacterRequest>;
   submitCharacter: (payload: UpsertCharacterRequest) => Promise<boolean>;
-  clearCharacterError: () => void;
+  editCharacter: (payload: UpsertCharacterRequest) => void;
 };
 
 export const useInviteContext = () => useOutletContext<InviteOutletContext>();

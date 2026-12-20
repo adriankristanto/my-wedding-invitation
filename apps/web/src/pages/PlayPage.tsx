@@ -5,17 +5,13 @@ import { prefetchGameEngine } from "../game/mountGame";
 import type { StoryPov } from "../game/types";
 import PovSelectionScreen from "../components/game/PovSelectionScreen";
 import GameStage from "../components/game/GameStage";
-
-// narrow the string type to the union of valid POVs if the result is true
-const isStoryPov = (value: string | null): value is StoryPov =>
-  value === "adrian" || value === "josephine";
+import { storyPovFromQuery } from "../invitePaths";
 
 const PlayPage = () => {
   const { token, paths } = useInviteContext();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const rawPov = searchParams.get("pov");
-  const activePov: StoryPov | null = isStoryPov(rawPov) ? rawPov : null;
+  const activePov = storyPovFromQuery(searchParams);
 
   const [selectedPov, setSelectedPov] = useState<StoryPov>(
     () => activePov ?? "adrian"

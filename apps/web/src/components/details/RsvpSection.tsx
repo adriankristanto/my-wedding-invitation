@@ -1,10 +1,20 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import SubmitLabel from "../SubmitLabel";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type SubmitEvent
+} from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import FieldFeedback from "../FieldFeedback";
 import { ArrowRight } from "lucide-react";
 import WeddingLogo from "../../assets/wedding-logo.svg?react";
 import PillLink from "../PillLink";
 import { useInviteContext } from "../../hooks/useInviteContext";
+import { useRepeatedTapGuard } from "../../hooks/useRepeatedTapGuard";
 import {
   upsertRsvpRequestSchema,
   type UpsertRsvpRequest
@@ -15,37 +25,56 @@ import {
   dietaryLimit
 } from "@my-wedding-invitation/shared/guestText";
 
-type RsvpDraft = {
-  isAttending: boolean | null;
-  dietary: string;
-};
+// Reserve the larger translation so editing a response never moves the form.
+function RsvpStatusText({
+  saved,
+  draft,
+  changed
+}: {
+  saved: string;
+  draft: string;
+  changed: boolean;
+}) {
+  return (
+    <span className="grid items-center">
+      <span
+        aria-hidden="true"
+        className="invisible col-start-1 row-start-1 before:content-[attr(data-text)]"
+        data-text={changed ? saved : draft}
+      />
+      <span className="col-start-1 row-start-1">{changed ? draft : saved}</span>
+    </span>
+  );
+}
 
 const RsvpSection = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { guest, paths, rsvpSubmission, submitRsvp, clearRsvpError } =
+  const { guest, paths, rsvpSubmission, submitRsvp, editRsvp } =
     useInviteContext();
 
   const isSubmitting = rsvpSubmission.status === "submitting";
-  const hasRsvp = guest.rsvp !== null;
-  const [draft, setDraft] = useState<RsvpDraft | null>(null);
+  const savedRsvp = guest.rsvp;
+  const hasRsvp = savedRsvp !== null;
   const [validationError, setValidationError] = useState<
     "rsvp.validationError" | "rsvp.selectRequired" | null
   >(null);
   const isMountedRef = useRef(true);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const { rememberTap, guardRepeatedTap } = useRepeatedTapGuard();
+  const keyboardChoice = useRef<HTMLButtonElement | null>(null);
+  const [selections, setSelections] = useState(0);
 
-  const submittedPayload =
-    rsvpSubmission.status !== "idle" ? rsvpSubmission.payload : null;
-  const isAttending = draft
-    ? draft.isAttending
-    : submittedPayload
-      ? submittedPayload.isAttending
-      : (guest.rsvp?.isAttending ?? null);
-  const dietary = draft
-    ? draft.dietary
-    : submittedPayload
-      ? (submittedPayload.dietaryRestrictions ?? "")
-      : (guest.rsvp?.dietaryRestrictions ?? "");
+  const response =
+    rsvpSubmission.status === "idle" ? savedRsvp : rsvpSubmission.payload;
+  const isAttending = response?.isAttending ?? null;
+  const dietary = response?.dietaryRestrictions ?? "";
+  const showHint = isAttending !== null && (!hasRsvp || selections > 0);
+  const hasChanges =
+    hasRsvp &&
+    (isAttending !== savedRsvp.isAttending ||
+      (isAttending === true &&
+        dietary.trim() !== (savedRsvp.dietaryRestrictions ?? "")));
   const measurement = measureGuestText(
     isAttending ? dietary : "",
     dietaryLimit
@@ -56,12 +85,7 @@ const RsvpSection = () => {
       ? t("errors.textTooLarge")
       : null;
   const errorMessage =
-    limitError ??
-    (validationError
-      ? t(validationError)
-      : rsvpSubmission.status === "error"
-        ? t("rsvp.submitError")
-        : null);
+    limitError ?? (validationError ? t(validationError) : null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -69,6 +93,57 @@ const RsvpSection = () => {
       isMountedRef.current = false;
     };
   }, []);
+
+  function selectAttendance(
+    attending: boolean,
+    event: MouseEvent<HTMLButtonElement>
+  ) {
+    rememberTap(event);
+    keyboardChoice.current = event.detail === 0 ? event.currentTarget : null;
+    editRsvp({ isAttending: attending, dietaryRestrictions: dietary });
+    setValidationError(null);
+    setSelections((count) => count + 1);
+  }
+
+  // Run after the new fields render, only on an explicit choice (even a
+  // repeated one). Restoring a draft and typing must never trigger a scroll.
+  useLayoutEffect(() => {
+    const button = submitRef.current;
+    if (!selections || !button?.form) return;
+    const reduced = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    const form = button.form.getBoundingClientRect();
+    const header = document.querySelector("header")?.offsetHeight ?? 0;
+    const footer = document.querySelector(".invite-footer")?.clientHeight ?? 0;
+    // Go to the page end when the form fits there. Otherwise keep its top
+    // below the navbar, giving the bottom priority on very short screens.
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    let offset = Math.max(
+      form.top - header - 12,
+      form.bottom + footer + 8 - window.innerHeight
+    );
+    // When the form is taller than the viewport, keep the focused choice
+    // and its focus ring below the sticky navbar for keyboard navigation.
+    if (keyboardChoice.current) {
+      const choice = keyboardChoice.current.getBoundingClientRect();
+      offset = Math.min(offset, choice.top - header - 8);
+    }
+    window.scrollTo({
+      top: Math.max(0, Math.min(end, window.scrollY + offset)),
+      behavior: reduced ? "instant" : "smooth"
+    });
+
+    if (button.disabled) return;
+    const glow = "0 0 0 3px #fff, 0 0 20px 6px #ffac8c88";
+    const highlight = button.animate?.(
+      { boxShadow: reduced ? [glow, glow] : ["none", glow, "none"] },
+      reduced
+        ? { duration: 2000 }
+        : { delay: 300, duration: 1000, iterations: 2, easing: "ease-in-out" }
+    );
+    return () => highlight?.cancel();
+  }, [selections]);
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -93,7 +168,6 @@ const RsvpSection = () => {
     }
 
     setValidationError(null);
-    setDraft(null);
 
     const didSucceed = await submitRsvp(res.data);
 
@@ -118,18 +192,37 @@ const RsvpSection = () => {
         id="rsvp-heading"
         className="mx-auto mt-2 max-w-xs font-display text-3xl leading-snug text-surface"
       >
-        {hasRsvp ? t("rsvp.confirmedTitle") : t("rsvp.title")}
+        {hasRsvp ? (
+          <RsvpStatusText
+            saved={t("rsvp.confirmedTitle")}
+            draft={t("rsvp.unsavedTitle")}
+            changed={hasChanges}
+          />
+        ) : (
+          t("rsvp.title")
+        )}
       </h2>
 
       {hasRsvp && (
         <p className="mx-auto mt-2 max-w-xs font-accent text-sm text-surface/80 italic">
-          {t("rsvp.confirmedSubtitle")}
+          <RsvpStatusText
+            saved={t("rsvp.confirmedSubtitle")}
+            draft={t("rsvp.savedResponse", {
+              response: t(
+                savedRsvp.isAttending
+                  ? "confirmed.attendingYes"
+                  : "confirmed.attendingNo"
+              )
+            })}
+            changed={hasChanges}
+          />
         </p>
       )}
 
       <WeddingLogo aria-hidden="true" className="mx-auto my-6 h-auto w-14" />
 
       <form
+        id="rsvp-form"
         onSubmit={(event) => void handleSubmit(event)}
         noValidate
         className="mx-auto mt-4 rounded-3xl border border-surface/25 bg-surface/8 px-5 py-7 text-left"
@@ -144,11 +237,7 @@ const RsvpSection = () => {
               disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === true}
-              onClick={() => {
-                setDraft({ isAttending: true, dietary });
-                setValidationError(null);
-                clearRsvpError();
-              }}
+              onClick={(event) => selectAttendance(true, event)}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === true
                   ? "border-rosegold bg-rosegold text-ink"
@@ -162,11 +251,7 @@ const RsvpSection = () => {
               disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === false}
-              onClick={() => {
-                setDraft({ isAttending: false, dietary });
-                setValidationError(null);
-                clearRsvpError();
-              }}
+              onClick={(event) => selectAttendance(false, event)}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === false
                   ? "border-surface bg-surface text-ink"
@@ -179,13 +264,13 @@ const RsvpSection = () => {
         </fieldset>
 
         {isAttending === true && (
-          <div className="mt-6 space-y-5">
+          <div className="mt-3 space-y-5">
             <p className="text-center font-accent text-base text-rosegold italic">
               {t("rsvp.yesMessage")}
             </p>
 
             <div>
-              <p className="text-xs font-bold tracking-wider text-surface/80 uppercase">
+              <p className="font-accent text-lg text-surface italic">
                 {t("rsvp.seatsLabel")}
               </p>
               <div className="mt-2 rounded-xl flex justify-center px-4 py-3 text-sm font-semibold text-surface">
@@ -199,7 +284,7 @@ const RsvpSection = () => {
             <div>
               <label
                 htmlFor="dietary-input"
-                className="block text-xs font-bold tracking-wider text-surface/80 uppercase"
+                className="block font-accent text-lg text-surface italic"
               >
                 {t("rsvp.dietaryLabel")}
               </label>
@@ -207,37 +292,38 @@ const RsvpSection = () => {
                 disabled={isSubmitting}
                 id="dietary-input"
                 rows={3}
-                aria-invalid={!!limitError}
-                aria-describedby="dietary-count"
+                aria-invalid={!!errorMessage}
+                aria-describedby={
+                  errorMessage ? "dietary-count dietary-error" : "dietary-count"
+                }
                 value={dietary}
                 onChange={(event) => {
-                  setDraft({
+                  editRsvp({
                     isAttending,
-                    dietary: event.target.value
+                    dietaryRestrictions: event.target.value
                   });
                   setValidationError(null);
-                  clearRsvpError();
                 }}
                 placeholder={t("rsvp.dietaryPlaceholder")}
-                className="mt-2 w-full resize-none rounded-xl border border-surface/30 bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-2 w-full resize-none rounded-xl border border-surface/30 aria-invalid:border-rosegold bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <p
-                id="dietary-count"
-                className="mt-1 text-right text-xs text-surface/65 tabular-nums"
-              >
-                {measurement.count}/{dietaryLimit.characters}
-              </p>
+              <FieldFeedback
+                field="dietary"
+                count={measurement.count}
+                limit={dietaryLimit.characters}
+                error={errorMessage}
+              />
             </div>
           </div>
         )}
 
         {isAttending === false && (
-          <p className="mt-6 text-center font-accent text-base text-surface/90 italic">
+          <p className="mt-3 text-center font-accent text-base text-surface/90 italic">
             {t("rsvp.noMessage")}
           </p>
         )}
 
-        {errorMessage && (
+        {isAttending !== true && errorMessage && (
           <p
             role="alert"
             className="mt-5 rounded-xl border border-rosegold/60 bg-rosegold/15 px-4 py-2.5 text-center text-xs font-medium text-rosegold"
@@ -246,20 +332,27 @@ const RsvpSection = () => {
           </p>
         )}
 
+        {showHint && (
+          <p
+            role="status"
+            className="mt-5 text-center text-sm font-semibold text-surface"
+          >
+            {t(hasRsvp ? "rsvp.updateHint" : "rsvp.submitHint")}
+          </p>
+        )}
+
         {isAttending !== null && (
           <button
+            ref={submitRef}
             type="submit"
+            onClick={guardRepeatedTap}
             aria-busy={isSubmitting}
             disabled={isSubmitting || !measurement.valid}
-            className="mt-6 w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
+            className={`relative ${showHint ? "mt-2" : "mt-6"} w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold`}
           >
-            <span className="inline-block">
-              {isSubmitting
-                ? t("rsvp.submitting")
-                : hasRsvp
-                  ? t("rsvp.updateSubmit")
-                  : t("rsvp.submit")}
-            </span>
+            <SubmitLabel pending={isSubmitting ? t("rsvp.submitting") : null}>
+              {hasRsvp ? t("rsvp.updateSubmit") : t("rsvp.submit")}
+            </SubmitLabel>
           </button>
         )}
       </form>

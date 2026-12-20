@@ -22,16 +22,16 @@ const ConfirmedPage = () => {
   const [settledToken, setSettledToken] = useState<string | null>(null);
   const userInteractedRef = useRef(false);
 
-  const wishesSettled = settledToken === token;
+  // Only the avatar sits below the feed. Reviewing a wish can scroll and
+  // focus immediately, without a second jump when the request settles.
+  const waitingForFeed = hash === "#avatar" && settledToken !== token;
 
   const handleInitialFeedSettle = useCallback(() => {
     setSettledToken(token);
   }, [token]);
 
-  // Track intentional user scrolling/interaction while waiting for the wishes feed to settle
   useEffect(() => {
-    if (!hash || wishesSettled) return;
-    // while the wishes is not settled and there is a hash, we want to track if the user has interacted with the page (scrolling, touching, clicking, or pressing keys) so that we don't auto-scroll to the hash target if they have.
+    if (!waitingForFeed) return;
     userInteractedRef.current = false;
 
     const markUserInteracted = () => {
@@ -56,12 +56,11 @@ const ConfirmedPage = () => {
       window.removeEventListener("pointerdown", markUserInteracted);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [hash, wishesSettled]);
+  }, [waitingForFeed]);
 
   useEffect(() => {
-    if (!hash || !wishesSettled || userInteractedRef.current) return;
-
-    // if there is a hash and the wishes feed has settled and the user hasn't interacted with the page, we want to scroll to the target element (if it exists) and focus it for accessibility.
+    if (!hash || waitingForFeed) return;
+    if (hash === "#avatar" && userInteractedRef.current) return;
 
     const target = document.getElementById(hash.slice(1));
     if (!target) return;
@@ -71,10 +70,10 @@ const ConfirmedPage = () => {
       behavior: prefersReducedMotion ? "auto" : "smooth"
     });
     target.focus({ preventScroll: true });
-  }, [hash, wishesSettled]);
+  }, [hash, waitingForFeed]);
 
   return (
-    <div className="mx-auto w-full max-w-md bg-ink">
+    <div className="mx-auto w-full max-w-md bg-ink wrap-anywhere">
       <RsvpSummarySection />
       <WeddingWishesSection onInitialFeedSettle={handleInitialFeedSettle} />
       <JoinGameSection />

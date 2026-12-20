@@ -40,10 +40,19 @@ export const id = {
       "Permainan tidak bisa diatur ulang di browser ini. Coba lagi atau lanjutkan tanpa mengatur ulang.",
     continue: "Lanjut tanpa memuat ulang"
   },
+  notifications: {
+    dismiss: "Tutup notifikasi",
+    review: "Periksa",
+    rsvpSaved: "RSVP Anda tersimpan.",
+    wishSaved: "Terima kasih! Ucapan Anda tersimpan.",
+    avatarSaved: "Avatar Anda tersimpan.",
+    rsvpError: "RSVP belum tersimpan.",
+    wishError: "Ucapan belum tersimpan.",
+    avatarError: "Avatar belum tersimpan."
+  },
   errors: {
-    textTooLong:
-      "Mohon persingkat teks Anda hingga maksimal {{count}} karakter.",
-    textTooLarge: "Ukuran teks terlalu besar. Mohon persingkat teks Anda.",
+    textTooLong: "Persingkat ke {{count}} karakter.",
+    textTooLarge: "Persingkat teks ini.",
     missingTokenTitle: "Buka Undangan Pribadi Anda",
     missingTokenBody:
       "Silakan buka tautan yang kami kirimkan kepada Anda untuk melihat undangan pernikahan kami.",
@@ -108,14 +117,17 @@ export const id = {
     eyebrow: "RSVP",
     title: "Konfirmasi Kehadiran",
     confirmedTitle: "Konfirmasi Anda Sudah Kami Terima",
+    unsavedTitle: "Perubahan Belum Tersimpan",
+    savedResponse: "Jawaban terakhir yang tersimpan: {{response}}",
     confirmedSubtitle:
       "Ada perubahan? Silakan perbarui jawaban Anda di bawah ini.",
     question: "Apakah Anda akan hadir?",
     yesOption: "Hadir",
     noOption: "Tidak hadir",
     yesMessage: "Sampai jumpa di hari pernikahan kami!",
-    noMessage:
-      "Sayang sekali kita belum bisa bertemu. Kami tetap menantikan ucapan Anda!",
+    noMessage: "Sayang sekali kita belum bisa bertemu.",
+    submitHint: "Silakan kirim konfirmasi Anda di bawah ini.",
+    updateHint: "Untuk menyimpan perubahan, ketuk “Perbarui konfirmasi”.",
     seatsLabel: "Jumlah kursi yang disediakan",
     seatsReserved: "{{count}} orang",
     seatsHint:
@@ -127,19 +139,14 @@ export const id = {
     submitting: "Mengirim…",
     viewConfirmedLink: "Lihat ucapan & avatar",
     selectRequired: "Silakan pilih apakah Anda akan hadir.",
-    validationError: "Mohon periksa kembali isian Anda dan coba lagi.",
-    submitError: "Konfirmasi Anda belum bisa disimpan. Silakan coba lagi."
+    validationError: "Mohon periksa kembali isian Anda dan coba lagi."
   },
   confirmed: {
     pagination: "Halaman ucapan tamu",
     eyebrow: "RSVP",
     title: "Terima Kasih atas Konfirmasi Anda",
-    updatingTitle: "Memperbarui Konfirmasi Anda",
-    errorTitle: "Perubahan Belum Tersimpan",
     unconfirmedTitle: "Kami Menantikan Kabar Anda",
     rsvpPendingNotice: "Menyimpan perubahan…",
-    rsvpErrorNotice:
-      "Perubahan Anda belum bisa disimpan. Mohon periksa kembali dan coba lagi.",
     retryRsvpCta: "Periksa dan kirim ulang",
     responsePrefix: "Jawaban Anda:",
     attendingYes: "Hadir",
@@ -160,25 +167,23 @@ export const id = {
     wishSubmit: "Kirim ucapan",
     wishUpdate: "Perbarui ucapan",
     wishSubmitting: "Mengirim…",
-    wishSaved: "Terima kasih! Ucapan Anda sudah tersimpan.",
-    wishValidationError: "Silakan tulis ucapan Anda (maksimal 1.000 karakter).",
-    wishSubmitError: "Ucapan Anda belum bisa disimpan. Silakan coba lagi.",
+    wishValidationError: "Silakan tulis ucapan.",
     guestsHeading: "Ucapan dari para tamu",
     wishesLoading: "Memuat ucapan…",
     wishesEmpty: "Jadilah yang pertama memberi ucapan untuk kami!",
     wishesLoadError: "Ucapan dari para tamu belum bisa dimuat.",
     previousPage: "Halaman sebelumnya",
     nextPage: "Halaman berikutnya",
-    avatarEyebrow: "Buat avatar Anda",
+    avatarEyebrow: "Avatar Anda",
     avatarTitle: "Ikut Bermain Bersama Kami",
     avatarBody:
-      "Avatar dan ucapan Anda akan muncul di dalam permainan. Anda pun ikut menjadi bagian dari kisah kami.",
+      "Buat avatar untuk bergabung dalam kisah kami! Tamu lain bisa mengetuknya untuk melihat nama dan ucapan Anda, jika ada.",
+    savedAvatarBody:
+      "Tamu lain bisa mengetuk avatar Anda untuk melihat nama Anda dan membaca ucapan Anda, jika ada.",
     createAvatarCta: "Buat avatar saya",
     editAvatarCta: "Ubah avatar saya",
     retryAvatarCta: "Periksa dan simpan ulang",
     avatarPendingNotice: "Menyimpan avatar…",
-    avatarErrorNotice:
-      "Avatar Anda belum bisa disimpan. Silakan periksa kembali dan coba lagi.",
     playGameCta: "Langsung bermain",
     yourAvatarBadge: "Anda",
     avatarShelfLabel: "Deretan avatar para tamu yang berjalan melintasi layar"
@@ -218,6 +223,8 @@ export const id = {
       scarf: "Syal",
       glasses: "Kacamata",
       helmet: "Helm",
+      foxMask: "Topeng rubah",
+      quokkaMask: "Topeng quokka",
       beard: "Janggut",
       mustache: "Kumis"
     },
@@ -243,13 +250,12 @@ export const id = {
     shoesColorHeading: "Pilih warna sepatu",
     accessoriesHeading: "Pilih aksesori",
     accessoriesHint:
-      "Pilih sesuka Anda. Jika memakai helm, aksesori wajah akan dilepas.",
+      "Topeng atau helm menggantikan aksesori wajah lainnya. Syal tetap bisa dipakai.",
     nextCta: "Lanjut",
     createCta: "Buat avatar saya",
     saveCta: "Simpan avatar saya",
     savingCta: "Menyimpan…",
-    validationError: "Mohon periksa pilihan avatar Anda dan coba lagi.",
-    submitError: "Avatar Anda belum bisa disimpan. Silakan coba lagi."
+    validationError: "Mohon periksa pilihan avatar Anda dan coba lagi."
   },
   game: {
     guide: {
@@ -261,13 +267,14 @@ export const id = {
       thread: "Ikuti benang merah untuk menemui {{name}}.",
       camera: "Ketuk kamera untuk mengumpulkan kenangan.",
       collectible: "Ketuk benda yang bersinar untuk mengumpulkan kenangan.",
-      npc: "Ketuk balon percakapan untuk membaca ucapan tamu.",
+      npc: "Kenali tamu kami! Ketuk avatar untuk melihat nama dan ucapan, jika ada.",
       memories: "Buka Kenangan untuk melihat yang sudah kamu temukan.",
       interact: "Ketuk Interaksi untuk melanjutkan.",
       partner: "Ketuk {{name}} untuk melanjutkan."
     },
     found: "Ditemukan {{number}}/{{total}}",
-    fallbackWish: "Selamat menempuh hidup baru!",
+    guestLabel: "Tamu undangan",
+    guestJoined: "Tamu ini ikut menjadi bagian dari kisah kami.",
     discovered: "Kamu menemukan kenangan baru!",
     secretFound: "Kamu menemukan kenangan RAHASIA!",
     discoverHint: "Tersimpan di “Kenangan”.",

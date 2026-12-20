@@ -57,6 +57,8 @@ async function mockInvitation(page, defaultLanguage, rsvp = guest.rsvp) {
           .join("\n")
       });
     }
+    // WebKit also routes Phaser's in-memory images through this handler.
+    if (url.protocol === "blob:") return route.continue();
     if (url.origin !== origin) return route.abort();
     const path = url.pathname;
     if (path.startsWith("/font/"))
@@ -70,6 +72,214 @@ async function mockInvitation(page, defaultLanguage, rsvp = guest.rsvp) {
     if (path.startsWith("/assets/") || path === "/favicon.svg")
       return route.fulfill({ path: "dist" + path });
     return route.abort();
+  });
+}
+
+test("progress follows the visible content and the chevron retires on scroll", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en", null);
+  await page.goto(origin + "/i/preview-token");
+  const track = page.locator(".scroll-progress");
+  const cue = page.locator(".scroll-cue");
+  const open = page.getByRole("button", { name: /tap to open invitation/i });
+  await expect(open).toBeVisible();
+  await expect(track).toHaveCount(0);
+  await open.tap();
+  await expect(page.locator("[data-hero-image]")).toBeVisible();
+  await expect(track).toBeHidden();
+
+  await page.setViewportSize({ width: 320, height: 510 });
+  await expect(cue).toBeVisible();
+  await page.getByRole("link", { name: "RSVP" }).tap();
+  await expect(page.locator("#rsvp")).toBeVisible();
+  await expect(cue).toBeVisible();
+  const progress = () =>
+    track.evaluate(
+      (el) =>
+        el.firstElementChild.getBoundingClientRect().width / el.clientWidth
+    );
+  const header = await page.locator("header").boundingBox();
+  expect((await track.boundingBox()).y).toBe(header.y + header.height);
+  expect((await track.boundingBox()).height).toBe(4);
+  const initial = await progress();
+  expect(initial).toBeGreaterThan(0);
+  expect(initial).toBeLessThan(1);
+  await page.evaluate(() => globalThis.scrollTo(0, 600));
+  await expect.poll(progress).toBeGreaterThan(initial);
+  await expect(cue).toBeHidden();
+  await page.evaluate(() => globalThis.scrollTo(0, 0));
+  await expect.poll(progress).toBeCloseTo(initial, 2);
+  await expect(cue).toBeHidden();
+  await page.evaluate(() =>
+    globalThis.scrollTo(0, globalThis.document.body.scrollHeight)
+  );
+  await expect.poll(progress).toBeCloseTo(1, 3);
+  await page.locator("header a").tap();
+  await expect(page.locator("[data-hero-image]")).toBeVisible();
+  await expect(cue).toBeVisible();
+  await page.getByRole("link", { name: /play our story/i }).tap();
+  await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect(track).toHaveCount(0);
+});
+
+for (const [width, height, motion, language, updating] of [
+  [390, 844, "no-preference", "en", false],
+  [320, 550, "reduce", "id", false],
+  [568, 320, "reduce", "zh-Hant", true]
+]) {
+  test(
+    "RSVP choices reveal the submit action without saving at " + width + "px",
+    async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: motion });
+      await mockInvitation(page, language, updating ? guest.rsvp : null);
+      const saves = [];
+      await page.route("**/rsvps/mine", (route) => {
+        const payload = route.request().postDataJSON();
+        saves.push(payload);
+        return route.fulfill({
+          json: { ...payload, updatedAt: "2026-12-20T01:02:03Z" }
+        });
+      });
+      await page.goto(origin + "/i/preview-token/details");
+      const form = page.locator("#rsvp-form");
+      const choices = form.locator("fieldset button");
+      const submit = form.locator('button[type="submit"]');
+      await expect(choices.first()).toBeVisible();
+      await page.evaluate(() => globalThis.document.fonts.ready);
+
+      for (const choice of [0, 0, 1]) {
+        await form.evaluate((el) =>
+          globalThis.scrollTo(
+            0,
+            el.getBoundingClientRect().top + globalThis.scrollY - 150
+          )
+        );
+        await choices.nth(choice).tap();
+        await expect(choices.nth(choice)).toHaveAttribute(
+          "aria-pressed",
+          "true"
+        );
+        await expect(submit).toBeInViewport({ ratio: 1 });
+        await expect(form.getByRole("status")).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() =>
+            submit.evaluate((el) => globalThis.getComputedStyle(el).boxShadow)
+          )
+          .not.toBe("none");
+        if (width === 390) {
+          await expect
+            .poll(() =>
+              page.evaluate(
+                () =>
+                  globalThis.document.documentElement.scrollHeight -
+                  globalThis.scrollY -
+                  globalThis.innerHeight
+              )
+            )
+            .toBeLessThan(2);
+          expect((await form.boundingBox()).y).toBeGreaterThan(56);
+        }
+        expect(saves).toHaveLength(0);
+      }
+      await submit.tap();
+      await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
+      expect(saves).toEqual([
+        { isAttending: false, dietaryRestrictions: null }
+      ]);
+    }
+  );
+}
+
+for (const [width, height] of [
+  [568, 320],
+  [320, 568]
+]) {
+  test(`keyboard RSVP choices stay below the navbar at ${width}×${height}`, async ({
+    page,
+    browserName
+  }) => {
+    await page.setViewportSize({ width, height });
+    await mockInvitation(page, "en", null);
+    await page.goto(origin + "/i/preview-token/details");
+    const choices = page.locator("#rsvp-form fieldset button");
+    const yes = choices.first();
+    const no = choices.last();
+    await yes.focus();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await yes.press("Space");
+    await expect(yes).toHaveAttribute("aria-pressed", "true");
+    const expectVisibleFocus = async (button) => {
+      await expect(button).toBeFocused();
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const header = await page.locator("header").boundingBox();
+      expect((await button.boundingBox()).y).toBeGreaterThan(
+        header.y + header.height
+      );
+    };
+    await expectVisibleFocus(yes);
+    // WebKit on macOS needs Option+Tab to include buttons in the tab order.
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+    await expectVisibleFocus(no);
+    await page.keyboard.press("Enter");
+    await expect(no).toHaveAttribute("aria-pressed", "true");
+    await expectVisibleFocus(no);
+  });
+}
+
+for (const [choice, motion] of [
+  [0, "reduce"],
+  [1, "no-preference"]
+]) {
+  test(`a repeated attendance tap cannot submit the RSVP (${motion})`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: motion });
+    await mockInvitation(page, "en", null);
+    const saves = [];
+    await page.route("**/rsvps/mine", (route) => {
+      const payload = route.request().postDataJSON();
+      saves.push(payload);
+      return route.fulfill({
+        json: { ...payload, updatedAt: "2026-12-20T01:02:03Z" }
+      });
+    });
+    await page.goto(origin + "/i/preview-token/details");
+    const answer = page.locator("#rsvp-form fieldset button").nth(choice);
+    await answer.waitFor();
+    await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      globalThis.scrollTo(0, globalThis.document.body.scrollHeight);
+    });
+    const box = await answer.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(x, y);
+    // Wait for the real scroll to put Submit underneath the first tap.
+    await page.waitForFunction(
+      ([x, y]) =>
+        globalThis.document
+          .elementFromPoint(x, y)
+          ?.closest('#rsvp-form button[type="submit"]'),
+      [x, y]
+    );
+    await page.touchscreen.tap(x, y);
+    const submit = page.locator('#rsvp-form button[type="submit"]');
+    await expect(submit).toBeEnabled();
+    expect(saves).toHaveLength(0);
+    if (motion === "reduce") {
+      await submit.press("Enter");
+    } else {
+      await page.waitForTimeout(550);
+      await page.touchscreen.tap(x, y);
+    }
+    await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
+    expect(saves).toEqual([
+      { isAttending: choice === 0, dietaryRestrictions: null }
+    ]);
   });
 }
 
@@ -103,6 +313,85 @@ for (const [locale, language] of [
 ]) {
   test.describe(language, () => {
     test.use({ locale });
+
+    test("validation and failed saves leave submit buttons in place", async ({
+      page
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await mockInvitation(page, language);
+      await page.route("**/wishes?*", (route) =>
+        route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+      );
+      for (const [path, limit] of [
+        ["details", 500],
+        ["confirmed", 1000]
+      ]) {
+        await page.goto(origin + "/i/preview-token/" + path);
+        const field = page.getByRole("textbox");
+        const submit = page.locator('form button[type="submit"]');
+        await field.waitFor();
+        await page.evaluate(() => globalThis.document.fonts.ready);
+        const position = () =>
+          submit.evaluate(
+            (el) => el.getBoundingClientRect().top + globalThis.scrollY
+          );
+        for (const scale of [100, 200]) {
+          await page.addStyleTag({ content: "html{font-size:" + scale + "%}" });
+          const initial = await position();
+          await field.fill("X".repeat(limit + 1));
+          await expect(field).toHaveAttribute("aria-invalid", "true");
+          expect(await position()).toBeCloseTo(initial, 0);
+          await field.fill("OK");
+          expect(await position()).toBeCloseTo(initial, 0);
+        }
+        let finishSave;
+        const pending = new Promise((resolve) => {
+          finishSave = resolve;
+        });
+        await page.route(
+          "**/mine",
+          async (route) => {
+            await pending;
+            await route.fulfill({
+              status: 500,
+              json: { error: "Save failed" }
+            });
+          },
+          { times: 1 }
+        );
+        const before = await position();
+        const height = await submit.evaluate((el) => el.offsetHeight);
+        await submit.tap();
+        try {
+          await expect(submit).toHaveAttribute("aria-busy", "true");
+          expect(await submit.evaluate((el) => el.offsetHeight)).toBe(height);
+        } finally {
+          finishSave();
+        }
+        await expect(page.getByRole("alert")).toBeVisible();
+        expect(await position()).toBeCloseTo(before, 0);
+        const notification = page.locator(".invite-notice");
+        expect(
+          await notification.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight
+          )
+        ).toBe(true);
+        // Measure the resting position after the entrance animation.
+        await expect
+          .poll(() =>
+            notification.evaluate((el) => el.getBoundingClientRect().bottom)
+          )
+          .toBeCloseTo(568 - 8, 0);
+        const noticeBox = await notification.boundingBox();
+        const submitBox = await submit.boundingBox();
+        expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(noticeBox.y);
+        await notification.locator('button[type="button"]').tap();
+        await expect(field).toHaveValue("OK");
+        expect(await position()).toBeCloseTo(before, 0);
+      }
+    });
     for (const width of [320, 390]) {
       test(`invitation at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 740 });
@@ -120,6 +409,18 @@ for (const [locale, language] of [
         await page.goto(origin + "/i/preview-token/details");
         const form = page.locator("#rsvp");
         await expect(form.locator("textarea")).toBeVisible();
+        const heading = page.locator("#couple-intro-heading");
+        await page.evaluate(() => globalThis.document.fonts.ready);
+        expect(
+          await heading.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.clientHeight <=
+                Math.ceil(
+                  parseFloat(globalThis.getComputedStyle(el).lineHeight)
+                )
+          )
+        ).toBe(true);
         // The sticky page header would obscure part of the full-height section.
         await page.addStyleTag({
           content: "header { position: static !important; }"
@@ -141,6 +442,141 @@ for (const [locale, language] of [
         await expect(page).toHaveScreenshot(prefix + "-pov.png");
       });
     }
+  });
+}
+
+test("the kiss bounces only before discovery and when motion is allowed", async ({
+  page
+}) => {
+  await mockInvitation(page, "en");
+  await page.goto(origin + "/i/preview-token/details");
+  const kiss = page.getByRole("button", { name: "Kiss", exact: true });
+  const image = kiss.locator("img");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(image).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(image).toHaveCSS("animation-name", "kiss-bounce");
+  await kiss.tap();
+  await expect(kiss).toBeDisabled();
+  await expect(image).toHaveCSS("animation-name", "none");
+});
+
+for (const [width, height, scale, motion] of [
+  [390, 740, 100, "no-preference"],
+  [320, 568, 200, "reduce"],
+  [568, 320, 100, "reduce"]
+]) {
+  test(`avatar stays visible while editing at ${width}×${height}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: motion });
+    await mockInvitation(page, "id");
+    await page.goto(origin + "/i/preview-token/avatar");
+    await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    const preview = page.locator("main svg[role=img]");
+    const tabs = page.getByRole("tab");
+    await expect(preview).toBeVisible();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const initial = await preview.boundingBox();
+    for (let i = 0; i < 3; i++) {
+      if (i) await tabs.nth(i).tap();
+      await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
+      await page.evaluate(() =>
+        globalThis.scrollTo({
+          top: globalThis.document.body.scrollHeight,
+          behavior: "instant"
+        })
+      );
+      await expect(preview).toBeInViewport({ ratio: 1 });
+      const action = page.getByRole("tabpanel").getByRole("button").last();
+      // Check the action is actually tappable, even under a sticky preview.
+      await expect
+        .poll(() =>
+          action.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            return el.contains(
+              globalThis.document.elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2
+              )
+            );
+          })
+        )
+        .toBe(true);
+      if (!i) {
+        const heightAfterScroll = () =>
+          preview.evaluate((el) => el.getBoundingClientRect().height);
+        if (motion === "reduce")
+          expect(await heightAfterScroll()).toBe(initial.height);
+        else await expect.poll(heightAfterScroll).toBeLessThan(initial.height);
+      }
+    }
+  });
+}
+
+for (const [width, height, scale] of [
+  [320, 568, 100],
+  [320, 410, 200],
+  [540, 320, 200]
+]) {
+  test(`avatar save failures are readable and retryable at ${width}×${height}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockInvitation(page, "en");
+    const attempts = [];
+    await page.route("**/characters/mine", (route) => {
+      const payload = route.request().postDataJSON();
+      attempts.push(payload);
+      return attempts.length === 1
+        ? route.fulfill({ status: 500, json: { error: "Save failed" } })
+        : route.fulfill({ json: payload });
+    });
+    await page.goto(origin + "/i/preview-token/avatar");
+    await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    await page.getByRole("tab", { name: "Accessories" }).tap();
+    await page.getByRole("button", { name: "Glasses" }).tap();
+    const save = page.getByRole("button", { name: "Create my avatar" });
+    await save.tap();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("couldn't save your avatar");
+    // A sticky element can obscure an alert that is technically in the viewport.
+    await expect
+      .poll(() =>
+        alert.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return [rect.top + 2, rect.bottom - 2].every((y) =>
+            el.contains(
+              globalThis.document.elementFromPoint(rect.x + rect.width / 2, y)
+            )
+          );
+        })
+      )
+      .toBe(true);
+    if (width === 320 && scale === 100) {
+      const saveBox = await save.boundingBox();
+      expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(
+        (await alert.boundingBox()).y
+      );
+      // Hit-test the editor controls while the error is still visible.
+      await page.getByRole("tab", { name: "Outfit" }).tap();
+      await page
+        .getByRole("link", { name: /close avatar customizer/i })
+        .tap({ timeout: 3000 });
+      await expect(page).toHaveURL(
+        origin + "/i/preview-token/confirmed#avatar"
+      );
+      await page.getByRole("link", { name: "Review", exact: true }).tap();
+      await page.getByRole("tab", { name: "Accessories" }).tap();
+      await page.getByRole("button", { name: "Try again" }).tap();
+    } else {
+      await save.tap();
+    }
+    await expect(page).toHaveURL(origin + "/i/preview-token/confirmed#avatar");
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
   });
 }
 
@@ -184,6 +620,307 @@ test.describe("narrow screens with enlarged text", () => {
       }
     });
   }
+});
+
+for (const source of ["wish", "rsvp"]) {
+  test(`double-tapping Review cannot resubmit a failed ${source}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockInvitation(page, "en");
+    await page.route("**/wishes?*", (route) =>
+      route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+    );
+    const attempts = [];
+    const endpoint = source === "wish" ? "**/wishes/mine" : "**/rsvps/mine";
+    await page.route(endpoint, (route) => {
+      attempts.push(route.request().postDataJSON());
+      return route.fulfill({ status: 500, json: { error: "Save failed" } });
+    });
+    const path = source === "wish" ? "confirmed" : "details#rsvp";
+    await page.goto(origin + "/i/preview-token/" + path);
+    if (source === "wish") {
+      await page.locator("#wedding-wish-input").fill("Best wishes!");
+    } else {
+      await page.locator("#rsvp-form fieldset button").last().tap();
+    }
+    await page.locator(`#${source}-form button[type=submit]`).tap();
+    await expect(page.locator(".invite-notice")).toBeVisible();
+    await page.locator("header a").tap();
+    const review = page.getByRole("link", { name: "Review", exact: true });
+    const box = await review.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(x, y);
+    const retry = page.getByRole("button", { name: "Try again" });
+    await page.waitForFunction(
+      ([x, y]) =>
+        globalThis.document
+          .elementFromPoint(x, y)
+          ?.closest('.invite-notice button[type="submit"]'),
+      [x, y]
+    );
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(550);
+    expect(attempts).toHaveLength(1);
+    await retry.tap();
+    await expect.poll(() => attempts.length).toBe(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+  });
+}
+
+test("Review opens a failed wish immediately and the feed never steals focus", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await mockInvitation(page, "en");
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route("**/wishes?*", async (route) => {
+    if (++requests > 1) await pending;
+    await route.fulfill({
+      json: { wishes: [], total: 0, limit: 3, offset: 0 }
+    });
+  });
+  await page.route("**/wishes/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  await page.goto(origin + "/i/preview-token/confirmed");
+  const wish = page.locator("#wedding-wish-input");
+  await expect(
+    page.getByText("Be the first to leave us a wedding wish!")
+  ).toBeVisible();
+  await wish.fill("Best wishes!");
+  await page.locator("#wish-form button").tap();
+  await expect(page.locator(".invite-notice")).toBeVisible();
+  await page.locator("header a").tap();
+  await page.locator(".invite-notice a").tap();
+  try {
+    await expect(page.locator("#wishes")).toBeFocused();
+    await expect(wish).toBeInViewport({ ratio: 1 });
+    await expect(wish).toHaveValue("Best wishes!");
+    await wish.tap();
+    await expect(wish).toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(
+    page.getByText("Be the first to leave us a wedding wish!")
+  ).toBeVisible();
+  await expect(wish).toBeFocused();
+});
+
+test("dismissing a notice keeps centred actions in place", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  await page.route("**/rsvps/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  for (const target of ["home", "play"]) {
+    await page.goto(origin + "/i/preview-token/details#rsvp");
+    await page.locator("#rsvp-form button[type=submit]").tap();
+    await expect(page.locator(".invite-notice")).toBeVisible();
+    await page.locator("header a").tap();
+    const homeAction = page.getByRole("link", { name: /play our story/i });
+    if (target === "play") await homeAction.tap();
+    const action =
+      target === "play"
+        ? page.getByRole("button", { name: /play this story/i })
+        : homeAction;
+    await expect(action).toBeVisible();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const before = await action.boundingBox();
+    await page.getByRole("button", { name: "Dismiss notification" }).tap();
+    await expect(page.locator(".invite-notice")).toHaveCount(0);
+    expect((await action.boundingBox()).y).toBeCloseTo(before.y, 0);
+  }
+});
+
+test("avatar actions stay still at the page end when a notice expires or is dismissed", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  await page.route("**/wishes?*", (route) =>
+    route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+  );
+  await page.route("**/characters/mine", (route) =>
+    route.fulfill({
+      json: {
+        ...route.request().postDataJSON(),
+        updatedAt: "2026-12-20T01:02:03Z"
+      }
+    })
+  );
+  for (const dismiss of [false, true]) {
+    await page.goto(origin + "/i/preview-token/avatar");
+    await page.locator("#avatar-tab-accessories").tap();
+    await page.locator("#avatar-form button").tap();
+    await expect(page.locator("#avatar")).toBeFocused();
+    await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      globalThis.scrollTo(0, globalThis.document.documentElement.scrollHeight);
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            globalThis.document.documentElement.scrollHeight -
+            globalThis.innerHeight -
+            globalThis.scrollY
+        )
+      )
+      .toBeLessThan(1);
+    const notice = page.locator(".invite-notice");
+    await expect(notice).toBeVisible();
+    const play = page.locator("#avatar a").last();
+    const before = await play.boundingBox();
+    expect(before.y + before.height).toBeLessThanOrEqual(
+      (await notice.boundingBox()).y
+    );
+    if (dismiss) await notice.getByRole("button").tap();
+    await expect(notice).toHaveCount(0, { timeout: 6000 });
+    expect((await play.boundingBox()).y).toBeCloseTo(before.y, 0);
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    await expect(page.locator(".invite-clearance")).toHaveCSS("height", "0px");
+  }
+});
+
+test("a queued error yields to the wish field on short keyboard viewports", async ({
+  page
+}) => {
+  await mockInvitation(page, "en");
+  await page.route("**/wishes?*", (route) =>
+    route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+  );
+  await page.route("**/rsvps/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  for (const [width, height, scale, visibleHeight] of [
+    [568, 320, 100, 140],
+    [320, 568, 150, 260],
+    [320, 568, 200, 260]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(origin + "/i/preview-token/details#rsvp");
+    await page.locator("#rsvp-form button[type=submit]").tap();
+    const notice = page.locator(".invite-notice");
+    await expect(notice).toBeVisible();
+    await page.locator('main a[href$="/confirmed"]').tap();
+    await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    const field = page.locator("#wedding-wish-input");
+    await field.tap();
+    await page.evaluate((value) => {
+      const viewport = globalThis.visualViewport;
+      Object.defineProperty(viewport, "height", { configurable: true, value });
+      viewport.dispatchEvent(new globalThis.Event("resize"));
+    }, visibleHeight);
+    await expect(notice).toBeHidden();
+    await expect(field).toBeFocused();
+    const rect = await field.boundingBox();
+    expect(rect.y).toBeGreaterThanOrEqual(
+      (await page.locator("header").boundingBox()).height
+    );
+    expect(rect.y + Math.min(rect.height, 64)).toBeLessThanOrEqual(
+      visibleHeight
+    );
+    await field.fill("Best wishes!");
+    await page.evaluate(() => {
+      const viewport = globalThis.visualViewport;
+      delete viewport.height;
+      viewport.dispatchEvent(new globalThis.Event("resize"));
+    });
+    await field.blur();
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("couldn't save your RSVP");
+    await expect(field).toHaveValue("Best wishes!");
+  }
+});
+
+test("save errors clear the keyboard, hide in gameplay and return on POV selection", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  await page.route("**/wishes?*", (route) =>
+    route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+  );
+  await page.route("**/characters?*", (route) =>
+    route.fulfill({ json: { characters: [] } })
+  );
+  await page.route("**/rsvps/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  await page.goto(origin + "/i/preview-token/details#rsvp");
+  await page.locator("#rsvp-form button[type=submit]").tap();
+  const notice = page.locator(".invite-notice");
+  const bottom = () =>
+    notice.evaluate((el) => el.getBoundingClientRect().bottom);
+  await expect.poll(bottom).toBeCloseTo(836, 0);
+  await page.locator('main a[href$="/confirmed"]').tap();
+  const wish = page.locator("#wedding-wish-input");
+  await wish.tap();
+  await expect(wish).toBeFocused();
+  // Emulate a keyboard opening and the browser panning the visual viewport.
+  await page.evaluate(() => {
+    const viewport = globalThis.visualViewport;
+    Object.defineProperty(viewport, "height", {
+      configurable: true,
+      value: 440
+    });
+    viewport.dispatchEvent(new globalThis.Event("resize"));
+  });
+  await expect.poll(bottom).toBeCloseTo(432, 0);
+  await expect
+    .poll(() => wish.evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThanOrEqual((await notice.boundingBox()).y);
+  await page.evaluate(() => {
+    const viewport = globalThis.visualViewport;
+    Object.defineProperty(viewport, "offsetTop", {
+      configurable: true,
+      value: 50
+    });
+    viewport.dispatchEvent(new globalThis.Event("scroll"));
+  });
+  await expect.poll(bottom).toBeCloseTo(482, 0);
+  await page.evaluate(() => {
+    const viewport = globalThis.visualViewport;
+    delete viewport.height;
+    delete viewport.offsetTop;
+    viewport.dispatchEvent(new globalThis.Event("resize"));
+  });
+  await page.locator("header a").tap();
+  await expect(page.locator("[data-hero-image]")).toBeVisible();
+  await expect.poll(bottom).toBeCloseTo(836, 0);
+  await page.getByRole("link", { name: /play our story/i }).tap();
+  await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect.poll(bottom).toBeCloseTo(836, 0);
+  await page.getByRole("button", { name: /play this story/i }).tap();
+  const hud = page.locator(".hud-controls");
+  await expect(hud).toBeVisible({ timeout: 18000 });
+  await expect(page.locator(".scroll-progress")).toHaveCount(0);
+  for (const [width, height] of [
+    [390, 844],
+    [568, 320]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(notice).toHaveCount(0);
+    await expect(page.locator(".game-guide")).toContainText("Tap the path");
+    expect(
+      await page.evaluate(
+        () => globalThis.document.documentElement.scrollHeight
+      )
+    ).toBe(height);
+  }
+  await page.getByRole("button", { name: "Switch POV" }).tap();
+  await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect(notice).toContainText("We couldn't save your RSVP.");
+  await expect.poll(bottom).toBeCloseTo(312, 0);
+  await notice.getByRole("link", { name: "Review" }).tap();
+  await expect(notice.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 test("tap through the classroom and remember the tutorial choice across POVs", async ({

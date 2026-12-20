@@ -49,22 +49,14 @@ type WishesFeedResult =
   | { token: string; requestKey: string; status: "error" };
 
 type WishesFeedProps = {
-  page: number;
-  refreshVersion: number;
-  onPageChange: (page: number) => void;
-  onRetry: () => void;
   onInitialSettle?: () => void;
 };
 
-const WishesFeed = ({
-  page,
-  refreshVersion,
-  onPageChange,
-  onRetry,
-  onInitialSettle
-}: WishesFeedProps) => {
+const WishesFeed = ({ onInitialSettle }: WishesFeedProps) => {
   const { t, i18n } = useTranslation();
-  const { guest, token } = useInviteContext();
+  const { token } = useInviteContext();
+  const [page, setPage] = useState(1);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [feedResult, setFeedResult] = useState<WishesFeedResult | null>(null);
   const feedContainerRef = useRef<HTMLDivElement>(null);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
@@ -80,7 +72,7 @@ const WishesFeed = ({
     onInitialSettleRef.current = onInitialSettle;
   }, [onInitialSettle]);
 
-  const feedRequestKey = `${token}:${page}:${refreshVersion}:${guest.wish?.updatedAt ?? ""}`;
+  const feedRequestKey = `${token}:${page}:${refreshVersion}`;
   const isLoadingFeed = feedResult?.requestKey !== feedRequestKey;
 
   useEffect(() => {
@@ -95,7 +87,7 @@ const WishesFeed = ({
         if (page > lastPage) {
           // Discard the previous result even if its key matches the fallback page.
           setFeedResult(null);
-          onPageChange(lastPage);
+          setPage(lastPage);
           return;
         }
         setFeedResult({
@@ -114,7 +106,7 @@ const WishesFeed = ({
     return () => {
       isCancelled = true;
     };
-  }, [token, page, feedRequestKey, onPageChange]);
+  }, [token, page, feedRequestKey]);
 
   const totalWishes =
     feedResult?.token === token && feedResult.status === "loaded"
@@ -172,7 +164,7 @@ const WishesFeed = ({
     // when we move to a new page, if we succeed, then keep focus on the next page arrow
     // if we fail, then focus on the retry button -> we prep for this by setting shouldFocusRetryRef to true here, and then in the effect above we will focus on the retry button if we fail
     shouldFocusRetryRef.current = true;
-    onPageChange(nextPage);
+    setPage(nextPage);
   };
 
   const handleRetryClick = () => {
@@ -180,7 +172,7 @@ const WishesFeed = ({
     shouldFocusRetryRef.current = true;
     // If clicking Try again succeeds, focus moves cleanly onto the guest wishes heading right above the reloaded wishes.
     shouldFocusHeadingOnSuccessRef.current = true;
-    onRetry();
+    setRefreshVersion((count) => count + 1);
   };
 
   return (

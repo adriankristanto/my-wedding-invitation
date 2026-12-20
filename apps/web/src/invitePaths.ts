@@ -1,4 +1,10 @@
 import type { GuestLanguage } from "@my-wedding-invitation/shared/languages";
+import type { StoryPov } from "./game/types";
+
+export function storyPovFromQuery(params: URLSearchParams): StoryPov | null {
+  const pov = params.get("pov");
+  return pov === "adrian" || pov === "josephine" ? pov : null;
+}
 
 export function createInvitePaths(token: string, hint?: GuestLanguage) {
   const base = `/i/${encodeURIComponent(token)}`;

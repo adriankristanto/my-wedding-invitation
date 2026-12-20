@@ -11,13 +11,9 @@ const RsvpSummarySection = () => {
   const isUpdatingRsvp = rsvpSubmission.status === "submitting";
   const hasRsvpError = rsvpSubmission.status === "error";
 
-  const heading = isUpdatingRsvp
-    ? t("confirmed.updatingTitle")
-    : hasRsvpError
-      ? t("confirmed.errorTitle")
-      : hasRsvp
-        ? t("confirmed.title")
-        : t("confirmed.unconfirmedTitle");
+  const heading = hasRsvp
+    ? t("confirmed.title")
+    : t("confirmed.unconfirmedTitle");
 
   const responseLabel = !hasRsvp
     ? t("confirmed.notConfirmedYet")
@@ -34,7 +30,7 @@ const RsvpSummarySection = () => {
   return (
     <section
       aria-labelledby="rsvp-confirmed-heading"
-      className="bg-linear-to-b from-ink to-[#353548] px-8 pt-12 pb-14 text-center text-surface"
+      className="bg-linear-to-b from-ink to-[#353548] px-[min(2rem,8vw)] pt-12 pb-14 text-center text-surface"
     >
       <p className="text-xs font-medium tracking-[0.28em] text-surface/85 uppercase">
         {t("confirmed.eyebrow")}
@@ -46,24 +42,6 @@ const RsvpSummarySection = () => {
       >
         {heading}
       </h1>
-
-      {isUpdatingRsvp && (
-        <p
-          role="status"
-          className="mx-auto mt-4 max-w-xs rounded-xl border border-surface/25 bg-surface/10 px-4 py-2.5 text-xs font-medium text-surface/90"
-        >
-          {t("confirmed.rsvpPendingNotice")}
-        </p>
-      )}
-
-      {hasRsvpError && (
-        <p
-          role="alert"
-          className="mx-auto mt-4 max-w-xs rounded-xl border border-rosegold/60 bg-rosegold/15 px-4 py-2.5 text-xs font-medium text-rosegold"
-        >
-          {t("confirmed.rsvpErrorNotice")}
-        </p>
-      )}
 
       <p className="mt-6 text-base text-surface/90">
         <span>{t("confirmed.responsePrefix")} </span>
@@ -97,7 +75,9 @@ const RsvpSummarySection = () => {
         to={`${paths.details}#rsvp`}
         className="mt-4 inline-block w-full max-w-xs rounded-2xl border-2 border-surface/80 bg-transparent px-6 py-3.5 text-center text-sm font-bold tracking-wide text-surface transition-colors hover:bg-surface/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold"
       >
-        <span className="inline-block">{ctaLabel}</span>
+        <span className="inline-block">
+          {isUpdatingRsvp ? t("confirmed.rsvpPendingNotice") : ctaLabel}
+        </span>
       </Link>
     </section>
   );

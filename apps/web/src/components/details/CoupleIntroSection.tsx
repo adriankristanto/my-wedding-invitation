@@ -26,7 +26,7 @@ const CoupleIntroSection = () => {
 
         <h1
           id="couple-intro-heading"
-          className="mt-2 font-display text-3xl leading-snug text-surface"
+          className="mt-2 w-[92cqw] font-display text-[clamp(1rem,5.1cqw,1.5rem)] leading-snug text-balance wrap-anywhere text-surface"
         >
           {t("details.title")}
         </h1>
@@ -44,7 +44,7 @@ const CoupleIntroSection = () => {
           <p className="mt-5 text-xl font-bold tracking-wide text-surface">
             {t("details.groomName")}
           </p>
-          <p className="mt-1.5 max-w-xs text-xs leading-relaxed font-light text-surface/80">
+          <p className="mt-1.5 max-w-xs text-sm leading-relaxed font-medium text-surface/80">
             {t("details.groomParents")}
           </p>
         </div>
@@ -64,7 +64,7 @@ const CoupleIntroSection = () => {
           <p className="mt-5 text-xl leading-snug font-bold tracking-wide text-surface">
             {t("details.brideName")}
           </p>
-          <p className="mt-1.5 max-w-xs text-xs leading-relaxed font-light text-surface/80">
+          <p className="mt-1.5 max-w-xs text-sm leading-relaxed font-medium text-surface/80">
             {t("details.brideParents")}
           </p>
         </div>

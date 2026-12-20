@@ -38,10 +38,19 @@ export const en = {
       "We couldn’t reset the game in this browser. Try again or continue without resetting.",
     continue: "Continue without reloading"
   },
+  notifications: {
+    dismiss: "Dismiss notification",
+    review: "Review",
+    rsvpSaved: "Your RSVP was saved.",
+    wishSaved: "Thank you! Your wish was saved.",
+    avatarSaved: "Your avatar was saved.",
+    rsvpError: "We couldn't save your RSVP.",
+    wishError: "We couldn't save your wish.",
+    avatarError: "We couldn't save your avatar."
+  },
   errors: {
-    textTooLong:
-      "Please shorten your message to {{count}} characters or fewer.",
-    textTooLarge: "This text takes up too much space. Please shorten it.",
+    textTooLong: "Limit: {{count}} characters.",
+    textTooLarge: "Please shorten this text.",
     missingTokenTitle: "Personal Invitation Required",
     missingTokenBody:
       "Please open the personal invitation link shared with you to view your wedding invitation.",
@@ -107,13 +116,16 @@ export const en = {
     eyebrow: "RSVP",
     title: "Kindly Confirm Your Attendance",
     confirmedTitle: "Your RSVP Is Confirmed",
+    unsavedTitle: "Unsaved Changes",
+    savedResponse: "Last saved RSVP: {{response}}",
     confirmedSubtitle: "Need to make changes? Update your response below.",
     question: "Will you be attending?",
     yesOption: "YES!",
     noOption: "No",
     yesMessage: "Great, we can’t wait to see you!",
-    noMessage:
-      "We’ll miss you! We’d still love to hear from you in the guestbook.",
+    noMessage: "We’ll miss you!",
+    submitHint: "Please submit your RSVP below.",
+    updateHint: "To save changes, update your RSVP below.",
     seatsLabel: "Seats reserved for you",
     seatsReserved: "{{count}}",
     seatsHint:
@@ -125,19 +137,14 @@ export const en = {
     submitting: "Submitting...",
     viewConfirmedLink: "View Wishes & Avatar",
     selectRequired: "Please select whether you will be attending.",
-    validationError: "Please check your input and try again.",
-    submitError: "We couldn't save your RSVP right now. Please try again."
+    validationError: "Please check your input and try again."
   },
   confirmed: {
     pagination: "Guest wishes pagination",
     eyebrow: "RSVP",
     title: "Thank You for Confirming Your RSVP",
-    updatingTitle: "Updating Your RSVP",
-    errorTitle: "RSVP Update Not Saved",
     unconfirmedTitle: "We’d Love to Hear From You",
     rsvpPendingNotice: "Saving your latest RSVP update...",
-    rsvpErrorNotice:
-      "Your latest RSVP update couldn't be saved. Please review and try again.",
     retryRsvpCta: "Review & retry RSVP",
     responsePrefix: "Your response:",
     attendingYes: "Attending",
@@ -158,26 +165,23 @@ export const en = {
     wishSubmit: "Submit message",
     wishUpdate: "Update message",
     wishSubmitting: "Sending...",
-    wishSaved: "Thank you! Your wedding wish has been saved.",
-    wishValidationError: "Please write a message (up to 1,000 characters).",
-    wishSubmitError:
-      "We couldn't save your message right now. Please try again.",
+    wishValidationError: "Please write a message.",
     guestsHeading: "Wishes from our guests",
     wishesLoading: "Loading guest wishes...",
     wishesEmpty: "Be the first to leave us a wedding wish!",
     wishesLoadError: "We couldn't load guest wishes right now.",
     previousPage: "Previous page",
     nextPage: "Next page",
-    avatarEyebrow: "Create your avatar",
+    avatarEyebrow: "Your avatar",
     avatarTitle: "Join Us in The Game",
     avatarBody:
-      "Your avatar and personal message will appear in our game, becoming a part of our shared memories.",
+      "Create your avatar to join our story! Guests can tap it to see your name and any wish you’ve shared.",
+    savedAvatarBody:
+      "Other guests can tap your avatar in the game to see your name and any wish you’ve shared.",
     createAvatarCta: "Create my avatar",
     editAvatarCta: "Edit my avatar",
     retryAvatarCta: "Review & retry avatar",
     avatarPendingNotice: "Saving your avatar...",
-    avatarErrorNotice:
-      "Your avatar couldn't be saved. Please review and try again.",
     playGameCta: "Directly play the game",
     yourAvatarBadge: "You",
     avatarShelfLabel:
@@ -218,6 +222,8 @@ export const en = {
       scarf: "Scarf",
       glasses: "Glasses",
       helmet: "Helmet",
+      foxMask: "Fox mask",
+      quokkaMask: "Quokka mask",
       beard: "Beard",
       mustache: "Mustache"
     },
@@ -242,13 +248,13 @@ export const en = {
     bottomColorGroupLabel: "Bottom colors",
     shoesColorHeading: "Choose shoes color",
     accessoriesHeading: "Choose accessories",
-    accessoriesHint: "Mix and match (helmet replaces face accessories)",
+    accessoriesHint:
+      "A mask or helmet replaces other face accessories. You can keep the scarf on.",
     nextCta: "Next",
     createCta: "Create my avatar",
     saveCta: "Save my avatar",
     savingCta: "Saving...",
-    validationError: "Please check your avatar choices and try again.",
-    submitError: "We couldn't save your avatar right now. Please try again."
+    validationError: "Please check your avatar choices and try again."
   },
   game: {
     guide: {
@@ -260,13 +266,14 @@ export const en = {
       thread: "Follow the red thread to find {{name}}.",
       camera: "Tap the camera to collect a memory.",
       collectible: "Tap the glowing item to collect a memory.",
-      npc: "Tap a speech bubble to read a guest’s wish.",
+      npc: "Meet our wedding guests! Tap one to see their name and any wish they’ve shared.",
       memories: "Find your discoveries in Our Memories.",
       interact: "Tap Interact to continue.",
       partner: "Tap {{name}} to continue."
     },
     found: "Found {{number}}/{{total}}",
-    fallbackWish: "Congratulations!",
+    guestLabel: "Wedding guest",
+    guestJoined: "This guest joined our story.",
     discovered: "You have found a collectible!",
     secretFound: "You have found a SECRET collectible!",
     discoverHint: "Saved to “Our Memories”.",

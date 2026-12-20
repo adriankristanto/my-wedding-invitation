@@ -76,7 +76,9 @@ export const ACCESSORIES = [
   { id: "glasses", code: "gl" },
   { id: "helmet", code: "hm" },
   { id: "beard", code: "bd" },
-  { id: "mustache", code: "ms" }
+  { id: "mustache", code: "ms" },
+  { id: "foxMask", code: "fx" },
+  { id: "quokkaMask", code: "qk" }
 ] as const;
 
 export type SkinToneId = (typeof SKIN_TONES)[number]["id"];
@@ -96,12 +98,18 @@ export type AvatarConfig = {
   accessories: AccessoryId[];
 };
 
-export const FACE_ACCESSORY_IDS: readonly AccessoryId[] = [
-  "flower",
-  "glasses",
-  "beard",
-  "mustache"
-];
+export function isMask(id: AccessoryId) {
+  return id === "helmet" || id === "foxMask" || id === "quokkaMask";
+}
+
+// Resolve conflicting saved values in catalogue order, preserving legacy helmets.
+function orderedAccessories(ids: readonly AccessoryId[]) {
+  const selected = ACCESSORY_ORDER.filter((id) => ids.includes(id));
+  const mask = selected.find(isMask);
+  return mask
+    ? selected.filter((id) => id === "scarf" || id === mask)
+    : selected;
+}
 
 export const toggleAvatarAccessory = (
   current: readonly AccessoryId[],
@@ -111,19 +119,11 @@ export const toggleAvatarAccessory = (
     return current.filter((id) => id !== accessoryId);
   }
 
-  // Full-face helmet conceals face accessories; keep scarf compatible with everything
-  if (accessoryId === "helmet") {
-    return [
-      ...current.filter((id) => !FACE_ACCESSORY_IDS.includes(id)),
-      "helmet"
-    ];
-  }
-
-  if (FACE_ACCESSORY_IDS.includes(accessoryId)) {
-    return [...current.filter((id) => id !== "helmet"), accessoryId];
-  }
-
-  return [...current, accessoryId];
+  if (accessoryId === "scarf") return [...current, accessoryId];
+  const compatible = current.filter((id) =>
+    isMask(accessoryId) ? id === "scarf" : !isMask(id)
+  );
+  return [...compatible, accessoryId];
 };
 
 export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
@@ -158,9 +158,7 @@ export const getPaletteColor = (id: PaletteColorId) =>
 export const serializeAvatarConfig = (
   config: AvatarConfig
 ): CharacterCustomisation => {
-  const orderedCodes = ACCESSORY_ORDER.filter((id) =>
-    config.accessories.includes(id)
-  )
+  const orderedCodes = orderedAccessories(config.accessories)
     .map((id) => ACCESSORY_TO_CODE.get(id))
     .filter((code): code is string => code !== undefined);
 
@@ -227,12 +225,7 @@ export const parseAvatarConfig = (
         const mapped = CODE_TO_ACCESSORY.get(token.trim());
         if (mapped) parsed.add(mapped);
       }
-      if (parsed.has("helmet")) {
-        for (const faceAccessory of FACE_ACCESSORY_IDS) {
-          parsed.delete(faceAccessory);
-        }
-      }
-      accessories = ACCESSORY_ORDER.filter((id) => parsed.has(id));
+      accessories = orderedAccessories([...parsed]);
     }
   }
 
@@ -258,10 +251,9 @@ export const generateRandomAvatarConfig = (
   if (rng() < 0.7) {
     const first = pickOne(ACCESSORIES, rng).id;
     accessories.push(first);
-    // Avoid combining helmet with flower/glasses clutter on random shelf avatars
-    if (first !== "helmet" && rng() < 0.25) {
+    if (!isMask(first) && rng() < 0.25) {
       const second = pickOne(
-        ACCESSORIES.filter((a) => a.id !== first && a.id !== "helmet"),
+        ACCESSORIES.filter((a) => a.id !== first && !isMask(a.id)),
         rng
       ).id;
       accessories.push(second);
