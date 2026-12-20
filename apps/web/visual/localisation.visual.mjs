@@ -75,6 +75,55 @@ async function mockInvitation(page, defaultLanguage, rsvp = guest.rsvp) {
   });
 }
 
+test("progress follows the visible content and the chevron retires on scroll", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en", null);
+  await page.goto(origin + "/i/preview-token");
+  const track = page.locator(".scroll-progress");
+  const cue = page.locator(".scroll-cue");
+  const open = page.getByRole("button", { name: /tap to open invitation/i });
+  await expect(open).toBeVisible();
+  await expect(track).toHaveCount(0);
+  await open.tap();
+  await expect(page.locator("[data-hero-image]")).toBeVisible();
+  await expect(track).toBeHidden();
+
+  await page.setViewportSize({ width: 320, height: 510 });
+  await expect(cue).toBeVisible();
+  await page.getByRole("link", { name: "RSVP" }).tap();
+  await expect(page.locator("#rsvp")).toBeVisible();
+  await expect(cue).toBeVisible();
+  const progress = () =>
+    track.evaluate(
+      (el) =>
+        el.firstElementChild.getBoundingClientRect().width / el.clientWidth
+    );
+  const header = await page.locator("header").boundingBox();
+  expect((await track.boundingBox()).y).toBe(header.y + header.height);
+  expect((await track.boundingBox()).height).toBe(4);
+  const initial = await progress();
+  expect(initial).toBeGreaterThan(0);
+  expect(initial).toBeLessThan(1);
+  await page.evaluate(() => globalThis.scrollTo(0, 600));
+  await expect.poll(progress).toBeGreaterThan(initial);
+  await expect(cue).toBeHidden();
+  await page.evaluate(() => globalThis.scrollTo(0, 0));
+  await expect.poll(progress).toBeCloseTo(initial, 2);
+  await expect(cue).toBeHidden();
+  await page.evaluate(() =>
+    globalThis.scrollTo(0, globalThis.document.body.scrollHeight)
+  );
+  await expect.poll(progress).toBeCloseTo(1, 3);
+  await page.locator("header a").tap();
+  await expect(page.locator("[data-hero-image]")).toBeVisible();
+  await expect(cue).toBeVisible();
+  await page.getByRole("link", { name: /play our story/i }).tap();
+  await expect(page.getByRole("radiogroup")).toBeVisible();
+  await expect(track).toHaveCount(0);
+});
+
 test("the link language survives an RSVP reload and yields to an explicit choice", async ({
   page
 }) => {
@@ -545,6 +594,7 @@ test("save errors clear the keyboard, hide in gameplay and return on POV selecti
   await page.getByRole("button", { name: /play this story/i }).tap();
   const hud = page.locator(".hud-controls");
   await expect(hud).toBeVisible({ timeout: 18000 });
+  await expect(page.locator(".scroll-progress")).toHaveCount(0);
   for (const [width, height] of [
     [390, 844],
     [568, 320]

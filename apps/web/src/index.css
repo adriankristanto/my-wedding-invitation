@@ -116,6 +116,17 @@
   animation: avatar-shelf-scroll 26s linear infinite;
 }
 
+@keyframes scroll-nudge {
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+header:has(~ .invite-footer) .scroll-cue,
+header:has([role="menu"]) .scroll-cue {
+  display: none;
+}
+
 @keyframes kiss-bounce {
   0%,
   28%,

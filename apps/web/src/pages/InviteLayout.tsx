@@ -281,9 +281,8 @@ const Invitation = ({ token }: { token: string }) => {
 
   // Keep failed submissions queued outside the game. The POV picker can
   // show them again without obstructing the walking path or tutorial.
-  const inGame =
-    useMatch("/i/:token/play") &&
-    storyPovFromQuery(new URLSearchParams(search));
+  const playPage = useMatch("/i/:token/play");
+  const inGame = playPage && storyPovFromQuery(new URLSearchParams(search));
   const feedback = useSubmissionNotices();
   const rsvp = useSubmission(
     "rsvp",
@@ -367,7 +366,10 @@ const Invitation = ({ token }: { token: string }) => {
             {t("skipToContent")}
           </a>
           <div className="flex min-h-dvh flex-col">
-            <NavigationBar homeTo={paths.home} />
+            <NavigationBar
+              homeTo={paths.home}
+              progressKey={!isSplashActive && !playPage ? pathname : undefined}
+            />
             {!inGame && (
               <InviteNotification
                 paths={paths}
