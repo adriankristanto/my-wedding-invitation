@@ -27,6 +27,7 @@ import { createInvitePaths } from "../invitePaths";
 import { applyInitialLanguage, languageHint } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
+import ResetNotice from "../components/ResetNotice";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
@@ -41,6 +42,7 @@ type FetchResult =
       requestKey: string;
       status: "loaded";
       guest: GuestDto;
+      resetFailed: boolean;
       startsOnHero: boolean;
       playIntro: boolean;
     }
@@ -110,21 +112,22 @@ const InviteLayout = () => {
   const { pathname, hash, search } = useLocation();
   const navigate = useNavigate();
   // Read the current query without refetching on language or POV changes.
-  const prepareVisit = useEffectEvent(
-    async (guest: GuestDto, signal: AbortSignal) => {
-      const params = new URLSearchParams(search);
-      if (token && isHeroPath(pathname, token) && params.has("reset")) {
-        await applyExperienceReset(params, signal);
-        if (signal.aborted) return;
-        params.delete("reset");
-        void navigate(
-          { pathname, search: params.toString(), hash },
-          { replace: true }
-        );
-      }
-      applyInitialLanguage(search, guest.defaultLanguage);
+  const prepareVisit = useEffectEvent((guest: GuestDto) => {
+    const params = new URLSearchParams(search);
+    const reset =
+      token && isHeroPath(pathname, token) && params.has("reset")
+        ? applyExperienceReset(params)
+        : undefined;
+    if (reset === "complete") {
+      params.delete("reset");
+      void navigate(
+        { pathname, search: params.toString(), hash },
+        { replace: true }
+      );
     }
-  );
+    applyInitialLanguage(search, guest.defaultLanguage);
+    return reset === "failed";
+  });
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<FetchResult | null>(null);
@@ -221,25 +224,24 @@ const InviteLayout = () => {
   useEffect(() => {
     if (!token) return;
 
-    const controller = new AbortController();
-    const { signal } = controller;
+    let isCancelled = false;
     const startsOnHero = isHeroPath(pathnameRef.current, token);
     const shouldPlayIntro = startsOnHero && !prefersReducedMotion();
 
     const cancelImageWait = shouldPlayIntro
       ? waitForImageReady(heroMainUrl, HERO_IMAGE_MAX_WAIT_MS, (status) => {
-          if (!signal.aborted) {
+          if (!isCancelled) {
             setHeroImageEntry({ requestKey, status });
           }
         })
       : undefined;
 
     getInvite(token)
-      .then(async (guest) => {
-        if (signal.aborted) return;
-        await prepareVisit(guest, signal);
-        if (!signal.aborted) {
+      .then((guest) => {
+        if (!isCancelled) {
+          const resetFailed = prepareVisit(guest);
           setResult({
+            resetFailed,
             requestKey,
             status: "loaded",
             guest,
@@ -249,7 +251,7 @@ const InviteLayout = () => {
         }
       })
       .catch((error: unknown) => {
-        if (signal.aborted) return;
+        if (isCancelled) return;
         if (error instanceof ApiError && error.status === 404) {
           setResult({ requestKey, status: "not-found" });
         } else {
@@ -258,7 +260,7 @@ const InviteLayout = () => {
       });
 
     return () => {
-      controller.abort();
+      isCancelled = true;
       cancelImageWait?.();
     };
   }, [token, requestKey]);
@@ -509,6 +511,12 @@ const InviteLayout = () => {
           onOpen={needsOpening ? openInvitation : undefined}
           mode={isRevealingIntro ? "revealing" : "loading"}
           onRevealComplete={handleIntroRevealComplete}
+        />
+      )}
+      {activeResult?.status === "loaded" && (
+        <ResetNotice
+          key={`reset-${requestKey}`}
+          failed={activeResult.resetFailed}
         />
       )}
     </>

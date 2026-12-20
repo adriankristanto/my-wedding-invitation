@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
@@ -93,6 +93,16 @@ it("starts fresh on a valid invitation and keeps subsequent progress when reopen
   });
 });
 
+it("ignores a late invitation response after leaving the reset link", async () => {
+  const pending = Promise.resolve(guest);
+  vi.spyOn(api, "getInvite").mockReturnValue(pending);
+  new Guide().action("skip");
+  visit("/i/tester?reset=1").unmount();
+  await pending;
+  expect(localStorage.getItem("wedding.reset.1")).toBeNull();
+  expect(new Guide().update(1, scene).active).toBe(false);
+});
+
 it("does not consume the reset when the invitation fails to load", async () => {
   vi.spyOn(api, "getInvite").mockRejectedValue(
     new api.ApiError("Missing", 404)
@@ -102,7 +112,9 @@ it("does not consume the reset when the invitation fails to load", async () => {
   await screen.findByRole("heading");
   expect(new Guide().update(1, scene).active).toBe(false);
   expect(screen.getByTestId("url")).toHaveTextContent("POP?reset=1");
-  expect(localStorage.getItem("wedding.reset")).toBeNull();
+  expect(
+    Object.keys(localStorage).some((key) => key.startsWith("wedding.reset"))
+  ).toBe(false);
 });
 
 it.each(["reset=1&reset=2", "reset=beta2", "reset="])(
@@ -111,20 +123,27 @@ it.each(["reset=1&reset=2", "reset=beta2", "reset="])(
     vi.spyOn(api, "getInvite").mockResolvedValue(guest);
     selectLanguage("id");
     visit("/i/tester?" + query);
-    await waitFor(() =>
-      expect(screen.getByTestId("url")).toHaveTextContent("REPLACE")
-    );
+    await screen.findByRole("button", { name: "Ketuk untuk membuka undangan" });
+    expect(screen.getByTestId("url")).toHaveTextContent("POP?" + query);
     expect(initialLanguage()).toBe("id");
     expect(experienceKeys.getState()).toBe(original);
   }
 );
 
-it("preserves progress if the browser cannot save the marker", async () => {
+it("keeps a failed link retryable and lets the guest continue with saved progress", async () => {
+  vi.spyOn(api, "getInvite").mockResolvedValue(guest);
   new Guide().action("skip");
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("Full", "QuotaExceededError");
   });
-  await applyExperienceReset(new URLSearchParams("reset=1"));
+  visit("/i/tester?reset=1&lang=en#intro");
+  await screen.findByRole("dialog", { name: /couldn’t reset/i });
+  expect(screen.getByTestId("url")).toHaveTextContent(
+    "POP?reset=1&lang=en#intro"
+  );
+  expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(new Guide().update(1, scene).active).toBe(false);
   expect(experienceKeys.getState()).toBe(original);
 });
@@ -135,7 +154,7 @@ it("keeps the new round across reloads and prevents stale tab writes", async () 
   oldStore.unlock("camera");
   vi.resetModules();
   const secondTab = await import("./experience");
-  await secondTab.applyExperienceReset(new URLSearchParams("reset=1"));
+  secondTab.applyExperienceReset(new URLSearchParams("reset=1"));
   const game = await import("./stores/useMemories");
   game.useMemories.getState().unlock("laptop");
 
@@ -158,11 +177,11 @@ function reset(value: string) {
   return applyExperienceReset(new URLSearchParams({ reset: value }));
 }
 
-it("advances numerically, cleans up each round and ignores older links", async () => {
+it("advances numerically, cleans up each round and ignores older links", () => {
   for (const round of ["1", "2", "10"]) {
     const previous = experienceKeys.getState();
-    await reset(round);
-    expect(localStorage.getItem("wedding.reset")).toBe(round);
+    reset(round);
+    expect(localStorage.getItem("wedding.reset." + round)).toBe("1");
     for (const key of Object.values(previous))
       expect(localStorage.getItem(key)).toBeNull();
     expect(new Guide().update(1, scene).active).toBe(true);
@@ -186,16 +205,16 @@ it("advances numerically, cleans up each round and ignores older links", async (
   const latest = experienceKeys.getState();
   const progress = useMemories.getState();
   for (const round of ["10", "9", "2", "1"]) {
-    await reset(round);
+    reset(round);
     expect(experienceKeys.getState()).toBe(latest);
-    expect(localStorage.getItem("wedding.reset")).toBe("10");
+    expect(localStorage.getItem("wedding.reset.10")).toBe("1");
     expect(initialLanguage("?lang=en")).toBe("id");
     expect(new Guide().update(1, scene).active).toBe(false);
     expect(useMemories.getState()).toBe(progress);
   }
 });
 
-it("rejects invalid round numbers and cancelled visits", async () => {
+it("rejects invalid round numbers", () => {
   for (const value of [
     "0",
     "-1",
@@ -207,14 +226,12 @@ it("rejects invalid round numbers and cancelled visits", async () => {
     "0xff",
     "9007199254740992"
   ]) {
-    await reset(value);
+    reset(value);
   }
-  await applyExperienceReset(
-    new URLSearchParams("reset=2"),
-    AbortSignal.abort()
-  );
   expect(experienceKeys.getState()).toBe(original);
-  expect(localStorage.getItem("wedding.reset")).toBeNull();
+  expect(
+    Object.keys(localStorage).some((key) => key.startsWith("wedding.reset"))
+  ).toBe(false);
 });
 
 it("treats a saved beta2 marker as round 2 until a higher reset arrives", async () => {
@@ -222,11 +239,64 @@ it("treats a saved beta2 marker as round 2 until a higher reset arrives", async 
   localStorage.setItem("wedding.language.beta2", "id");
   vi.resetModules();
   const tab = await import("./experience");
-  await tab.applyExperienceReset(new URLSearchParams("reset=2"));
+  tab.applyExperienceReset(new URLSearchParams("reset=2"));
   expect(localStorage.getItem(tab.experienceKeys.getState().language)).toBe(
     "id"
   );
-  await tab.applyExperienceReset(new URLSearchParams("reset=3"));
-  expect(localStorage.getItem("wedding.reset")).toBe("3");
+  tab.applyExperienceReset(new URLSearchParams("reset=3"));
+  expect(localStorage.getItem("wedding.reset.3")).toBe("1");
   expect(localStorage.getItem("wedding.language.beta2")).toBeNull();
+});
+
+it("keeps the higher round when another tab advances during a lower reset", async () => {
+  reset("8");
+  vi.resetModules();
+  const other = await import("./experience");
+  const write = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(
+    (key, value) => {
+      // Tab A read 8. Tab B finishes 10 just before A writes 9.
+      other.applyExperienceReset(new URLSearchParams("reset=10"));
+      write.call(localStorage, "wedding.language.beta10", "id");
+      write.call(localStorage, key, value);
+    }
+  );
+  expect(reset("9")).toBe("complete");
+  expect(initialLanguage()).toBe("id");
+  expect(
+    Object.keys(localStorage).filter((key) => key.startsWith("wedding.reset"))
+  ).toEqual(["wedding.reset.10"]);
+  expect(reset("9")).toBe("complete");
+  expect(initialLanguage()).toBe("id");
+});
+
+it.each(["storage", "pageshow", "visibilitychange"])(
+  "prompts a stale tab to reload on %s",
+  async (event) => {
+    vi.spyOn(api, "getInvite").mockResolvedValue(guest);
+    visit("/i/tester");
+    await screen.findByRole("button", { name: /tap to open invitation/i });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    localStorage.setItem("wedding.reset.3", "1");
+    if (event === "storage")
+      fireEvent(
+        window,
+        new StorageEvent("storage", { key: "wedding.reset.3", newValue: "1" })
+      );
+    else if (event === "pageshow") fireEvent(window, new Event("pageshow"));
+    else fireEvent(document, new Event("visibilitychange"));
+    await screen.findByRole("dialog", { name: /another tab/i });
+    expect(screen.getByRole("button", { name: "Reload page" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }
+);
+
+it("keeps a successful reset if cleanup fails", () => {
+  new Guide().action("skip");
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+    throw new DOMException("Blocked", "SecurityError");
+  });
+  expect(reset("2")).toBe("complete");
+  expect(new Guide().update(1, scene).step).toBe("move");
 });

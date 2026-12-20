@@ -1,16 +1,25 @@
 import { createStore } from "zustand/vanilla";
 
-const marker = "wedding.reset";
+const legacyMarker = "wedding.reset";
+const prefix = legacyMarker + ".";
 
 function roundNumber(value: string | null | undefined) {
   const n = Number(value);
   return Number.isSafeInteger(n) && n > 0 && String(n) === value ? n : 0;
 }
 
-function storedRound() {
-  const saved = localStorage.getItem(marker);
-  // Keep progress from the original beta2 link.
-  return saved === "beta2" ? 2 : roundNumber(saved);
+// Separate keys let concurrent tabs publish different numbers without
+// overwriting each other, even when Web Locks are unavailable.
+function savedRounds() {
+  const saved = localStorage.getItem(legacyMarker);
+  const legacy = saved === "beta2" ? 2 : roundNumber(saved);
+  const rounds = [legacy];
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(prefix)) continue;
+    const round = roundNumber(key.slice(prefix.length));
+    if (round) rounds.push(round);
+  }
+  return { legacy, rounds, highest: Math.max(...rounds) };
 }
 
 function keysFor(round: number) {
@@ -27,17 +36,50 @@ function keysFor(round: number) {
 
 export const experienceKeys = createStore(() => {
   try {
-    return keysFor(storedRound());
+    return keysFor(savedRounds().highest);
   } catch {
     return keysFor(0);
   }
 });
 
+export function isExperienceOutdated() {
+  try {
+    return (
+      experienceKeys.getState().discoveries !==
+      keysFor(savedRounds().highest).discoveries
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function watchExperienceChanges(check: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (
+      event.key === null ||
+      event.key === legacyMarker ||
+      event.key.startsWith(prefix)
+    )
+      check();
+  }
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("pageshow", check);
+  document.addEventListener("visibilitychange", check);
+  const unsubscribe = experienceKeys.subscribe(check);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", check);
+    document.removeEventListener("visibilitychange", check);
+    unsubscribe();
+  };
+}
+
 // An old tab can keep playing in memory. Don't let its storage event
 // handler merge previous discoveries back into the keys we just removed.
 export function saveExperienceValue(key: string, value: string) {
   try {
-    if (!Object.values(keysFor(storedRound())).includes(key)) return false;
+    if (!Object.values(keysFor(savedRounds().highest)).includes(key))
+      return false;
     localStorage.setItem(key, value);
     return true;
   } catch {
@@ -45,41 +87,37 @@ export function saveExperienceValue(key: string, value: string) {
   }
 }
 
-function advanceRound(requested: number) {
-  const previous = storedRound();
-  const next = Math.max(previous, requested);
-  // Persist the switch first. If the write fails, keep all existing progress.
-  if (next > previous) localStorage.setItem(marker, String(next));
-
-  // Adopt a newer round from another tab without reloading the same round.
-  const keys = keysFor(next);
-  if (experienceKeys.getState().discoveries !== keys.discoveries)
-    experienceKeys.setState(keys, true);
-
-  if (next > previous) {
-    for (const key of Object.values(keysFor(previous)))
-      localStorage.removeItem(key);
-  }
-}
-
-export async function applyExperienceReset(
-  params: URLSearchParams,
-  signal?: AbortSignal
-) {
+export function applyExperienceReset(params: URLSearchParams) {
   const resets = params.getAll("reset");
   const requested = roundNumber(resets[0]);
-  if (resets.length !== 1 || !requested || signal?.aborted) return;
+  if (resets.length !== 1 || !requested) return "invalid";
 
   try {
-    // Serialize the read/compare/write when two links open together.
-    if (navigator.locks) {
-      await navigator.locks.request(marker, { signal }, () =>
-        advanceRound(requested)
-      );
-    } else {
-      advanceRound(requested);
+    if (requested > savedRounds().highest) {
+      localStorage.setItem(prefix + requested, "1");
     }
+    // Another tab may have advanced between the first read and our write.
+    const { legacy, rounds, highest } = savedRounds();
+    if (highest < requested) return "failed";
+    const keys = keysFor(highest);
+    if (experienceKeys.getState().discoveries !== keys.discoveries)
+      experienceKeys.setState(keys, true);
+
+    // Never delete a higher marker. Cleanup is optional once the new
+    // marker is durable, even if the browser later blocks removal.
+    try {
+      for (const round of rounds) {
+        if (round >= highest) continue;
+        for (const key of Object.values(keysFor(round)))
+          localStorage.removeItem(key);
+        if (round) localStorage.removeItem(prefix + round);
+      }
+      if (legacy && legacy < highest) localStorage.removeItem(legacyMarker);
+    } catch {
+      // The active round no longer reads any of these keys.
+    }
+    return "complete";
   } catch {
-    // A cancelled navigation or unavailable browser storage must not block entry.
+    return "failed";
   }
 }

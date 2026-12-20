@@ -118,4 +118,6 @@ Use `reset=2` for the next round, then `reset=3`, and so on. Use positive whole 
 
 After a valid invitation loads, a higher number restarts the tutorial, clears memories and removes the saved language choice. The link language or guest default applies again. The reset parameter disappears. Reopening the same or an older link preserves the new progress.
 
+If the invitation is open in another tab, finish and submit any forms there before reloading. Progress made in that tab after the reset won’t be saved. If the browser can’t save a reset, the link keeps the number so the tester can retry or continue with existing progress.
+
 Other devices keep their progress. RSVPs, wishes and avatars stay intact. Each new round only requires changing the number in the link.

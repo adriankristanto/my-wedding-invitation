@@ -33,6 +33,13 @@ export const id = {
     weddingDetailsLink: "Detail Acara",
     galleryLink: "Galeri"
   },
+  reset: {
+    outdated:
+      "Permainan sudah diatur ulang di tab lain. Muat ulang halaman agar progres baru tersimpan. Kirim formulir yang sedang Anda isi sebelum memuat ulang.",
+    failed:
+      "Permainan tidak bisa diatur ulang di browser ini. Coba lagi atau lanjutkan tanpa mengatur ulang.",
+    continue: "Lanjut tanpa memuat ulang"
+  },
   errors: {
     textTooLong:
       "Mohon persingkat teks Anda hingga maksimal {{count}} karakter.",
