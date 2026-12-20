@@ -17,14 +17,41 @@ describe("avatarConfig", () => {
     expect(serializeAvatarConfig(parsed).accessories).toBe("sc,hm");
   });
 
-  it("mutually excludes helmet and face accessories while preserving scarf", () => {
-    const withHelmet = toggleAvatarAccessory(
-      ["flower", "scarf", "glasses"],
-      "helmet"
-    );
-    expect(withHelmet).toEqual(["scarf", "helmet"]);
+  it.each([
+    ["helmet", "hm"],
+    ["foxMask", "fx"],
+    ["quokkaMask", "qk"]
+  ] as const)(
+    "saves %s with a scarf and excludes face accessories",
+    (mask, code) => {
+      const accessories = toggleAvatarAccessory(
+        ["flower", "scarf", "glasses", "beard", "mustache"],
+        mask
+      );
+      expect(accessories).toEqual(["scarf", mask]);
+      const saved = serializeAvatarConfig({
+        ...DEFAULT_AVATAR_CONFIG,
+        accessories
+      });
+      expect(saved.accessories).toBe("sc," + code);
+      expect(parseAvatarConfig(saved).accessories).toEqual(accessories);
+      expect(toggleAvatarAccessory(accessories, mask)).toEqual(["scarf"]);
+      expect(toggleAvatarAccessory(accessories, "glasses")).toEqual([
+        "scarf",
+        "glasses"
+      ]);
+    }
+  );
 
-    const withGlasses = toggleAvatarAccessory(withHelmet, "glasses");
-    expect(withGlasses).toEqual(["scarf", "glasses"]);
+  it("switches masks and resolves conflicting saved codes deterministically", () => {
+    const fox = toggleAvatarAccessory(["scarf", "helmet"], "foxMask");
+    expect(fox).toEqual(["scarf", "foxMask"]);
+    expect(toggleAvatarAccessory(fox, "quokkaMask")).toEqual([
+      "scarf",
+      "quokkaMask"
+    ]);
+    expect(
+      parseAvatarConfig({ accessories: "gl,qk,fx,sc,hm" }).accessories
+    ).toEqual(["scarf", "helmet"]);
   });
 });

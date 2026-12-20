@@ -222,6 +222,8 @@ export const en = {
       scarf: "Scarf",
       glasses: "Glasses",
       helmet: "Helmet",
+      foxMask: "Fox mask",
+      quokkaMask: "Quokka mask",
       beard: "Beard",
       mustache: "Mustache"
     },
@@ -246,7 +248,8 @@ export const en = {
     bottomColorGroupLabel: "Bottom colors",
     shoesColorHeading: "Choose shoes color",
     accessoriesHeading: "Choose accessories",
-    accessoriesHint: "Mix and match (helmet replaces face accessories)",
+    accessoriesHint:
+      "A mask or helmet replaces other face accessories. You can keep the scarf on.",
     nextCta: "Next",
     createCta: "Create my avatar",
     saveCta: "Save my avatar",

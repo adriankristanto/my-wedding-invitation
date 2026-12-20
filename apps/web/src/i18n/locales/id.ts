@@ -223,6 +223,8 @@ export const id = {
       scarf: "Syal",
       glasses: "Kacamata",
       helmet: "Helm",
+      foxMask: "Topeng rubah",
+      quokkaMask: "Topeng quokka",
       beard: "Janggut",
       mustache: "Kumis"
     },
@@ -248,7 +250,7 @@ export const id = {
     shoesColorHeading: "Pilih warna sepatu",
     accessoriesHeading: "Pilih aksesori",
     accessoriesHint:
-      "Pilih sesuka Anda. Jika memakai helm, aksesori wajah akan dilepas.",
+      "Topeng atau helm menggantikan aksesori wajah lainnya. Syal tetap bisa dipakai.",
     nextCta: "Lanjut",
     createCta: "Buat avatar saya",
     saveCta: "Simpan avatar saya",

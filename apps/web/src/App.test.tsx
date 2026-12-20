@@ -1240,19 +1240,23 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByRole("tab", { name: "Accessories" })).toHaveFocus();
 
-    // Tab 3: Accessories (multi-select: default scarf + glasses + mustache; helmet mutually excludes face accessories)
-    await user.click(screen.getByRole("button", { name: "Helmet" }));
-    expect(screen.getByRole("button", { name: "Helmet" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
+    // Tab 3: Each mask replaces the previous one without removing the scarf.
+    const masks = ["Helmet", "Fox mask", "Quokka mask"].map((name) =>
+      screen.getByRole("button", { name })
     );
+    for (const choice of masks) {
+      await user.click(choice);
+      for (const mask of masks) {
+        expect(mask).toHaveAttribute("aria-pressed", String(mask === choice));
+      }
+    }
     expect(screen.getByRole("button", { name: "Scarf" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
 
     await user.click(screen.getByRole("button", { name: "Glasses" }));
-    expect(screen.getByRole("button", { name: "Helmet" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Quokka mask" })).toHaveAttribute(
       "aria-pressed",
       "false"
     );

@@ -215,6 +215,8 @@ export const zhHant = {
       scarf: "圍巾",
       glasses: "眼鏡",
       helmet: "安全帽",
+      foxMask: "狐狸面具",
+      quokkaMask: "短尾矮袋鼠面具",
       beard: "下巴鬍鬚",
       mustache: "八字鬍"
     },
@@ -239,7 +241,8 @@ export const zhHant = {
     bottomColorGroupLabel: "下身顏色",
     shoesColorHeading: "選擇鞋子顏色",
     accessoriesHeading: "選擇配件",
-    accessoriesHint: "配件可自由搭配。戴上安全帽時，臉部配件會自動取下。",
+    accessoriesHint:
+      "戴上面具或安全帽時，其他臉部配件會自動取下，圍巾可以保留。",
     nextCta: "下一步",
     createCta: "建立我的角色",
     saveCta: "儲存我的角色",
