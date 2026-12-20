@@ -255,6 +255,7 @@ export const en = {
       collectible: "Tap the glowing item to collect a memory.",
       npc: "Tap a speech bubble to read a guest’s wish.",
       memories: "Find your discoveries in Our Memories.",
+      interact: "Tap Interact to continue.",
       partner: "Tap {{name}} to continue."
     },
     found: "Found {{number}}/{{total}}",
@@ -328,6 +329,7 @@ export const en = {
     return: "Back to the game",
     incoming: "Incoming video call...",
     receive: "Receive",
+    endCallHint: "Tap to close",
     endCall: "End call",
     callTitle: "LDR Video Call",
     greeting: "How’s Switzerland?",

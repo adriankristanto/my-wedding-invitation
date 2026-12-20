@@ -1,6 +1,7 @@
 import {
   Guide,
   guideTargets,
+  proposalHint,
   type GuideAction,
   type GuideState
 } from "./guide";
@@ -162,6 +163,8 @@ type MovementKeys = {
   left: Phaser.Input.Keyboard.Key;
   right: Phaser.Input.Keyboard.Key;
 };
+
+const proposalPromptY = partner.y - 350;
 
 export class WorldScene extends Phaser.Scene {
   private readonly map: ReturnType<typeof getMap>;
@@ -602,7 +605,7 @@ export class WorldScene extends Phaser.Scene {
       .setOrigin(0.5, 1)
       .setDepth(y);
     partnerSprite.setScale(300 / partnerSprite.height);
-    const prompt = this.add.image(x, y - 350, "prompt").setDepth(y + 1);
+    const prompt = this.add.image(x, proposalPromptY, "prompt").setDepth(y + 1);
     this.float(prompt);
     this.proposalPrompt = prompt;
     this.prompts.set(partnerEncounter, prompt);
@@ -696,6 +699,13 @@ export class WorldScene extends Phaser.Scene {
     const guest = npc === "offscreen" ? undefined : npc;
     const camera =
       item?.target.kind === "collectible" && item.target.id === "camera";
+    const compact = worldView.height * zoom < 400;
+    const walkHintY = Math.max(
+      worldView.top + (compact ? 87 : 126) / zoom,
+      this.player.y - Math.min(385, worldView.height * 0.28)
+    );
+    const canPropose = this.nearby?.target.kind === "proposal";
+    const atPartner = walkHintY <= partnerFootprint.y + partnerFootprint.height;
     const state = this.guide.update(delta, {
       moved,
       guest: guest
@@ -710,7 +720,16 @@ export class WorldScene extends Phaser.Scene {
         : collectible === "offscreen"
           ? "offscreen"
           : null,
-      partner: this.nearby?.target.kind === "proposal"
+      proposal:
+        canPropose || atPartner
+          ? proposalHint(
+              this.proposalPrompt?.visible
+                ? (proposalPromptY - worldView.top) * zoom
+                : undefined,
+              worldView.height * zoom,
+              canPropose
+            )
+          : null
     });
     if (this.guideState !== state) {
       this.guideState = state;
@@ -720,14 +739,9 @@ export class WorldScene extends Phaser.Scene {
     const marker = this.guideMarker;
     marker.clear();
     if (state.step === "move") {
-      const compact = worldView.height * zoom < 400;
-      const y = Math.max(
-        worldView.top + (compact ? 87 : 126) / zoom,
-        this.player.y - Math.min(385, worldView.height * 0.28)
-      );
       marker.tap(
         WORLD_WIDTH / 2,
-        y,
+        walkHintY,
         (compact ? 13 : 18) / zoom,
         zoom,
         this.time.now,
@@ -861,10 +875,20 @@ export class WorldScene extends Phaser.Scene {
         ((e.clientY - rect.top) * this.scale.height) / rect.height
       );
       const mark = this.guideMarker?.centerAt(point);
-      this.pendingTap =
-        mark && this.guideState?.step === "move"
-          ? { event: e, point: mark }
-          : { event: e, point, target: this.targetAt(mark ?? point) };
+      if (mark && this.guideState?.step === "move") {
+        // The final walk marker can sit inside the partner's collision box.
+        // Aim the player's feet at the aisle approach to avoid a detour.
+        this.pendingTap = {
+          event: e,
+          point: { x: mark.x, y: Math.max(mark.y, proposalEncounter.y) }
+        };
+      } else {
+        this.pendingTap = {
+          event: e,
+          point,
+          target: this.targetAt(mark ?? point)
+        };
+      }
     };
     const move = (e: PointerEvent) => {
       const first = this.pendingTap?.event;

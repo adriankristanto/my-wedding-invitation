@@ -1169,7 +1169,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: /^rsvp$/i }));
     expect(
       screen.getByRole("link", { name: /go to rsvp page/i })
-    ).toHaveAttribute("href", "/i/valid-token/details?lang=en#rsvp");
+    ).toHaveAttribute("href", "/i/valid-token/details?lang=en");
     await user.click(screen.getByRole("button", { name: /back to the game/i }));
     expect(
       screen.getByRole("button", { name: /no interaction/i })

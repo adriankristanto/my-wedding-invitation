@@ -1,13 +1,20 @@
 import { cue, incomingCall } from "../../audio/sound";
 import { wishPages } from "./wishPages";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Wifi, BatteryFull, Signal } from "lucide-react";
 import type { PublicCharacterDto } from "@my-wedding-invitation/shared";
 import adrian from "../../assets/game/story/call-adrian.webp";
 import josephine from "../../assets/game/story/call-josephine.webp";
 import hand from "../../assets/game/story/hand.webp";
+import { couple } from "../../wedding";
+import weddingLogo from "../../assets/wedding-logo.svg";
 import telephone from "../../assets/game/story/telephone.webp";
 import hangup from "../../assets/game/story/hangup.webp";
 import city from "../../assets/game/story/proposal-city.webp";
@@ -238,6 +245,7 @@ export function VideoCall({
   const { t } = useTranslation();
   const [received, receive] = useState(false);
   const [conversationOver, setConversationOver] = useState(false);
+  const [showHint, setShowHint] = useState(false);
   useLayoutEffect(() => {
     if (received) {
       cue("connect");
@@ -246,62 +254,87 @@ export function VideoCall({
     incomingCall(true);
     return () => incomingCall(false);
   }, [received]);
+  useLayoutEffect(() => {
+    if (!received || conversationOver) return;
+    // Revealing all messages completes this call even if motion returns later.
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function finishIfReduced() {
+      if (reduced.matches) setConversationOver(true);
+    }
+    finishIfReduced();
+    reduced.addEventListener("change", finishIfReduced);
+    return () => reduced.removeEventListener("change", finishIfReduced);
+  }, [received, conversationOver]);
+  useEffect(() => {
+    if (!conversationOver) return;
+    const timer = window.setTimeout(() => setShowHint(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, [conversationOver]);
   function endCall() {
     if (received) cue("disconnect");
     onClose();
   }
   return (
-    <StoryDialog label={t("game.callTitle")} onClose={endCall}>
+    <StoryDialog
+      label={t(received ? "game.callTitle" : "game.incoming")}
+      onClose={endCall}
+    >
       {received ? (
-        <div className="mx-auto my-3 w-[min(89%,57dvh)] overflow-hidden rounded-3xl bg-ink shadow-lg">
-          <div className="px-5 py-3 text-[10px] font-bold text-white">
-            <div className="flex items-center gap-1" aria-hidden="true">
-              <span className="mr-auto">10:35</span>
-              <Signal size={14} />
-              <Wifi size={14} />
-              <BatteryFull size={14} />
-            </div>
-            <h2 className="text-center text-xs uppercase">
-              {t("game.callTitle")}
-            </h2>
+        <div className="video-call mx-auto my-3 w-[min(89%,57dvh)] overflow-hidden rounded-3xl bg-ink shadow-lg">
+          <h2 className="px-3 py-2 text-center text-xs font-bold text-white uppercase">
+            {t("game.callTitle")}
+          </h2>
+          <div className="call-panels" data-complete={conversationOver}>
+            <Caller name={t("game.adrianName")} src={adrian}>
+              <img
+                className="story-wave absolute top-[58.2%] left-[14.21%] w-[17.86%] origin-bottom"
+                src={hand}
+                alt=""
+              />
+              <ol className="call-messages [&_span]:bg-yellow-100">
+                <CallMessage turn={2}>{t("game.reply")}</CallMessage>
+                <CallMessage turn={4} onShown={() => setConversationOver(true)}>
+                  {t("game.wish")}
+                </CallMessage>
+              </ol>
+            </Caller>
+            <Caller name={t("game.josephineName")} src={josephine}>
+              <ol className="call-messages [&_span]:bg-sky-100">
+                <CallMessage turn={1}>{t("game.greeting")}</CallMessage>
+                <CallMessage turn={3}>{t("game.invitation")}</CallMessage>
+              </ol>
+            </Caller>
           </div>
-          <Caller name={t("game.adrianName")} src={adrian}>
-            <img
-              className="story-wave absolute top-[58.2%] left-[14.21%] w-[17.86%] origin-bottom"
-              src={hand}
-              alt=""
-            />
-            <ol className="call-messages [&_span]:bg-yellow-100">
-              <CallMessage turn={2}>{t("game.reply")}</CallMessage>
-              <CallMessage turn={4} onShown={() => setConversationOver(true)}>
-                {t("game.wish")}
-              </CallMessage>
-            </ol>
-          </Caller>
-          <Caller name={t("game.josephineName")} src={josephine}>
-            <ol className="call-messages [&_span]:bg-sky-100">
-              <CallMessage turn={1}>{t("game.greeting")}</CallMessage>
-              <CallMessage turn={3}>{t("game.invitation")}</CallMessage>
-            </ol>
-          </Caller>
-          <div className="flex justify-center py-3">
+          <div className="@container flex justify-center py-3">
             <button
               type="button"
-              className="end-call press-icon cursor-pointer rounded-full"
+              className="end-call press-icon relative cursor-pointer rounded-full"
               data-complete={conversationOver}
               aria-label={t("game.endCall")}
               onClick={endCall}
             >
-              <img className="size-11" src={hangup} alt="" />
+              <img className="size-11 rounded-full" src={hangup} alt="" />
+              {showHint && (
+                <span className="end-call-hint absolute top-1/2 right-[calc(100%+1rem)] w-max max-w-[calc(50cqi-2.875rem)] -translate-y-1/2 rounded-lg bg-white px-2 py-1.5 text-[13px] leading-4 font-bold text-balance text-ink shadow-md @max-[320px]:px-1 @max-[320px]:text-xs">
+                  {t("game.endCallHint")}
+                </span>
+              )}
             </button>
           </div>
         </div>
       ) : (
-        <div className="mx-auto flex w-4/5 flex-wrap items-center justify-center gap-3 rounded-2xl bg-white p-3 text-sm font-bold shadow-xl">
-          {t("game.incoming")}
+        <div className="mx-auto flex w-[92%] max-w-sm items-center gap-2.5 rounded-2xl bg-white p-3 text-sm font-bold shadow-xl">
+          <img
+            src={weddingLogo}
+            alt={couple}
+            className="h-auto w-12 shrink-0"
+          />
+          <span className="flex-1 leading-snug text-balance">
+            {t("game.incoming")}
+          </span>
           <button
             type="button"
-            className="receive-call flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-[#39872a] px-4 font-extrabold tracking-wider text-white uppercase shadow-md"
+            className="receive-call flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[#39872a] px-4 max-[360px]:px-2.5 max-[360px]:text-xs font-extrabold tracking-wider text-white uppercase shadow-md"
             onClick={() => {
               onReceive();
               receive(true);

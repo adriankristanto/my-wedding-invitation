@@ -300,7 +300,7 @@ const GameStage = ({ pov, onSwitchPov, onReload }: GameStageProps) => {
 
   const povLabel =
     pov === "adrian" ? t("game.adrianPov") : t("game.josephinePov");
-  const rsvpTo = guest.rsvp ? paths.confirmed : `${paths.details}#rsvp`;
+  const rsvpTo = guest.rsvp ? paths.confirmed : paths.details;
 
   return (
     <div className="relative mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-md flex-col overflow-hidden bg-night text-surface">

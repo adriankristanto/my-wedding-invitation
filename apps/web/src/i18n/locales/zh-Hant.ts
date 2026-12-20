@@ -243,6 +243,7 @@ export const zhHant = {
       collectible: "輕點發光的物品，收藏回憶。",
       npc: "輕點對話框，看看賓客的祝福。",
       memories: "到「我們的回憶」看看剛才的發現。",
+      interact: "輕點「互動」繼續。",
       partner: "輕點 {{name}} 繼續。"
     },
     found: "已找到 {{number}}/{{total}}",
@@ -314,6 +315,7 @@ export const zhHant = {
     return: "回到遊戲",
     incoming: "視訊來電…",
     receive: "接聽",
+    endCallHint: "點一下掛斷",
     endCall: "掛斷",
     callTitle: "遠距視訊通話",
     greeting: "瑞士怎麼樣？",

@@ -16,6 +16,36 @@
   @apply mt-2 block rounded-lg px-2 py-1 shadow-md;
 }
 
+/* Keep the hang-up action in view on short phones. Each panel has
+   a 960:566 aspect ratio. Leave space for the title and controls. */
+@media (max-height: 520px) and (min-width: 480px) {
+  dialog:has(.video-call) {
+    max-width: 42rem;
+  }
+  .video-call {
+    width: min(96%, calc((100dvh - 136px) * 1920 / 566));
+  }
+  .call-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .call-messages {
+    max-width: 70%;
+    font-size: 10px;
+  }
+}
+
+.end-call-hint::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: translateY(-50%) scaleY(0.55) rotate(45deg);
+}
+
 .ending-heart {
   filter: drop-shadow(0 0 10px #ffffff55);
 }
@@ -25,14 +55,17 @@
     --call-color: 80 202 64;
     animation: call-glow 1.6s ease-in-out infinite;
   }
-  .end-call[data-complete="true"] {
+  .end-call-hint {
+    animation: call-nudge 0.7s ease-in-out infinite alternate;
+  }
+  .end-call[data-complete="true"] img {
     --call-color: 255 84 76;
     animation: call-glow 1.6s ease-in-out 1s infinite;
   }
   .ending-heart {
     animation: heartbeat 2s ease-in-out infinite;
   }
-  .call-messages li {
+  .call-panels[data-complete="false"] .call-messages li {
     animation: message-in 0.35s ease-out backwards;
   }
   .story-wave {
@@ -42,11 +75,19 @@
 
 /* With reduced motion all messages are visible as soon as the call opens. */
 @media (prefers-reduced-motion: reduce) {
-  .end-call {
+  .end-call img {
     box-shadow: 0 0 0 3px #ffaca6;
   }
 }
 
+@keyframes call-nudge {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(4px);
+  }
+}
 @keyframes message-in {
   from {
     grid-template-rows: 0fr;

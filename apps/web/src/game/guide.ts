@@ -1,7 +1,14 @@
 import type { Encounter } from "./story";
 
 export type GuideStep =
-  "move" | "thread" | "camera" | "collectible" | "npc" | "memories" | "partner";
+  | "move"
+  | "thread"
+  | "camera"
+  | "collectible"
+  | "npc"
+  | "memories"
+  | "partner"
+  | "interact";
 export type GuideState = { active: boolean; step: GuideStep | null };
 export type GuideAction =
   "skip" | "replay" | "memories" | "covered" | "uncovered";
@@ -19,8 +26,24 @@ type Context = {
   moved: boolean;
   collectible: "camera" | "collectible" | "offscreen" | null;
   guest: boolean | "offscreen";
-  partner: boolean;
+  proposal: "partner" | "interact" | null;
 };
+
+// Leave room for the chapter banner, hint text, floating marker and controls.
+// Measure the resting position so the prompt's bobbing won't switch hints.
+export function proposalHint(
+  promptY: number | undefined,
+  viewportHeight: number,
+  canInteract: boolean
+): Context["proposal"] {
+  if (
+    promptY !== undefined &&
+    promptY >= 116 &&
+    promptY <= viewportHeight - 144
+  )
+    return "partner";
+  return canInteract ? "interact" : null;
+}
 
 // Interact and the tutorial must agree on which guest or item is marked.
 // Keep unavailable encounters distinct from ones outside the visible area.
@@ -125,8 +148,12 @@ export class Guide {
       if (step || context.moved) this.idle = 0;
       else {
         this.idle += delta;
-        if (this.idle >= 9000 && this.idle < 13000)
-          step = context.partner ? "partner" : "thread";
+        // Use the same hint slot while waiting for an offscreen lesson or
+        // after the tutorial ends. Movement immediately clears both hints.
+        if (this.idle >= 5000 && this.idle < 13000) {
+          if (context.proposal) step = context.proposal;
+          else step = this.idle < 9000 ? "move" : "thread";
+        }
       }
     }
     const active = this.active;
