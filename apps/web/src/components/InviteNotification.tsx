@@ -31,62 +31,113 @@ export default function InviteNotification({
   const notice =
     notices.find((n) => !n.error) ?? notices.find(onFormPage) ?? notices[0];
   const footer = useRef<HTMLDivElement>(null);
+  const clearance = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    const space = clearance.current;
+    if (!space) return;
     const bar = footer.current;
-    if (!bar || !notice) return;
+    if (!bar || !notice) {
+      // Removing visible space at the page end would clamp scrollY and move
+      // the actions under a guest's finger. Release it once it's off screen.
+      if (!space.offsetHeight) return;
+      const release = () => {
+        if (space.getBoundingClientRect().top < window.innerHeight) return;
+        space.style.removeProperty("height");
+        window.removeEventListener("scroll", release);
+      };
+      window.addEventListener("scroll", release, { passive: true });
+      release();
+      return () => window.removeEventListener("scroll", release);
+    }
     const main = document.getElementById("main-content");
     const viewport = window.visualViewport;
 
-    let inset = 0;
-
-    const keepActionVisible = (event?: FocusEvent) => {
+    const position = (checkSubmit = true) => {
+      // Mobile keyboards can shrink and pan the visual viewport without
+      // resizing the layout viewport that fixed positioning uses.
+      const inset = viewport
+        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+        : 0;
+      bar.style.setProperty("--keyboard-inset", inset + "px");
+      const height = bar.offsetHeight;
+      space.style.height = height + "px";
       const focused = main?.querySelector(":is(a, button, textarea):focus");
-      if (event && !focused) return;
+      const bottom = window.innerHeight - inset;
+      const top = Math.max(
+        viewport?.offsetTop ?? 0,
+        document.querySelector("header")?.getBoundingClientRect().bottom ?? 0
+      );
+      // Give the field priority when space is tight. Keep the notice queued.
+      const hide =
+        focused instanceof HTMLTextAreaElement &&
+        focused.offsetHeight + height + 8 > bottom - top;
+      const wasHidden = bar.style.visibility === "hidden";
+      bar.style.visibility = hide ? "hidden" : "";
+      main?.style.setProperty(
+        "--notice-clearance",
+        (hide ? 0 : height) + inset + 4 + "px"
+      );
+      if (hide) {
+        const rect = focused.getBoundingClientRect();
+        // Align the start of an oversized field once, then let the browser
+        // follow the caret as the user types or pans the visual viewport.
+        if (!wasHidden || rect.height + 8 <= bottom - top) {
+          const delta = Math.min(
+            rect.top - top - 4,
+            Math.max(0, rect.bottom - bottom + 4)
+          );
+          if (delta) window.scrollBy({ top: delta, behavior: "instant" });
+        }
+        return;
+      }
+
+      if (!focused && !checkSubmit) return;
       const action =
         focused ??
         main?.querySelector(`#${notice.source}-form button[type="submit"]`);
       const rect = action?.getBoundingClientRect();
       if (!rect?.height || rect.top >= window.innerHeight) return;
-      // WebKit can report the previous sticky position until the next frame.
-      const top = window.innerHeight - inset - bar.offsetHeight;
-      const overlap = rect.bottom - top;
+      const overlap = rect.bottom - (bottom - height);
       if (overlap > 0)
         window.scrollBy({ top: overlap + 4, behavior: "instant" });
     };
 
-    const position = () => {
-      // Mobile keyboards can shrink and pan the visual viewport without
-      // resizing the layout viewport that sticky positioning uses.
-      inset = viewport
-        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
-        : 0;
-      bar.style.setProperty("--keyboard-inset", inset + "px");
-      main?.style.setProperty(
-        "--notice-clearance",
-        bar.offsetHeight + inset + 4 + "px"
-      );
-      keepActionVisible();
-    };
-
     position();
+    const onResize = () => position();
+    const onFocusChange = () => position(false);
     const observer =
       typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(position)
+        ? new ResizeObserver(onResize)
         : null;
     observer?.observe(bar);
-    viewport?.addEventListener("resize", position);
-    viewport?.addEventListener("scroll", position);
-    main?.addEventListener("focusin", keepActionVisible);
+    viewport?.addEventListener("resize", onResize);
+    viewport?.addEventListener("scroll", onResize);
+    main?.addEventListener("focusin", onFocusChange);
+    main?.addEventListener("focusout", onFocusChange);
     return () => {
       observer?.disconnect();
-      viewport?.removeEventListener("resize", position);
-      viewport?.removeEventListener("scroll", position);
-      main?.removeEventListener("focusin", keepActionVisible);
+      viewport?.removeEventListener("resize", onResize);
+      viewport?.removeEventListener("scroll", onResize);
+      main?.removeEventListener("focusin", onFocusChange);
+      main?.removeEventListener("focusout", onFocusChange);
       main?.style.removeProperty("--notice-clearance");
     };
   }, [notice, pathname]);
 
-  if (!notice) return null;
+  const background = isCurrentPage(paths.home)
+    ? "bg-surface"
+    : isCurrentPage(paths.play)
+      ? "bg-[#353548]"
+      : "bg-ink";
+  const spacer = (
+    <div
+      key={pathname}
+      ref={clearance}
+      aria-hidden="true"
+      className={`invite-clearance order-last mx-auto w-full max-w-md shrink-0 ${background}`}
+    />
+  );
+  if (!notice) return <>{spacer}</>;
   const { source, error } = notice;
   const Icon = error ? CircleAlert : CircleCheck;
   const tone = error
@@ -138,17 +189,14 @@ export default function InviteNotification({
   );
 
   return (
-    <div
-      ref={footer}
-      className={`invite-footer z-15 order-last mx-auto w-full max-w-md @container ${
-        isCurrentPage(paths.home)
-          ? "bg-surface"
-          : isCurrentPage(paths.play)
-            ? "bg-[#353548]"
-            : "bg-ink"
-      }`}
-    >
-      {content}
-    </div>
+    <>
+      {spacer}
+      <div
+        ref={footer}
+        className={`invite-footer fixed inset-x-0 z-15 mx-auto w-full max-w-md @container ${background}`}
+      >
+        {content}
+      </div>
+    </>
   );
 }

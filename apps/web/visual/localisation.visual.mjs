@@ -193,6 +193,60 @@ for (const [width, height, motion, language, updating] of [
   );
 }
 
+for (const [choice, motion] of [
+  [0, "reduce"],
+  [1, "no-preference"]
+]) {
+  test(`a repeated attendance tap cannot submit the RSVP (${motion})`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: motion });
+    await mockInvitation(page, "en", null);
+    const saves = [];
+    await page.route("**/rsvps/mine", (route) => {
+      const payload = route.request().postDataJSON();
+      saves.push(payload);
+      return route.fulfill({
+        json: { ...payload, updatedAt: "2026-12-20T01:02:03Z" }
+      });
+    });
+    await page.goto(origin + "/i/preview-token/details");
+    const answer = page.locator("#rsvp-form fieldset button").nth(choice);
+    await answer.waitFor();
+    await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      globalThis.scrollTo(0, globalThis.document.body.scrollHeight);
+    });
+    const box = await answer.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(x, y);
+    // Wait for the real scroll to put Submit underneath the first tap.
+    await page.waitForFunction(
+      ([x, y]) =>
+        globalThis.document
+          .elementFromPoint(x, y)
+          ?.closest('#rsvp-form button[type="submit"]'),
+      [x, y]
+    );
+    await page.touchscreen.tap(x, y);
+    const submit = page.locator('#rsvp-form button[type="submit"]');
+    await expect(submit).toBeEnabled();
+    expect(saves).toHaveLength(0);
+    if (motion === "reduce") {
+      await submit.press("Enter");
+    } else {
+      await page.waitForTimeout(550);
+      await page.touchscreen.tap(x, y);
+    }
+    await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
+    expect(saves).toEqual([
+      { isAttending: choice === 0, dietaryRestrictions: null }
+    ]);
+  });
+}
+
 test("the link language survives an RSVP reload and yields to an explicit choice", async ({
   page
 }) => {
@@ -599,6 +653,107 @@ test("dismissing a notice keeps centred actions in place", async ({ page }) => {
     await page.getByRole("button", { name: "Dismiss notification" }).tap();
     await expect(page.locator(".invite-notice")).toHaveCount(0);
     expect((await action.boundingBox()).y).toBeCloseTo(before.y, 0);
+  }
+});
+
+test("avatar actions stay still at the page end when a notice expires or is dismissed", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockInvitation(page, "en");
+  await page.route("**/wishes?*", (route) =>
+    route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+  );
+  await page.route("**/characters/mine", (route) =>
+    route.fulfill({
+      json: {
+        ...route.request().postDataJSON(),
+        updatedAt: "2026-12-20T01:02:03Z"
+      }
+    })
+  );
+  for (const dismiss of [false, true]) {
+    await page.goto(origin + "/i/preview-token/avatar");
+    await page.locator("#avatar-tab-accessories").tap();
+    await page.locator("#avatar-form button").tap();
+    await expect(page.locator("#avatar")).toBeFocused();
+    await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      globalThis.scrollTo(0, globalThis.document.documentElement.scrollHeight);
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            globalThis.document.documentElement.scrollHeight -
+            globalThis.innerHeight -
+            globalThis.scrollY
+        )
+      )
+      .toBeLessThan(1);
+    const notice = page.locator(".invite-notice");
+    await expect(notice).toBeVisible();
+    const play = page.locator("#avatar a").last();
+    const before = await play.boundingBox();
+    expect(before.y + before.height).toBeLessThanOrEqual(
+      (await notice.boundingBox()).y
+    );
+    if (dismiss) await notice.getByRole("button").tap();
+    await expect(notice).toHaveCount(0, { timeout: 6000 });
+    expect((await play.boundingBox()).y).toBeCloseTo(before.y, 0);
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    await expect(page.locator(".invite-clearance")).toHaveCSS("height", "0px");
+  }
+});
+
+test("a queued error yields to the wish field on short keyboard viewports", async ({
+  page
+}) => {
+  await mockInvitation(page, "en");
+  await page.route("**/wishes?*", (route) =>
+    route.fulfill({ json: { wishes: [], total: 0, limit: 3, offset: 0 } })
+  );
+  await page.route("**/rsvps/mine", (route) =>
+    route.fulfill({ status: 500, json: { error: "Save failed" } })
+  );
+  for (const [width, height, scale, visibleHeight] of [
+    [568, 320, 100, 140],
+    [320, 568, 150, 260],
+    [320, 568, 200, 260]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(origin + "/i/preview-token/details#rsvp");
+    await page.locator("#rsvp-form button[type=submit]").tap();
+    const notice = page.locator(".invite-notice");
+    await expect(notice).toBeVisible();
+    await page.locator('main a[href$="/confirmed"]').tap();
+    await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    const field = page.locator("#wedding-wish-input");
+    await field.tap();
+    await page.evaluate((value) => {
+      const viewport = globalThis.visualViewport;
+      Object.defineProperty(viewport, "height", { configurable: true, value });
+      viewport.dispatchEvent(new globalThis.Event("resize"));
+    }, visibleHeight);
+    await expect(notice).toBeHidden();
+    await expect(field).toBeFocused();
+    const rect = await field.boundingBox();
+    expect(rect.y).toBeGreaterThanOrEqual(
+      (await page.locator("header").boundingBox()).height
+    );
+    expect(rect.y + Math.min(rect.height, 64)).toBeLessThanOrEqual(
+      visibleHeight
+    );
+    await field.fill("Best wishes!");
+    await page.evaluate(() => {
+      const viewport = globalThis.visualViewport;
+      delete viewport.height;
+      viewport.dispatchEvent(new globalThis.Event("resize"));
+    });
+    await field.blur();
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("couldn't save your RSVP");
+    await expect(field).toHaveValue("Best wishes!");
   }
 });
 

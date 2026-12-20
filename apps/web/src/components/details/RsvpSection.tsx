@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
   type SubmitEvent
 } from "react";
 import { useNavigate } from "react-router";
@@ -59,6 +60,9 @@ const RsvpSection = () => {
   >(null);
   const isMountedRef = useRef(true);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const lastChoice = useRef<{ x: number; y: number; time: number } | null>(
+    null
+  );
   const [selections, setSelections] = useState(0);
 
   const response =
@@ -90,10 +94,28 @@ const RsvpSection = () => {
     };
   }, []);
 
-  function selectAttendance(attending: boolean) {
+  function selectAttendance(attending: boolean, event: MouseEvent) {
+    lastChoice.current =
+      event.clientX || event.clientY
+        ? { x: event.clientX, y: event.clientY, time: performance.now() }
+        : null;
     editRsvp({ isAttending: attending, dietaryRestrictions: dietary });
     setValidationError(null);
     setSelections((count) => count + 1);
+  }
+
+  function guardRepeatedTap(event: MouseEvent) {
+    // Scrolling can put Submit under the same fingertip. Leave deliberate
+    // taps elsewhere and keyboard/assistive activation immediately available.
+    const choice = lastChoice.current;
+    if (
+      choice &&
+      event.detail > 0 &&
+      performance.now() - choice.time < 500 &&
+      Math.hypot(event.clientX - choice.x, event.clientY - choice.y) <= 32
+    ) {
+      event.preventDefault();
+    }
   }
 
   // Run after the new fields render, only on an explicit choice (even a
@@ -222,7 +244,7 @@ const RsvpSection = () => {
               disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === true}
-              onClick={() => selectAttendance(true)}
+              onClick={(event) => selectAttendance(true, event)}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === true
                   ? "border-rosegold bg-rosegold text-ink"
@@ -236,7 +258,7 @@ const RsvpSection = () => {
               disabled={isSubmitting}
               type="button"
               aria-pressed={isAttending === false}
-              onClick={() => selectAttendance(false)}
+              onClick={(event) => selectAttendance(false, event)}
               className={`cursor-pointer rounded-2xl border-2 px-1.5 py-3 text-[13px] font-extrabold tracking-normal uppercase min-[390px]:px-3 min-[390px]:text-sm min-[390px]:tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold ${
                 isAttending === false
                   ? "border-surface bg-surface text-ink"
@@ -330,6 +352,7 @@ const RsvpSection = () => {
           <button
             ref={submitRef}
             type="submit"
+            onClick={guardRepeatedTap}
             aria-busy={isSubmitting}
             disabled={isSubmitting || !measurement.valid}
             className={`relative ${showHint ? "mt-2" : "mt-6"} w-full cursor-pointer rounded-2xl border-2 border-rosegold bg-rosegold px-3 py-4 text-center text-sm font-extrabold tracking-normal text-ink uppercase min-[390px]:px-5 min-[390px]:tracking-wider transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold`}

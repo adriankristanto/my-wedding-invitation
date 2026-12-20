@@ -83,7 +83,7 @@
 
 /* On short, wide screens leave the full height available for choices. */
 @media (min-width: 560px) and (max-height: 540px) {
-  .invite-footer:has(~ main .avatar-editor),
+  :is(.invite-footer, .invite-clearance):has(~ main .avatar-editor),
   .avatar-editor {
     max-width: 768px;
   }

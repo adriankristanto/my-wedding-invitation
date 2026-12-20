@@ -246,7 +246,7 @@ header:has([role="menu"]) .scroll-cue {
 }
 
 /* A footer must not shrink the centred home and POV pages when it appears. */
-.invite-footer ~ main {
+.invite-clearance ~ main {
   min-height: calc(100dvh - 3.5rem);
 }
 
@@ -256,7 +256,6 @@ main :is(a, button, textarea) {
 }
 
 .invite-footer {
-  position: sticky;
   bottom: var(--keyboard-inset, 0px);
   padding: 8px 12px max(8px, env(safe-area-inset-bottom));
 }
