@@ -33,6 +33,12 @@ export const zhHant = {
     weddingDetailsLink: "婚禮資訊",
     galleryLink: "相簿"
   },
+  reset: {
+    outdated:
+      "遊戲已在另一個分頁重設。請重新整理頁面，才能儲存新進度。如果正在填寫表單，請先完成並送出。",
+    failed: "無法在這個瀏覽器重設遊戲。請再試一次，或保留目前的進度繼續。",
+    continue: "暫不重新整理，繼續使用"
+  },
   errors: {
     textTooLong: "請將內容縮短至 {{count}} 個字以內。",
     textTooLarge: "文字資料量過大，請縮短內容。",

@@ -4,6 +4,7 @@ import {
 } from "@my-wedding-invitation/shared/languages";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { experienceKeys, saveExperienceValue } from "../experience";
 import { en } from "./locales/en";
 import { id } from "./locales/id";
 import { zhHant } from "./locales/zh-Hant";
@@ -25,9 +26,10 @@ export const LANGUAGE_OPTIONS = [
   { code: "zh-Hant", shortLabel: "ZH", label: "繁體中文" }
 ] as const;
 
-const storageKey = "wedding.language";
-
 let temporaryChoice: Language | undefined;
+experienceKeys.subscribe(() => {
+  temporaryChoice = undefined;
+});
 
 export function languageHint(search: string) {
   const hint = new URLSearchParams(search).get("lang");
@@ -40,7 +42,7 @@ export function initialLanguage(
 ): Language {
   if (temporaryChoice) return temporaryChoice;
   try {
-    const saved = localStorage.getItem(storageKey);
+    const saved = localStorage.getItem(experienceKeys.getState().language);
     if (isGuestLanguage(saved)) return saved;
   } catch {
     // Private browsing can restrict storage.
@@ -68,12 +70,11 @@ export function applyInitialLanguage(search: string, guestDefault?: Language) {
 
 export function selectLanguage(language: Language) {
   void i18n.changeLanguage(language);
-  try {
-    localStorage.setItem(storageKey, language);
-    temporaryChoice = undefined;
-  } catch {
-    temporaryChoice = language;
-  }
+  const saved = saveExperienceValue(
+    experienceKeys.getState().language,
+    language
+  );
+  temporaryChoice = saved ? undefined : language;
 }
 
 i18n.on("languageChanged", (language) => {

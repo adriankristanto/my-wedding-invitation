@@ -31,6 +31,13 @@ export const en = {
     weddingDetailsLink: "Wedding Details",
     galleryLink: "Gallery"
   },
+  reset: {
+    outdated:
+      "The game was reset in another tab. Reload to save new progress. Finish any forms before reloading.",
+    failed:
+      "We couldn’t reset the game in this browser. Try again or continue without resetting.",
+    continue: "Continue without reloading"
+  },
   errors: {
     textTooLong:
       "Please shorten your message to {{count}} characters or fewer.",

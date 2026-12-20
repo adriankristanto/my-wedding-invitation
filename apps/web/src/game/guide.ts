@@ -1,3 +1,4 @@
+import { experienceKeys, saveExperienceValue } from "../experience";
 import type { Encounter } from "./story";
 
 export type GuideStep =
@@ -13,8 +14,7 @@ export type GuideState = { active: boolean; step: GuideStep | null };
 export type GuideAction =
   "skip" | "replay" | "memories" | "covered" | "uncovered";
 
-const key = "wedding.walkthrough.v1";
-function firstVisit() {
+function firstVisit(key: string) {
   try {
     return localStorage.getItem(key) !== "done";
   } catch {
@@ -77,7 +77,8 @@ type Lesson = keyof typeof duration;
 // Advance on actual movement and interactions. Later tips are optional and
 // time out so the player can simply keep walking past a discovery.
 export class Guide {
-  private active = firstVisit();
+  private readonly key = experienceKeys.getState().walkthrough;
+  private active = firstVisit(this.key);
   private showing?: Lesson;
   private readonly elapsed = new Map<Lesson, number>();
   private idle = 0;
@@ -102,11 +103,7 @@ export class Guide {
   private finish() {
     this.active = false;
     this.idle = 0;
-    try {
-      localStorage.setItem(key, "done");
-    } catch {
-      /* Session only. */
-    }
+    saveExperienceValue(this.key, "done");
   }
 
   private show(lesson: Lesson, step: GuideStep = lesson) {

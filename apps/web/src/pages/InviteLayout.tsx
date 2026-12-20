@@ -7,7 +7,7 @@ import {
   useRef,
   useState
 } from "react";
-import { Outlet, useLocation, useParams } from "react-router";
+import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type {
   GuestDto,
@@ -22,10 +22,12 @@ import {
   upsertRsvp,
   upsertWish
 } from "../api/client";
+import { applyExperienceReset } from "../experience";
 import { createInvitePaths } from "../invitePaths";
 import { applyInitialLanguage, languageHint } from "../i18n";
 import heroMainUrl from "../assets/hero-main.webp";
 import WeddingLogo from "../assets/wedding-logo.svg?react";
+import ResetNotice from "../components/ResetNotice";
 import LoadingScreen from "../components/LoadingScreen";
 import NavigationBar from "../components/NavigationBar";
 import InviteFallback from "../components/InviteFallback";
@@ -40,6 +42,7 @@ type FetchResult =
       requestKey: string;
       status: "loaded";
       guest: GuestDto;
+      resetFailed: boolean;
       startsOnHero: boolean;
       playIntro: boolean;
     }
@@ -107,9 +110,23 @@ const prefersReducedMotion = (): boolean =>
 const InviteLayout = () => {
   const { token } = useParams();
   const { pathname, hash, search } = useLocation();
-  // Read the current hint without refetching the invitation on POV changes.
-  const applyGuestLanguage = useEffectEvent((guest: GuestDto) => {
+  const navigate = useNavigate();
+  // Read the current query without refetching on language or POV changes.
+  const prepareVisit = useEffectEvent((guest: GuestDto) => {
+    const params = new URLSearchParams(search);
+    const reset =
+      token && isHeroPath(pathname, token) && params.has("reset")
+        ? applyExperienceReset(params)
+        : undefined;
+    if (reset === "complete") {
+      params.delete("reset");
+      void navigate(
+        { pathname, search: params.toString(), hash },
+        { replace: true }
+      );
+    }
     applyInitialLanguage(search, guest.defaultLanguage);
+    return reset === "failed";
   });
   const { t } = useTranslation();
   const [retryCount, setRetryCount] = useState(0);
@@ -222,8 +239,9 @@ const InviteLayout = () => {
     getInvite(token)
       .then((guest) => {
         if (!isCancelled) {
-          applyGuestLanguage(guest);
+          const resetFailed = prepareVisit(guest);
           setResult({
+            resetFailed,
             requestKey,
             status: "loaded",
             guest,
@@ -493,6 +511,12 @@ const InviteLayout = () => {
           onOpen={needsOpening ? openInvitation : undefined}
           mode={isRevealingIntro ? "revealing" : "loading"}
           onRevealComplete={handleIntroRevealComplete}
+        />
+      )}
+      {activeResult?.status === "loaded" && (
+        <ResetNotice
+          key={`reset-${requestKey}`}
+          failed={activeResult.resetFailed}
         />
       )}
     </>

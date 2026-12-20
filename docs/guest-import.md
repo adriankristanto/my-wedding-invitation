@@ -109,3 +109,15 @@ wedding_ssh 'systemctl start wedding-backup.service && journalctl -u wedding-bac
 ```
 
 Look for a new `Uploaded and checked` entry dated after the import and confirm the object in R2. If the backup fails, retry only the backup. Send each guest only their own URL.
+
+## Replay the invitation for beta testing
+
+Append `?reset=1` to each tester's private invitation home link for the first round. If the link already has a query, append `&reset=1`, for example `/i/EXAMPLE?lang=id&reset=1`. Ask testers to use the same browser each time.
+
+Use `reset=2` for the next round, then `reset=3`, and so on. Use positive whole numbers without leading zeros. The browser remembers only the highest number across all invitations on this site. A browser that used the original `beta2` reset starts at 2.
+
+After a valid invitation loads, a higher number restarts the tutorial, clears memories and removes the saved language choice. The link language or guest default applies again. The reset parameter disappears. Reopening the same or an older link preserves the new progress.
+
+If the invitation is open in another tab, finish and submit any forms there before reloading. Progress made in that tab after the reset won’t be saved. If the browser can’t save a reset, the link keeps the number so the tester can retry or continue with existing progress.
+
+Other devices keep their progress. RSVPs, wishes and avatars stay intact. Each new round only requires changing the number in the link.
