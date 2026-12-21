@@ -11,6 +11,9 @@ import type { GameCallbacks, GameInstance, StoryPov } from "../../game/types";
 import { createInvitePaths } from "../../invitePaths";
 import type { InviteOutletContext } from "../../hooks/useInviteContext";
 import { useAudioStore } from "../../stores/useAudioStore";
+import adrianStory from "../../assets/game/collectibles/adrian.svg";
+import josephineStory from "../../assets/game/collectibles/josephine.svg";
+import { mapArtwork } from "../../game/memoryArt";
 import GameStage from "./GameStage";
 
 const makeInviteContext = (): InviteOutletContext => ({
@@ -392,6 +395,32 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(memories).not.toHaveAttribute("aria-describedby");
   });
 
+  it.each([
+    ["adrian", "Laptop", adrianStory],
+    ["josephine", "Hard hat", josephineStory]
+  ] as const)(
+    "keeps %s's preview and opens the matching illustration with the shared story",
+    async (pov, item, illustration) => {
+      vi.spyOn(apiClient, "getCharacters").mockResolvedValue({
+        characters: []
+      });
+      useMemories.setState({ found: ["laptop"] });
+      renderGameStage(pov);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Our Memories" })
+      );
+      const image = () => screen.getByRole("img", { name: item });
+      expect(image()).toHaveAttribute("src", mapArtwork("laptop", pov));
+      fireEvent.click(image());
+      expect(image()).toHaveAttribute("src", illustration);
+      expect(screen.getByText("Teach Me to Code")).toBeVisible();
+      expect(screen.getByText(/almost every day/)).toBeVisible();
+      expect(screen.queryByRole("group", { name: "Perspective" })).toBeNull();
+      fireEvent.click(screen.getByText("Back"));
+      expect(image()).toHaveAttribute("src", mapArtwork("laptop", pov));
+    }
+  );
+
   it("holds the collectible count until Continue, and lets a player read the hard hat immediately", async () => {
     vi.spyOn(apiClient, "getCharacters").mockResolvedValue({ characters: [] });
     const mount = vi.spyOn(mountGameModule, "mountGame");
@@ -405,12 +434,18 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(memories).toHaveAccessibleDescription("Unread memories: 1");
     act(() => callbacks.onInteract?.({ kind: "collectible", id: "laptop" }));
-    expect(screen.getByRole("img", { name: "Hard hat" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Hard hat" })).toHaveAttribute(
+      "src",
+      mapArtwork("laptop", "josephine")
+    );
     fireEvent.click(screen.getByRole("button", { name: "Read memory" }));
     expect(
       screen.getByRole("heading", { name: "Teach Me to Code" })
     ).toBeVisible();
-    expect(screen.getByRole("img", { name: "Hard hat" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Hard hat" })).toHaveAttribute(
+      "src",
+      josephineStory
+    );
     expect(localStorage.getItem("wedding.readCollectibles.v1")).toBe(
       '["laptop"]'
     );
@@ -690,7 +725,14 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(checkCall(callY + 10)).toBeNull();
     expect(checkCall(callY)).toBeNull();
     act(() => config?.callbacks.onInteract?.({ kind: "proposal" }));
+    expect(screen.queryByRole("region", { name: "Credits" })).toBeNull();
     fireEvent.click(screen.getByText(/will you marry me/i));
+    const credits = within(screen.getByRole("region", { name: "Credits" }));
+    expect(
+      credits.getByRole("img", { name: "Adrian Kristanto (AKAdrian)" })
+    ).toBeVisible();
+    expect(credits.getByRole("img", { name: "Ferdinanfiv" })).toBeVisible();
+    expect(credits.queryByRole("link")).toBeNull();
     expect(screen.getByRole("link", { name: /RSVP now/i })).toHaveAttribute(
       "href",
       "/i/valid-token/details"

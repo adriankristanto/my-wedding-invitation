@@ -4,10 +4,17 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useMemories } from "../../stores/useMemories";
 import { memories, type Memory } from "../../game/story";
+import { CollectibleStory } from "./CollectibleStory";
+import { ReaderScrollCue } from "./ReaderScrollCue";
 
-type Props = { label: string; onClose: () => void; children: ReactNode };
+type Props = {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  reading?: boolean;
+};
 
-export function StoryDialog({ label, onClose, children }: Props) {
+export function StoryDialog({ label, onClose, children, reading }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -15,6 +22,10 @@ export function StoryDialog({ label, onClose, children }: Props) {
     dialog.showModal();
     return () => dialog.close();
   }, []);
+  useLayoutEffect(() => {
+    // The discovery card may have been scrolled down to reach Read memory.
+    if (reading && ref.current) ref.current.scrollTop = 0;
+  }, [reading]);
   return (
     <dialog
       ref={ref}
@@ -26,6 +37,7 @@ export function StoryDialog({ label, onClose, children }: Props) {
       className="fixed inset-0 m-auto h-dvh max-h-none w-full max-w-md overflow-y-auto overscroll-contain bg-transparent p-0 text-[#353548] backdrop:bg-black/55"
     >
       <div className="flex min-h-full flex-col justify-center">{children}</div>
+      {reading && <ReaderScrollCue className="mx-auto w-[min(99%,22.5rem)]" />}
     </dialog>
   );
 }
@@ -93,28 +105,34 @@ export function FoundMemory({
     setReading(true);
   }
   return (
-    <StoryDialog label={title} onClose={next}>
+    <StoryDialog
+      reading={reading}
+      label={reading ? t(`game.collectibleStories.${id}.title`) : title}
+      onClose={next}
+    >
       <div className="mx-auto my-6 w-[88%] max-w-xs rounded-3xl border-2 border-neutral-200 bg-white px-5 py-5 text-center shadow-lg">
-        <span className="block text-[10px] font-extrabold tracking-[.25em] text-muted uppercase">
-          {t("game.found", {
-            number: String(count).padStart(2, "0"),
-            total: String(memories.length).padStart(2, "0")
-          })}
-        </span>
-        <img
-          ref={image}
-          className="mx-auto my-2 size-24 object-contain"
-          src={mapArtwork(id, pov)}
-          alt={t(`game.${mapItem(id, pov)}`)}
-        />
-        <h2 className="text-base font-extrabold">
-          {reading ? t(`game.collectibleStories.${id}.title`) : title}
-        </h2>
-        <p className="mt-2 text-xs leading-relaxed font-medium text-ink">
-          {reading
-            ? t(`game.collectibleStories.${id}.body`)
-            : t("game.discoverHint")}
-        </p>
+        {reading ? (
+          <CollectibleStory id={id} pov={pov} />
+        ) : (
+          <>
+            <span className="block text-[10px] font-extrabold tracking-[.25em] text-muted uppercase">
+              {t("game.found", {
+                number: String(count).padStart(2, "0"),
+                total: String(memories.length).padStart(2, "0")
+              })}
+            </span>
+            <img
+              ref={image}
+              className="mx-auto my-2 size-24 object-contain"
+              src={mapArtwork(id, pov)}
+              alt={t(`game.${mapItem(id, pov)}`)}
+            />
+            <h2 className="text-base font-extrabold">{title}</h2>
+            <p className="mt-2 text-xs leading-relaxed font-medium text-ink">
+              {t("game.discoverHint")}
+            </p>
+          </>
+        )}
         <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-bold">
           {!reading && (
             <button

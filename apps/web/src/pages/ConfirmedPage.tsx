@@ -4,6 +4,7 @@ import { useInviteContext } from "../hooks/useInviteContext";
 import RsvpSummarySection from "../components/confirmed/RsvpSummarySection";
 import WeddingWishesSection from "../components/confirmed/WeddingWishesSection";
 import JoinGameSection from "../components/confirmed/JoinGameSection";
+import Credits from "../components/Credits";
 
 const SCROLL_INTERACTION_KEYS = new Set([
   "ArrowDown",
@@ -22,7 +23,7 @@ const ConfirmedPage = () => {
   const [settledToken, setSettledToken] = useState<string | null>(null);
   const userInteractedRef = useRef(false);
 
-  // Only the avatar sits below the feed. Reviewing a wish can scroll and
+  // Only the avatar anchor sits below the feed. Reviewing a wish can scroll and
   // focus immediately, without a second jump when the request settles.
   const waitingForFeed = hash === "#avatar" && settledToken !== token;
 
@@ -77,6 +78,9 @@ const ConfirmedPage = () => {
       <RsvpSummarySection />
       <WeddingWishesSection onInitialFeedSettle={handleInitialFeedSettle} />
       <JoinGameSection />
+      <div className="px-6 pb-10">
+        <Credits />
+      </div>
     </div>
   );
 };

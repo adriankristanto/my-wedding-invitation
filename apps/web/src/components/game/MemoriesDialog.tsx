@@ -20,6 +20,8 @@ import {
 } from "../../stores/useMemories";
 import { GuestAvatar } from "./GuestAvatar";
 import { StoryDialog } from "./StoryDialog";
+import { CollectibleStory } from "./CollectibleStory";
+import { ReaderScrollCue } from "./ReaderScrollCue";
 
 const colors: Record<Memory, string> = {
   camera: "#ebb54b",
@@ -32,48 +34,41 @@ const colors: Record<Memory, string> = {
 const tabs = ["collectibles", "storyNotes", "wishes"] as const;
 type Tab = (typeof tabs)[number];
 
-function Collection({ pov, initial }: { pov: StoryPov; initial?: Memory }) {
+function Collection({
+  pov,
+  selected,
+  select
+}: {
+  pov: StoryPov;
+  selected?: Memory;
+  select: (id?: Memory) => void;
+}) {
   const { t } = useTranslation();
   const { found, read } = useMemories();
-  const [selected, select] = useState<Memory | null>(initial ?? null);
-  useReadOnOpen(selected);
+  useReadOnOpen(selected ?? null);
   if (selected) {
     return (
       <>
-        <Back onClick={() => select(null)} />
-        <div
-          style={{ backgroundColor: colors[selected] }}
-          className="relative my-3 flex h-24 justify-center rounded-xl border-2"
-        >
-          <img
-            src={mapArtwork(selected, pov)}
-            alt={t(`game.${mapItem(selected, pov)}`)}
-            className="max-w-full object-contain"
-          />
-          <strong className="absolute right-2 bottom-2 text-xs text-ink">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
+          <Back onClick={() => select()} />
+          <strong className="text-xs text-ink">
             {memoryNumber(selected)}/06
           </strong>
         </div>
-        <div className="text-center">
-          <h2 className="font-extrabold">
-            {t(`game.collectibleStories.${selected}.title`)}
-          </h2>
-          <p className="mt-2 text-xs leading-relaxed font-medium">
-            {t(`game.collectibleStories.${selected}.body`)}
-          </p>
-        </div>
+        <CollectibleStory id={selected} pov={pov} inPanel />
+        <ReaderScrollCue className="-mr-[12px]" />
       </>
     );
   }
   return (
-    <div className="grid grid-cols-3 gap-[clamp(0.375rem,2.3vw,0.625rem)] text-center text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold text-white">
+    <div className="grid grid-cols-3 items-stretch gap-[clamp(0.375rem,2.3vw,0.625rem)] text-center text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold text-white @max-[15rem]:grid-cols-2">
       {memories.map((id) =>
         found.includes(id) ? (
           <button
             key={id}
             type="button"
             onClick={() => select(id)}
-            className="relative flex aspect-[4/5] min-w-0 cursor-pointer flex-col rounded-xl border-[3px] border-[#353548] bg-[#353548]"
+            className="relative flex aspect-[4/5] w-full min-w-0 cursor-pointer flex-col rounded-xl border-[3px] border-[#353548] bg-[#353548]"
           >
             <img
               className="min-h-0 w-full flex-1 rounded-t-[9px] object-contain"
@@ -82,7 +77,7 @@ function Collection({ pov, initial }: { pov: StoryPov; initial?: Memory }) {
               alt={t(`game.${mapItem(id, pov)}`)}
             />
             {!read.includes(id) && (
-              <span className="absolute -top-2 -right-1 rounded-full border-2 border-white bg-[#ba372f] px-2 py-0.5 text-[10px]">
+              <span className="absolute -top-[8px] -right-[4px] rounded-full border-2 border-white bg-[#ba372f] px-[8px] py-[2px] text-[10px]">
                 {t("game.newNote")}
               </span>
             )}
@@ -91,14 +86,14 @@ function Collection({ pov, initial }: { pov: StoryPov; initial?: Memory }) {
         ) : (
           <div
             key={id}
-            className="flex aspect-[4/5] min-w-0 flex-col items-center justify-center rounded-xl border-[3px] border-white bg-[#b3b3b3] p-1 text-balance"
+            className="flex aspect-[4/5] min-h-min w-full min-w-0 flex-col items-center justify-center rounded-xl border-[3px] border-white bg-[#b3b3b3] p-[4px] text-balance wrap-anywhere"
           >
             {id === "kiss" && (
-              <span className="mb-1 grid aspect-square w-[46%] place-content-center rounded-full bg-white text-[clamp(1.25rem,6vw,1.75rem)] text-[#b3b3b3]">
+              <span className="mb-1 grid aspect-square w-[46%] shrink-0 place-content-center rounded-full bg-white text-[clamp(1.25rem,6vw,1.75rem)] text-[#b3b3b3]">
                 ?
               </span>
             )}
-            {t(id === "kiss" ? "game.secret" : "game.locked")}
+            <span>{t(id === "kiss" ? "game.secret" : "game.locked")}</span>
           </div>
         )
       )}
@@ -111,7 +106,7 @@ function Back({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="flex min-h-11 cursor-pointer items-center text-sm font-bold"
+      className="flex min-h-[44px] cursor-pointer items-center text-sm font-bold"
       onClick={onClick}
     >
       <ChevronLeft size={20} />
@@ -286,12 +281,14 @@ export function MemoriesDialog({
   }, []);
   return (
     <StoryDialog label={t("game.ourMemories")} onClose={onClose}>
-      <div className="relative mx-auto w-[89%] py-6">
-        <div className="isolate flex w-[91%]">
+      {/* Let the panel take the remaining height even when text is enlarged. */}
+      <div className="@container mx-auto flex max-h-dvh w-[89%] flex-col py-[24px]">
+        {/* Keep the upper part of every tab clear for the count, even as it disappears. */}
+        <div className="isolate flex w-[91%] shrink-0 @max-[15rem]:flex-wrap @max-[15rem]:gap-x-1 @max-[15rem]:gap-y-3.5">
           {tabs.map((id) => (
             <button
               type="button"
-              className="press-fade relative flex h-11 flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white"
+              className="press-fade relative flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] pt-3.5 pb-1.5 text-[clamp(0.6875rem,3.4vw,0.9375rem)] leading-tight font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white @max-[15rem]:min-w-max @max-[15rem]:px-1 @max-[17rem]:after:hidden"
               key={id}
               aria-describedby={counts[id] ? "unread-" + id : undefined}
               ref={id === tab ? activeTab : undefined}
@@ -301,7 +298,7 @@ export function MemoriesDialog({
                 setDetail(undefined);
               }}
             >
-              {t(`game.${id}`)}
+              <span>{t(`game.${id}`)}</span>
               {counts[id] > 0 && (
                 <>
                   <span hidden id={"unread-" + id}>
@@ -309,7 +306,7 @@ export function MemoriesDialog({
                   </span>
                   <span
                     aria-hidden="true"
-                    className="memory-count absolute right-1 -top-2"
+                    className="memory-count absolute top-0 right-1 -translate-y-1/2"
                   >
                     {counts[id]}
                   </span>
@@ -318,23 +315,25 @@ export function MemoriesDialog({
             </button>
           ))}
         </div>
-        <div className="rounded-b-2xl rounded-tr-2xl bg-white p-3 pb-5 shadow-xl">
+        <div className="relative flex min-h-0 flex-col rounded-b-2xl rounded-tr-2xl bg-white px-[12px] pt-[12px] pb-[20px] shadow-xl">
           <button
             type="button"
             aria-label={t("game.close")}
             onClick={onClose}
-            className="press-icon absolute top-12 -right-3 z-20 grid size-11 cursor-pointer place-content-center rounded-full border-[3px] border-neutral-400 bg-white text-muted"
+            className="press-icon absolute -top-[20px] -right-[12px] z-20 grid size-[44px] cursor-pointer place-content-center rounded-full border-[3px] border-neutral-400 bg-white text-muted"
           >
             <X strokeWidth={3} />
           </button>
+          {/* Start at the artwork even when a lower grid row was scrolled into view. */}
           <div
-            key={tab}
-            className={`max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border-2 border-black/5 bg-[#eaeaec] p-3 pb-4 ${tab === "storyNotes" ? "h-[min(65dvh,28rem)]" : tab === "wishes" ? "h-[min(52dvh,23rem)]" : ""}`}
+            key={tab === "collectibles" ? (detail ?? tab) : tab}
+            className={`overflow-y-auto rounded-lg border-2 border-black/5 bg-[#eaeaec] px-[12px] pt-3 pb-4 ${tab === "storyNotes" ? "h-[min(65dvh,28rem)]" : tab === "wishes" ? "h-[min(52dvh,23rem)]" : ""}`}
           >
             {tab === "collectibles" ? (
               <Collection
                 pov={pov}
-                initial={detail && isMemory(detail) ? detail : undefined}
+                selected={detail && isMemory(detail) ? detail : undefined}
+                select={setDetail}
               />
             ) : tab === "storyNotes" ? (
               <StoryNotes

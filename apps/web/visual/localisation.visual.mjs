@@ -461,6 +461,210 @@ test("the kiss bounces only before discovery and when motion is allowed", async 
   await expect(image).toHaveCSS("animation-name", "none");
 });
 
+for (const [width, height, scale] of [
+  [568, 320, 100],
+  [390, 740, 200]
+]) {
+  test(`the calendar story starts at the artwork at ${width}×${height} with ${scale}% text`, async ({
+    page
+  }) => {
+    await mockInvitation(page, "en");
+    await page.setViewportSize({ width, height });
+    await page.goto(origin + "/i/preview-token/details");
+    await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    await page.getByRole("button", { name: "Kiss", exact: true }).tap();
+    const dialog = page.getByRole("dialog");
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect
+      .poll(() => dialog.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    await dialog.getByRole("button", { name: "Read memory" }).tap();
+    await expect(
+      dialog.getByRole("heading", { name: "The Wedding Kiss" })
+    ).toBeVisible();
+    await expect(dialog.getByRole("img")).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => dialog.evaluate((el) => el.scrollTop)).toBe(0);
+    const cue = dialog.locator(".reader-scroll-cue svg");
+    await expect(cue).toBeInViewport();
+    await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(cue).toBeHidden();
+    await dialog.getByRole("button", { name: "Continue" }).tap();
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
+test("landscape collectibles show the artwork, title and start of the story", async ({
+  page
+}) => {
+  await mockInvitation(page, "en");
+  await page.route("**/characters*", (route) =>
+    route.fulfill({ json: { characters: [] } })
+  );
+  await page.addInitScript(() => {
+    globalThis.localStorage.setItem("wedding.walkthrough.v1", "done");
+    globalThis.localStorage.setItem(
+      "wedding.discoveries.v1",
+      JSON.stringify(["kiss"])
+    );
+  });
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto(origin + "/i/preview-token/play?pov=adrian");
+  await page.getByRole("button", { name: "Our Memories", exact: true }).tap();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("img", { name: "Kiss" }).tap();
+  const cue = dialog.locator(".reader-scroll-cue svg");
+  const title = dialog.getByRole("heading", { name: "The Wedding Kiss" });
+  const panel = dialog.locator("div.overflow-y-auto");
+  for (const [width, height] of [
+    [568, 320],
+    [844, 390]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(dialog.getByRole("img")).toBeInViewport({ ratio: 1 });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    const paragraph = dialog.locator("p");
+    await expect(paragraph).toBeInViewport();
+    const lineBottom = await paragraph.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top +
+        parseFloat(globalThis.getComputedStyle(el).lineHeight)
+    );
+    expect(lineBottom).toBeLessThanOrEqual(
+      await panel.evaluate(
+        (el) => el.getBoundingClientRect().bottom - el.clientTop
+      )
+    );
+    await expect(cue).toBeInViewport();
+    await panel.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(cue).toBeHidden();
+    await panel.evaluate((el) => (el.scrollTop = 0));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cue).toBeHidden();
+  await dialog.getByRole("button", { name: "Back", exact: true }).tap();
+  await expect(dialog.getByRole("img", { name: "Kiss" })).toBeVisible();
+});
+
+for (const [language, name] of [
+  ["en", "Our Memories"],
+  ["id", "Kenangan"],
+  ["zh-Hant", "我們的回憶"]
+]) {
+  test(`unread memory badges and locked cards fit enlarged text in ${language}`, async ({
+    page
+  }) => {
+    await mockInvitation(page, language);
+    await page.route("**/characters*", (route) =>
+      route.fulfill({ json: { characters: [] } })
+    );
+    await page.addInitScript(() => {
+      globalThis.localStorage.setItem("wedding.walkthrough.v1", "done");
+      globalThis.localStorage.setItem("wedding.readCollectibles.v1", "[]");
+      globalThis.localStorage.setItem(
+        "wedding.discoveries.v1",
+        JSON.stringify(["littleMemories", "camera"])
+      );
+    });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(origin + "/i/preview-token/play?pov=adrian");
+    await page.getByRole("button", { name, exact: true }).tap();
+    const dialog = page.getByRole("dialog");
+    const badges = dialog.locator("button[aria-pressed] .memory-count");
+    const panel = dialog.locator("div.overflow-y-auto");
+    const locked = panel.locator(".grid > div");
+    await expect(badges).toHaveCount(2);
+    await expect(locked).toHaveCount(5);
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    for (const [width, height, scale] of [
+      [320, 568, 100],
+      [320, 568, 200],
+      [568, 320, 150],
+      [568, 320, 200]
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((size) => {
+        globalThis.document.documentElement.style.fontSize = size + "%";
+      }, scale);
+      // Allow the dialog to reflow after rotating or resizing the text.
+      await expect(async () => {
+        expect(
+          await badges.evaluateAll((items) =>
+            items.every((badge) => {
+              const tab = badge.parentElement;
+              const label = tab.firstElementChild.getBoundingClientRect();
+              const count = badge.getBoundingClientRect();
+              const previous =
+                tab.previousElementSibling?.getBoundingClientRect();
+              return (
+                count.bottom <= label.top &&
+                (!previous ||
+                  previous.right <= count.left ||
+                  previous.bottom <= count.top)
+              );
+            })
+          )
+        ).toBe(true);
+        expect(
+          await locked.evaluateAll((cards) =>
+            cards.every(
+              (card) =>
+                card.scrollWidth <= card.clientWidth &&
+                card.scrollHeight <= card.clientHeight
+            )
+          )
+        ).toBe(true);
+        expect(
+          await panel.evaluate((el) => el.scrollWidth - el.clientWidth)
+        ).toBe(0);
+      }).toPass({ timeout: 3000 });
+    }
+    await dialog.getByRole("img").tap();
+    await expect(badges).toHaveCount(1);
+    await expect(dialog.getByText("01/06")).toBeInViewport();
+  });
+}
+
+test("enlarged Indonesian memory controls fit without scrolling sideways", async ({
+  page
+}) => {
+  await mockInvitation(page, "id");
+  await page.route("**/characters*", (route) =>
+    route.fulfill({ json: { characters: [] } })
+  );
+  await page.addInitScript(() => {
+    globalThis.localStorage.setItem("wedding.walkthrough.v1", "done");
+    globalThis.localStorage.setItem(
+      "wedding.discoveries.v1",
+      JSON.stringify(["laptop"])
+    );
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(origin + "/i/preview-token/play?pov=adrian");
+  await page.getByRole("button", { name: "Kenangan", exact: true }).tap();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("img", { name: "Laptop" }).tap();
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await page.evaluate(() => globalThis.document.fonts.ready);
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(
+      dialog.getByRole("button", { name: "Kembali" })
+    ).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText("02/06")).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("img")).toBeInViewport({ ratio: 1 });
+    await expect(dialog.locator(".reader-scroll-cue svg")).toBeInViewport();
+    expect(
+      await dialog
+        .locator("div.overflow-y-auto")
+        .evaluate((el) => el.scrollWidth - el.clientWidth)
+    ).toBe(0);
+  }
+});
+
 for (const [width, height, scale, motion] of [
   [390, 740, 100, "no-preference"],
   [320, 568, 200, "reduce"],

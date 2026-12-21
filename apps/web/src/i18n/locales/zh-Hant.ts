@@ -39,6 +39,12 @@ export const zhHant = {
     failed: "無法在這個瀏覽器重設遊戲。請再試一次，或保留目前的進度繼續。",
     continue: "暫不重新整理，繼續使用"
   },
+  credits: {
+    label: "製作團隊",
+    builtBy: "程式開發",
+    designedBy: "視覺設計",
+    madeWithLove: "用愛製作"
+  },
   notifications: {
     dismiss: "關閉通知",
     review: "查看",

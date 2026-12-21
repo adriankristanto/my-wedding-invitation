@@ -121,7 +121,8 @@
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateX(var(--entrance, -70%));
+    /* Move in scene coordinates, independently of each sprite's mirrored scale. */
+    translate: var(--entrance, -70%) 0;
   }
 }
 @keyframes wave {

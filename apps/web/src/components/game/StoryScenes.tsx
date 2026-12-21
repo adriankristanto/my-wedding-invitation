@@ -27,6 +27,7 @@ import heart from "../../assets/game/story/heart.webp";
 import mail from "../../assets/game/story/mail.webp";
 import { StoryDialog } from "./StoryDialog";
 import { GuestAvatar } from "./GuestAvatar";
+import Credits from "../Credits";
 import "./story.css";
 
 type CloseProps = { onClose: () => void };
@@ -368,12 +369,12 @@ export function Proposal(props: ExitProps) {
       onClose={props.onClose}
     >
       {accepted ? (
-        <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-linear-to-b from-ink to-[#353548] p-[7%] text-center text-white">
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-linear-to-b from-ink to-[#353548] px-[7%] py-3 tall:py-[7%] text-center text-white">
           <h2 className="text-xs font-extrabold tracking-[.3em] uppercase">
             {t("game.thanks")}
           </h2>
-          <div className="relative w-full rounded-[2.5rem] border-2 border-rosegold bg-[#353548] px-[11%] pt-10 pb-7">
-            <strong className="absolute top-0 left-1/2 -translate-1/2 rounded-full bg-linear-to-r from-rosegold to-[#ffeed0] px-5 py-1 text-sm font-black whitespace-nowrap text-[#87321e] uppercase">
+          <div className="relative w-full rounded-[2.5rem] border-2 border-rosegold bg-[#353548] px-[11%] pt-7 pb-5 tall:pt-10 tall:pb-7">
+            <strong className="absolute top-0 left-1/2 -translate-1/2 rounded-full bg-linear-to-r from-rosegold to-[#ffeed0] px-[min(1.25rem,5vw)] py-1 text-sm font-black whitespace-nowrap text-[#87321e] uppercase">
               {t("game.yes")}
             </strong>
             <p className="text-sm font-bold">{t("game.ending")}</p>
@@ -382,11 +383,12 @@ export function Proposal(props: ExitProps) {
             </p>
             <img
               src={heart}
-              className="mx-auto my-5 max-h-[28dvh] w-full object-contain ending-heart"
+              className="mx-auto my-3 tall:my-5 max-h-[clamp(3rem,100dvh_-_30rem,28dvh)] w-full object-contain ending-heart"
               alt=""
             />
             <ExitActions {...props} ending />
           </div>
+          <Credits compact />
         </div>
       ) : (
         <div className="flex min-h-dvh flex-col items-center justify-center bg-[#29294d]">
@@ -414,12 +416,12 @@ export function Proposal(props: ExitProps) {
                     alt=""
                   />
                   <img
-                    className="absolute bottom-0 left-[20.7%] w-[22.9%] motion-safe:animate-[arrive_.6s_ease-out_both]"
+                    className="absolute bottom-0 right-[20.7%] w-[22.9%] -scale-x-100 [--entrance:70%] motion-safe:animate-[arrive_1.2s_ease-out_both]"
                     src={surprise}
                     alt=""
                   />
                   <img
-                    className="absolute right-[19.5%] bottom-[1.3%] w-[35.6%] [--entrance:70%] motion-safe:animate-[arrive_.8s_ease-out_both]"
+                    className="absolute left-[19.5%] bottom-[1.3%] w-[35.6%] -scale-x-100 motion-safe:animate-[arrive_1.6s_ease-out_both]"
                     src={kneeling}
                     alt=""
                   />
