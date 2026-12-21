@@ -383,7 +383,7 @@ export function Proposal(props: ExitProps) {
             </p>
             <img
               src={heart}
-              className="mx-auto my-3 tall:my-5 max-h-[clamp(3rem,100dvh_-_28rem,28dvh)] w-full object-contain ending-heart"
+              className="mx-auto my-3 tall:my-5 max-h-[clamp(3rem,100dvh_-_30rem,28dvh)] w-full object-contain ending-heart"
               alt=""
             />
             <ExitActions {...props} ending />
@@ -416,12 +416,12 @@ export function Proposal(props: ExitProps) {
                     alt=""
                   />
                   <img
-                    className="absolute bottom-0 left-[20.7%] w-[22.9%] motion-safe:animate-[arrive_.6s_ease-out_both]"
+                    className="absolute bottom-0 right-[20.7%] w-[22.9%] -scale-x-100 [--entrance:70%] motion-safe:animate-[arrive_1.2s_ease-out_both]"
                     src={surprise}
                     alt=""
                   />
                   <img
-                    className="absolute right-[19.5%] bottom-[1.3%] w-[35.6%] [--entrance:70%] motion-safe:animate-[arrive_.8s_ease-out_both]"
+                    className="absolute left-[19.5%] bottom-[1.3%] w-[35.6%] -scale-x-100 motion-safe:animate-[arrive_1.6s_ease-out_both]"
                     src={kneeling}
                     alt=""
                   />

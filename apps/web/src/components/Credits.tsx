@@ -10,17 +10,17 @@ export default function Credits({ compact = false }: { compact?: boolean }) {
       aria-label={t("credits.label")}
       className="@container mx-auto w-full max-w-xs text-center text-surface wrap-anywhere"
     >
-      {!compact && (
-        <div className="mb-6 flex items-center gap-4 before:h-px before:flex-1 before:bg-rosegold/35 after:h-px after:flex-1 after:bg-rosegold/35">
-          <img
-            src={weddingLogo}
-            alt=""
-            width="517"
-            height="301"
-            className="h-auto w-10"
-          />
-        </div>
-      )}
+      <div
+        className={`flex items-center gap-4 before:h-px before:flex-1 before:bg-rosegold/35 after:h-px after:flex-1 after:bg-rosegold/35 ${compact ? "mb-3" : "mb-6"}`}
+      >
+        <img
+          src={weddingLogo}
+          alt=""
+          width="517"
+          height="301"
+          className="h-auto w-10"
+        />
+      </div>
       <dl className="grid grid-cols-2 gap-4 text-xs text-surface/80 @max-[16rem]:grid-cols-1">
         <div>
           <dt>
