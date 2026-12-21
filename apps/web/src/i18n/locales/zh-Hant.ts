@@ -51,6 +51,7 @@ export const zhHant = {
     rsvpSaved: "您的回覆已儲存。",
     wishSaved: "謝謝您！您的祝福已儲存。",
     avatarSaved: "您的角色已儲存。",
+    rsvpConflict: "您的回覆或出席人數上限已變更。請確認更新後的表單再儲存。",
     rsvpError: "無法儲存您的回覆。",
     wishError: "無法儲存您的祝福。",
     avatarError: "無法儲存您的角色。"

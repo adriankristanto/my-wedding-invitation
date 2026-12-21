@@ -50,6 +50,8 @@ export const en = {
     rsvpSaved: "Your RSVP was saved.",
     wishSaved: "Thank you! Your wish was saved.",
     avatarSaved: "Your avatar was saved.",
+    rsvpConflict:
+      "Your RSVP or seat limit changed. Review the updated form before saving.",
     rsvpError: "We couldn't save your RSVP.",
     wishError: "We couldn't save your wish.",
     avatarError: "We couldn't save your avatar."

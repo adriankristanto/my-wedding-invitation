@@ -52,6 +52,8 @@ export const id = {
     rsvpSaved: "RSVP Anda tersimpan.",
     wishSaved: "Terima kasih! Ucapan Anda tersimpan.",
     avatarSaved: "Avatar Anda tersimpan.",
+    rsvpConflict:
+      "Konfirmasi atau batas jumlah tamu Anda berubah. Periksa kembali formulir sebelum menyimpan.",
     rsvpError: "RSVP belum tersimpan.",
     wishError: "Ucapan belum tersimpan.",
     avatarError: "Avatar belum tersimpan."

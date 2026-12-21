@@ -93,6 +93,7 @@ describe("GET /api/invites/:token", () => {
         isAttending: true,
         dietaryRestrictions: "Vegetarian",
         attendanceCount: 3,
+        revision: 1,
         attendanceInferred: false,
         updatedAt: expect.any(String)
       },
@@ -145,6 +146,7 @@ describe("GET /api/invites/:token", () => {
         isAttending: true,
         dietaryRestrictions: null,
         attendanceCount: 3,
+        revision: 1,
         attendanceInferred: false,
         updatedAt: expect.any(String)
       },

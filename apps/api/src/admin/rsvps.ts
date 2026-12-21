@@ -108,6 +108,7 @@ export async function updateRsvp(pool: Pool, ref: string, count: number) {
          is_attending = excluded.is_attending,
          attendance_count = excluded.attendance_count,
          attendance_inferred = false,
+         revision = r.revision + 1,
          dietary_restrictions = case when excluded.is_attending and r.is_attending then r.dietary_restrictions end,
          updated_at = now()
        returning guest_id, array_remove(array[

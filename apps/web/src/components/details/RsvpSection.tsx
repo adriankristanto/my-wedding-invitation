@@ -56,6 +56,7 @@ const RsvpSection = () => {
   const isSubmitting = rsvpSubmission.status === "submitting";
   const savedRsvp = guest.rsvp;
   const hasRsvp = savedRsvp !== null;
+  const expectedRevision = savedRsvp?.revision ?? 0;
   const [validationError, setValidationError] = useState<
     "rsvp.validationError" | "rsvp.selectRequired" | null
   >(null);
@@ -114,6 +115,7 @@ const RsvpSection = () => {
     rememberTap(event);
     keyboardChoice.current = event.detail === 0 ? event.currentTarget : null;
     editRsvp({
+      expectedRevision,
       isAttending: attending,
       attendanceCount: count,
       dietaryRestrictions: dietary
@@ -179,6 +181,7 @@ const RsvpSection = () => {
       return;
     }
     const rsvp: UpsertRsvpRequest = {
+      expectedRevision,
       attendanceCount: isAttending ? count : 0,
       isAttending,
       // if the guest fills out the dietary restrictions, but then switches their rsvp to "No", we want to clear the dietary restrictions before submission
@@ -327,6 +330,7 @@ const RsvpSection = () => {
                     value={count || ""}
                     onChange={(event) => {
                       editRsvp({
+                        expectedRevision,
                         isAttending: true,
                         attendanceCount: Number(event.target.value),
                         dietaryRestrictions: dietary
@@ -390,6 +394,7 @@ const RsvpSection = () => {
                 value={dietary}
                 onChange={(event) => {
                   editRsvp({
+                    expectedRevision,
                     isAttending,
                     attendanceCount: count,
                     dietaryRestrictions: event.target.value

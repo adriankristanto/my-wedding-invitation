@@ -16,6 +16,7 @@ const guest = {
   rsvp: {
     isAttending: true,
     attendanceCount: 1,
+    revision: 1,
     attendanceInferred: false,
     dietaryRestrictions: "",
     updatedAt: "2026-12-01T00:00:00Z"

@@ -166,12 +166,15 @@ export default function InviteNotification({
         className="min-w-0 text-ink wrap-anywhere @max-[14rem]:col-start-2 @max-[14rem]:row-start-1"
       >
         {t(
-          error
-            ? `notifications.${source}Error`
-            : `notifications.${source}Saved`
+          notice.conflict
+            ? "notifications.rsvpConflict"
+            : error
+              ? `notifications.${source}Error`
+              : `notifications.${source}Saved`
         )}
       </p>
       {error &&
+        !(notice.conflict && onFormPage(notice)) &&
         (onFormPage(notice) ? (
           <button
             type="submit"

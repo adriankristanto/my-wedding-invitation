@@ -9,6 +9,7 @@ import {
 } from "./testDb.js";
 import runMigrations from "../src/db/runMigrations.js";
 import request from "supertest";
+import { updateRsvp } from "../src/admin/rsvps.js";
 
 describe("PUT /api/invites/:token/rsvps/mine", () => {
   const pool = createTestPool();
@@ -49,6 +50,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       isAttending: true,
       dietaryRestrictions: "Vegetarian",
       attendanceCount: 2,
+      revision: 1,
       attendanceInferred: true,
       updatedAt: expect.any(String)
     });
@@ -73,6 +75,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       .send({
         isAttending: true,
         attendanceCount: 3,
+        expectedRevision: 1,
         dietaryRestrictions: "Vegetarian"
       });
 
@@ -83,6 +86,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       isAttending: true,
       dietaryRestrictions: "Vegetarian",
       attendanceCount: 3,
+      revision: 2,
       attendanceInferred: false,
       updatedAt: expect.any(String)
     });
@@ -94,6 +98,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
         isAttending: true,
         dietaryRestrictions: "Vegetarian",
         attendanceCount: 3,
+        revision: 2,
         attendanceInferred: false,
         updatedAt: expect.any(String)
       },
@@ -124,6 +129,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       isAttending: true,
       dietaryRestrictions: null,
       attendanceCount: 3,
+      revision: 1,
       attendanceInferred: true,
       updatedAt: expect.any(String)
     });
@@ -135,6 +141,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
         isAttending: true,
         dietaryRestrictions: null,
         attendanceCount: 3,
+        revision: 1,
         attendanceInferred: true,
         updatedAt: expect.any(String)
       },
@@ -165,6 +172,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       isAttending: true,
       dietaryRestrictions: null,
       attendanceCount: 3,
+      revision: 1,
       attendanceInferred: true,
       updatedAt: expect.any(String)
     });
@@ -176,6 +184,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
         isAttending: true,
         dietaryRestrictions: null,
         attendanceCount: 3,
+        revision: 1,
         attendanceInferred: true,
         updatedAt: expect.any(String)
       },
@@ -248,24 +257,36 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       attendanceCount: 2,
       dietaryRestrictions: "No nuts"
     };
-    expect((await put(yes)).body).toMatchObject({
+    expect((await put({ ...yes, expectedRevision: 1 })).body).toMatchObject({
+      revision: 2,
       ...yes,
       attendanceInferred: false
     });
     expect((await put({ isAttending: true })).status).toBe(409);
     expect((await put({ isAttending: false })).status).toBe(409);
-    expect((await put({ ...yes, attendanceCount: 5 })).status).toBe(409);
+    expect(
+      (await put({ ...yes, expectedRevision: 2, attendanceCount: 5 })).status
+    ).toBe(409);
     expect(
       (await request(app).get("/api/invites/family")).body.rsvp
     ).toMatchObject(yes);
     expect(
-      (await put({ ...yes, attendanceCount: 3 })).body.attendanceCount
+      (await put({ ...yes, expectedRevision: 2, attendanceCount: 3 })).body
+        .attendanceCount
     ).toBe(3);
     expect(
-      (await put({ ...yes, isAttending: false, attendanceCount: 0 })).body
+      (
+        await put({
+          ...yes,
+          expectedRevision: 3,
+          isAttending: false,
+          attendanceCount: 0
+        })
+      ).body
     ).toMatchObject({
       isAttending: false,
       attendanceCount: 0,
+      revision: 4,
       attendanceInferred: false,
       dietaryRestrictions: null
     });
@@ -280,16 +301,115 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     for (const value of [null, "", 0, -1, 1.5, "2", true, 21]) {
       const res = await request(app)
         .put("/api/invites/counts/rsvps/mine")
-        .send({ isAttending: true, attendanceCount: value });
+        .send({
+          isAttending: true,
+          expectedRevision: 0,
+          attendanceCount: value
+        });
       expect(res.status).toBe(400);
     }
     const decline = await request(app)
       .put("/api/invites/counts/rsvps/mine")
-      .send({ isAttending: false, attendanceCount: 1 });
+      .send({ isAttending: false, expectedRevision: 0, attendanceCount: 1 });
     expect(decline.status).toBe(400);
     expect(
       (await request(app).get("/api/invites/counts")).body.rsvp
     ).toBeNull();
+  });
+
+  it("rejects missing and malformed revisions before creating a counted response", async () => {
+    await insertGuest(pool, {
+      name: "Guest",
+      seatLimit: 2,
+      secretToken: "revision"
+    });
+    for (const expectedRevision of [
+      undefined,
+      null,
+      -1,
+      0.5,
+      "0",
+      true,
+      2147483648
+    ]) {
+      const response = await request(app)
+        .put("/api/invites/revision/rsvps/mine")
+        .send({ isAttending: true, attendanceCount: 2, expectedRevision });
+      expect(response.status).toBe(400);
+    }
+    expect(
+      (await request(app).get("/api/invites/revision")).body.rsvp
+    ).toBeNull();
+  });
+
+  it("only accepts one writer per revision, including concurrent first replies", async () => {
+    await insertGuest(pool, {
+      name: "Couple",
+      seatLimit: 4,
+      secretToken: "pair"
+    });
+    const put = (expectedRevision: number, attendanceCount: number) =>
+      request(app)
+        .put("/api/invites/pair/rsvps/mine")
+        .send({ isAttending: true, expectedRevision, attendanceCount });
+    expect((await put(1, 2)).status).toBe(409);
+    for (const revision of [0, 1]) {
+      const replies = await Promise.all([put(revision, 2), put(revision, 3)]);
+      expect(replies.map((r) => r.status).sort()).toEqual([200, 409]);
+      const winner = replies.find((r) => r.status === 200)!.body;
+      expect(winner.revision).toBe(revision + 1);
+      expect((await request(app).get("/api/invites/pair")).body.rsvp).toEqual(
+        winner
+      );
+    }
+  });
+
+  it("protects admin corrections from stale dietary edits and unversioned replies", async () => {
+    await insertGuest(pool, {
+      name: "Family",
+      seatLimit: 4,
+      secretToken: "admin-edit"
+    });
+    const put = (body: object) =>
+      request(app).put("/api/invites/admin-edit/rsvps/mine").send(body);
+    const yes = { isAttending: true, attendanceCount: 4 };
+    expect((await put({ ...yes, expectedRevision: 0 })).status).toBe(200);
+    const { reference } = (
+      await pool.query("select reference from wedding.guests")
+    ).rows[0];
+    await updateRsvp(pool, reference, 2);
+    expect(
+      (
+        await put({
+          ...yes,
+          expectedRevision: 1,
+          dietaryRestrictions: "No nuts"
+        })
+      ).status
+    ).toBe(409);
+    expect((await put({ isAttending: false })).status).toBe(409);
+    expect((await put(yes)).status).toBe(400);
+    expect(
+      (await request(app).get("/api/invites/admin-edit")).body.rsvp
+    ).toMatchObject({
+      revision: 2,
+      attendanceCount: 2,
+      dietaryRestrictions: null
+    });
+    expect(
+      (
+        await put({
+          ...yes,
+          expectedRevision: 2,
+          attendanceCount: 2,
+          dietaryRestrictions: "No nuts"
+        })
+      ).body
+    ).toMatchObject({
+      revision: 3,
+      attendanceCount: 2,
+      dietaryRestrictions: "No nuts"
+    });
   });
 
   afterAll(async () => {

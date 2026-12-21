@@ -169,7 +169,11 @@ export default function () {
   download([asset("DetailsPage", "js")]);
   const attending = id % 5 !== 4;
   const attendanceCount = attending ? 1 + (id % 2) : 0;
-  api(token, "/rsvps/mine", { isAttending: attending, attendanceCount });
+  api(token, "/rsvps/mine", {
+    isAttending: attending,
+    attendanceCount,
+    expectedRevision: 0
+  });
   const message = id % 3 === 0 ? "Congratulations from " + name : null;
   if (message) api(token, "/wishes/mine", { message });
   const avatar = id % 4 === 0;
@@ -201,6 +205,7 @@ export default function () {
   verify(
     saved.name === name &&
       saved.rsvp?.isAttending === attending &&
+      saved.rsvp.revision === 1 &&
       saved.rsvp.attendanceCount === attendanceCount &&
       saved.rsvp.attendanceInferred === false &&
       (saved.wish?.message ?? null) === message &&

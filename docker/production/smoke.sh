@@ -99,7 +99,7 @@ request -X PUT -H 'Content-Type: application/json' -d '{"isAttending":true}' "$i
 stack run --rm admin rsvps list --inferred | grep -q G001
 stack run --rm admin rsvps update G001 --attending 1
 request "$invite" | grep -Fq '"attendanceCount":1'
-request -X PUT -H 'Content-Type: application/json' -d '{"isAttending":true,"attendanceCount":2}' "$invite/rsvps/mine" | grep -Fq '"attendanceInferred":false'
+request -X PUT -H 'Content-Type: application/json' -d '{"isAttending":true,"attendanceCount":2,"expectedRevision":2}' "$invite/rsvps/mine" | grep -Fq '"revision":3'
 expect_failure 'Correct the RSVP' stack run --rm admin guests update G001 --seats 1
 request -X PUT -H 'Content-Type: application/json' -d '{"message":"Congratulations!"}' "$invite/wishes/mine" >/dev/null
 request -X PUT -H 'Content-Type: application/json' -d '{"customisations":{"hair":"bob"}}' "$invite/characters/mine" >/dev/null

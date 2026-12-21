@@ -60,7 +60,7 @@ The roster contains reference, name, seat limit and revocation time. It contains
 
 ## Report on RSVPs
 
-Apply migration 009 before using the updated API or CLI. For a local database, reapply the grants as the schema owner to allow RSVP updates and reporting. Production Compose runs the grants after migrations.
+Apply migrations through 010 before using the updated API or CLI. For a local database, reapply the grants as the schema owner to allow RSVP updates and reporting. Production Compose runs the grants after migrations.
 
 ```sh
 psql "$MAIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/admin/grants.sql
@@ -91,7 +91,7 @@ Each export is a snapshot. Rerun it with a fresh filename before sharing an upda
 
 ## Moderate wishes
 
-For an existing installation, run migrations through 009 before deploying the updated API. Run these commands as the schema owner, then use the restricted `ADMIN_DATABASE_URL` login for the CLI.
+For an existing installation, run migrations through 010 before deploying the updated API. Run these commands as the schema owner, then use the restricted `ADMIN_DATABASE_URL` login for the CLI.
 
 ```sh
 pnpm -F @my-wedding-invitation/api db:migrate

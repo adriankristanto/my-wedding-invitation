@@ -35,7 +35,7 @@ Use `pending` for WhatsApp follow-ups. RSVP reports exclude revoked invitations.
 
 ### Follow up on attendance counts
 
-Migration 009 preserves existing replies and their timestamps. It assumes the full allocation for previous YES responses and marks them as inferred. Old browser tabs can also create inferred responses. If an older tab cannot update a reply, ask the guest to reload their original invitation. No new links or imports are needed.
+Migration 009 preserves existing replies and their timestamps. It assumes the full allocation for previous YES responses and marks them as inferred. Migration 010 adds a revision number. Each guest or admin update advances it so an open invitation cannot silently overwrite a newer reply. Old browser tabs can create an initial inferred response. If an older tab cannot update a reply, ask the guest to reload their original invitation. No new links or imports are needed.
 
 ```sh
 wedding-admin rsvps list --inferred

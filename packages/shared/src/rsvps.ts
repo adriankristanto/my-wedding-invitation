@@ -16,7 +16,8 @@ export const legacyRsvpRequestSchema = z.strictObject({
 
 const upsertRsvpRequestSchema = legacyRsvpRequestSchema
   .extend({
-    attendanceCount: z.int().min(0).max(20)
+    attendanceCount: z.int().min(0).max(20),
+    expectedRevision: z.int().min(0).max(2147483647)
   })
   .refine(
     ({ isAttending, attendanceCount }) =>
@@ -30,6 +31,7 @@ const upsertRsvpRequestSchema = legacyRsvpRequestSchema
 type UpsertRsvpRequest = z.input<typeof upsertRsvpRequestSchema>;
 
 type RsvpDto = {
+  revision: number;
   isAttending: boolean;
   attendanceCount: number;
   attendanceInferred: boolean;
