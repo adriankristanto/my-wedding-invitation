@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import adrianLogo from "../assets/akadrian.svg";
+import ferdinanfivLogo from "../assets/ferdinanfiv.svg";
 import weddingLogo from "../assets/wedding-logo.svg";
 
 export default function Credits({ compact = false }: { compact?: boolean }) {
@@ -21,33 +22,30 @@ export default function Credits({ compact = false }: { compact?: boolean }) {
           className="h-auto w-10"
         />
       </div>
-      <dl className="grid grid-cols-2 gap-4 text-xs text-surface/80 @max-[16rem]:grid-cols-1">
-        <div>
-          <dt>
+      {/* Both wordmarks are 300 units tall. Match the columns to their widths. */}
+      <dl className="grid grid-cols-[714fr_834fr] items-end gap-x-[10%] gap-y-5 text-xs text-surface/80 @max-[16rem]:grid-cols-1">
+        <div className="min-w-0">
+          <dt>{t("credits.builtBy")}</dt>
+          <dd className="mt-3">
             <img
               src={adrianLogo}
-              alt=""
-              className="mx-auto mb-2 size-9 object-contain"
+              alt="Adrian Kristanto (AKAdrian)"
+              width="714"
+              height="300"
+              className="h-auto w-full object-contain @max-[16rem]:max-h-[24cqi]"
             />
-            {t("credits.builtBy")}
-          </dt>
-          <dd className="mt-0.5 text-sm font-semibold text-rosegold">
-            akadrian
           </dd>
         </div>
-        <div>
-          <dt>
-            {/* Temporary monogram until ferdinanfiv supplies his logo. */}
-            <span
-              aria-hidden="true"
-              className="mx-auto mb-2 grid size-9 place-items-center bg-rosegold font-accent text-[1.75rem] leading-none text-ink italic"
-            >
-              f
-            </span>
-            {t("credits.artBy")}
-          </dt>
-          <dd className="mt-0.5 text-sm font-semibold text-rosegold">
-            ferdinanfiv
+        <div className="min-w-0">
+          <dt>{t("credits.designedBy")}</dt>
+          <dd className="mt-3">
+            <img
+              src={ferdinanfivLogo}
+              alt="Ferdinanfiv"
+              width="834"
+              height="300"
+              className="h-auto w-full object-contain @max-[16rem]:max-h-[24cqi]"
+            />
           </dd>
         </div>
       </dl>

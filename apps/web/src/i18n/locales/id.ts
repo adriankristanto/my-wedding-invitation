@@ -43,7 +43,7 @@ export const id = {
   credits: {
     label: "Tim kreatif",
     builtBy: "Dikembangkan oleh",
-    artBy: "Ilustrasi oleh",
+    designedBy: "Didesain oleh",
     madeWithLove: "Dibuat dengan cinta"
   },
   notifications: {

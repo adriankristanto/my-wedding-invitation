@@ -42,7 +42,7 @@ export const zhHant = {
   credits: {
     label: "製作團隊",
     builtBy: "程式開發",
-    artBy: "美術設計",
+    designedBy: "視覺設計",
     madeWithLove: "用愛製作"
   },
   notifications: {

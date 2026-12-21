@@ -728,8 +728,10 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     expect(screen.queryByRole("region", { name: "Credits" })).toBeNull();
     fireEvent.click(screen.getByText(/will you marry me/i));
     const credits = within(screen.getByRole("region", { name: "Credits" }));
-    expect(credits.getByText("akadrian")).toBeVisible();
-    expect(credits.getByText("ferdinanfiv")).toBeVisible();
+    expect(
+      credits.getByRole("img", { name: "Adrian Kristanto (AKAdrian)" })
+    ).toBeVisible();
+    expect(credits.getByRole("img", { name: "Ferdinanfiv" })).toBeVisible();
     expect(credits.queryByRole("link")).toBeNull();
     expect(screen.getByRole("link", { name: /RSVP now/i })).toHaveAttribute(
       "href",

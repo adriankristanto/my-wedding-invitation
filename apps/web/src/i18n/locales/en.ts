@@ -41,7 +41,7 @@ export const en = {
   credits: {
     label: "Credits",
     builtBy: "Built by",
-    artBy: "Art by",
+    designedBy: "Designed by",
     madeWithLove: "Made with love"
   },
   notifications: {
