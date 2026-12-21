@@ -52,6 +52,17 @@ const RsvpSummarySection = () => {
 
       {guest.rsvp?.isAttending && (
         <div className="mt-2.5 space-y-1 text-xs text-surface/75">
+          {guest.rsvp.attendanceInferred ? (
+            <p className="text-sm font-semibold text-rosegold">
+              {t("rsvp.confirmCount")}
+            </p>
+          ) : (
+            <p>
+              {t("confirmed.attendanceSummary", {
+                count: guest.rsvp.attendanceCount
+              })}
+            </p>
+          )}
           <p>{t("confirmed.seatsSummary", { count: guest.seatLimit })}</p>
           {guest.rsvp.dietaryRestrictions && (
             <p className="mx-auto max-w-xs wrap-break-word">

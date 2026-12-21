@@ -112,6 +112,31 @@ const isHeroPath = (pathname: string, token: string): boolean => {
 const prefersReducedMotion = (): boolean =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+function reviewRsvp(
+  draft: UpsertRsvpRequest,
+  previous: GuestDto["rsvp"] | undefined,
+  latest: GuestDto["rsvp"],
+  seatLimit: number
+): UpsertRsvpRequest {
+  // Prefer the corrected reply over a stale count. A seat-limit reduction
+  // invalidating the selection requires a fresh choice on multi-seat invites.
+  const invalid = draft.attendanceCount > seatLimit;
+  const noteEdited =
+    draft.isAttending &&
+    draft.dietaryRestrictions !== (previous?.dietaryRestrictions ?? null);
+  return {
+    expectedRevision: latest?.revision ?? 0,
+    isAttending: latest?.isAttending ?? draft.isAttending,
+    attendanceCount:
+      invalid || latest?.attendanceInferred
+        ? 0
+        : (latest?.attendanceCount ?? draft.attendanceCount),
+    dietaryRestrictions: noteEdited
+      ? draft.dietaryRestrictions
+      : (latest?.dietaryRestrictions ?? null)
+  };
+}
+
 const InviteLayout = () => {
   const { token } = useParams();
   if (!token) {
@@ -288,8 +313,20 @@ const Invitation = ({ token }: { token: string }) => {
     "rsvp",
     feedback.update,
     async (payload: UpsertRsvpRequest) => {
-      const saved = await upsertRsvp(token, payload);
-      updateGuest((prev) => ({ ...prev, rsvp: saved }));
+      try {
+        const saved = await upsertRsvp(token, payload);
+        updateGuest((prev) => ({ ...prev, rsvp: saved }));
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 409)) throw error;
+
+        // Refresh only RSVP data, even if a wish or avatar was saved while
+        // this request was in flight. Never resubmit the stale draft.
+        const { seatLimit, rsvp: latest } = await getInvite(token);
+        updateGuest((prev) => ({ ...prev, seatLimit, rsvp: latest }));
+        return {
+          conflict: reviewRsvp(payload, loadedGuest?.rsvp, latest, seatLimit)
+        };
+      }
     }
   );
   const wish = useSubmission(

@@ -6,6 +6,7 @@ type Source = "rsvp" | "wish" | "avatar";
 export type SubmissionNotice = {
   source: Source;
   error: boolean;
+  conflict?: boolean;
 };
 
 export function useSubmissionNotices() {
@@ -15,7 +16,10 @@ export function useSubmissionNotices() {
     setNotices((current) => current.filter((item) => item !== notice));
   }
 
-  function update(source: Source, result: "success" | "error" | "clear") {
+  function update(
+    source: Source,
+    result: "success" | "error" | "clear" | "conflict"
+  ) {
     setNotices((current) => {
       if (result === "clear") {
         return current.some((item) => item.source === source)
@@ -25,7 +29,11 @@ export function useSubmissionNotices() {
       // A new result replaces old successes. Other forms' failures remain
       // available after the latest result is dismissed.
       return [
-        { source, error: result === "error" },
+        {
+          source,
+          error: result !== "success",
+          conflict: result === "conflict"
+        },
         ...current.filter((item) => item.error && item.source !== source)
       ];
     });
@@ -44,7 +52,7 @@ export function useSubmissionNotices() {
 export function useSubmission<T>(
   source: Source,
   updateNotice: ReturnType<typeof useSubmissionNotices>["update"],
-  save: (payload: T) => Promise<void>
+  save: (payload: T) => Promise<void | { conflict: T }>
 ) {
   const [state, setState] = useState<SubmissionState<T>>({ status: "idle" });
   const pending = useRef(false);
@@ -63,7 +71,12 @@ export function useSubmission<T>(
     updateNotice(source, "clear");
     setState({ status: "submitting", payload });
     try {
-      await save(payload);
+      const result = await save(payload);
+      if (result) {
+        setState({ status: "draft", payload: result.conflict });
+        updateNotice(source, "conflict");
+        return false;
+      }
       setState({ status: "idle" });
       updateNotice(source, "success");
       return true;

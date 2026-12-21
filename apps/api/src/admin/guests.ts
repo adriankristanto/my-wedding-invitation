@@ -193,6 +193,35 @@ export async function manage(pool: Pool, op: Operation, options: Options) {
     // Serialize CLI writers without blocking public invitation reads.
     await client.query("select pg_advisory_xact_lock(424243)");
     const changes = plan(await listGuests(client), op, log);
+    // A dry run must catch invalid reductions too. The cascading capacity
+    // constraint protects against a guest submitting after this check.
+    const reductions = changes.filter(
+      (c) => c.action === "update" && c.fields.includes("seat_limit")
+    );
+    if (reductions.length) {
+      const { rows } = await client.query<{
+        reference: string;
+        attendance_count: number;
+      }>(
+        `select g.reference,r.attendance_count from wedding.guests g
+         join wedding.rsvps r on r.guest_id=g.id
+         where g.reference=any($1::text[])`,
+        [reductions.map((c) => c.entry.reference)]
+      );
+      const counts = new Map(
+        rows.map((r) => [r.reference, r.attendance_count])
+      );
+      for (const { entry } of reductions) {
+        const count = counts.get(entry.reference) ?? 0;
+        if (entry.seat_limit < count)
+          throw new AdminError(
+            entry.reference +
+              " has " +
+              count +
+              " attending. Correct the RSVP before reducing its seat limit."
+          );
+      }
+    }
     const added = changes.filter((c) => c.action === "add").length;
     const updated = changes.filter((c) => c.action === "update").length;
     if (op.kind === "import")

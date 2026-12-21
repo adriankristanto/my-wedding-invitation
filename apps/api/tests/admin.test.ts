@@ -316,3 +316,50 @@ it("reseeds after rotation without restoring old links or adding demo data to a 
     character: null
   });
 });
+
+it("blocks seat reductions below attendance in previews, applies and SQL", async () => {
+  await manage(pool, { kind: "add", entry }, { output, log });
+  const path = await invite(output);
+  const put = (attendanceCount: number, expectedRevision = 0) =>
+    request(app)
+      .put(path + "/rsvps/mine")
+      .send({ isAttending: true, attendanceCount, expectedRevision });
+  expect((await put(2)).status).toBe(200);
+  for (const dryRun of [true, false]) {
+    await expect(
+      manage(
+        pool,
+        {
+          kind: "import",
+          rows: [{ ...entry, seat_limit: 1 }],
+          updateExisting: true
+        },
+        { dryRun, log }
+      )
+    ).rejects.toThrow("Correct the RSVP");
+    await expect(
+      manage(
+        pool,
+        { kind: "update", reference: entry.reference, seats: "1" },
+        { dryRun, log }
+      )
+    ).rejects.toThrow("Correct the RSVP");
+  }
+  await expect(
+    pool.query("update wedding.guests set seat_limit=1")
+  ).rejects.toMatchObject({ constraint: "rsvp_attendance_valid" });
+  await expect(
+    pool.query("update wedding.rsvps set attendance_limit=3")
+  ).rejects.toMatchObject({ constraint: "rsvp_capacity" });
+  expect((await put(1, 1)).status).toBe(200);
+  await manage(
+    pool,
+    { kind: "update", reference: entry.reference, seats: "1" },
+    { log }
+  );
+  expect((await put(2, 2)).status).toBe(409);
+  expect((await request(app).get(path)).body).toMatchObject({
+    seatLimit: 1,
+    rsvp: { attendanceCount: 1 }
+  });
+});

@@ -50,6 +50,8 @@ export const en = {
     rsvpSaved: "Your RSVP was saved.",
     wishSaved: "Thank you! Your wish was saved.",
     avatarSaved: "Your avatar was saved.",
+    rsvpConflict:
+      "Your RSVP or seat limit changed. Review the updated form before saving.",
     rsvpError: "We couldn't save your RSVP.",
     wishError: "We couldn't save your wish.",
     avatarError: "We couldn't save your avatar."
@@ -132,8 +134,12 @@ export const en = {
     noMessage: "We’ll miss you!",
     submitHint: "Please submit your RSVP below.",
     updateHint: "To save changes, update your RSVP below.",
-    seatsLabel: "Seats reserved for you",
-    seatsReserved: "{{count}}",
+    seatsLabel: "Number of guests attending",
+    seatsPlaceholder: "Select number of guests",
+    seatsRequired: "Please select the number of guests attending.",
+    oneSeat: "{{count}} guest",
+    seatsReserved: "{{count}} guests",
+    confirmCount: "Please confirm how many guests will be attending.",
     seatsHint:
       "This invitation is for a party of up to {{count}}, including you.",
     dietaryLabel: "Food allergies or dietary restrictions",
@@ -156,6 +162,7 @@ export const en = {
     attendingYes: "Attending",
     attendingNo: "Unable to attend",
     notConfirmedYet: "Not yet confirmed",
+    attendanceSummary: "Guests attending: {{count}}",
     seatsSummary: "Seats reserved for you: {{count}}",
     dietarySummary: "Dietary notes: {{notes}}",
     changePrompt: "Wish to change your response?",

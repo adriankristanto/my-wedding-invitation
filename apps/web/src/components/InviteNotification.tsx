@@ -63,7 +63,9 @@ export default function InviteNotification({
       bar.style.setProperty("--keyboard-inset", inset + "px");
       const height = bar.offsetHeight;
       space.style.height = height + "px";
-      const focused = main?.querySelector(":is(a, button, textarea):focus");
+      const focused = main?.querySelector(
+        ":is(a, button, textarea, select):focus"
+      );
       const bottom = window.innerHeight - inset;
       const top = Math.max(
         viewport?.offsetTop ?? 0,
@@ -164,12 +166,15 @@ export default function InviteNotification({
         className="min-w-0 text-ink wrap-anywhere @max-[14rem]:col-start-2 @max-[14rem]:row-start-1"
       >
         {t(
-          error
-            ? `notifications.${source}Error`
-            : `notifications.${source}Saved`
+          notice.conflict
+            ? "notifications.rsvpConflict"
+            : error
+              ? `notifications.${source}Error`
+              : `notifications.${source}Saved`
         )}
       </p>
       {error &&
+        !(notice.conflict && onFormPage(notice)) &&
         (onFormPage(notice) ? (
           <button
             type="submit"

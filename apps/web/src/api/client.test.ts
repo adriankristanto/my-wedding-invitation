@@ -144,9 +144,17 @@ describe("Helper functions", () => {
 
   describe("upsertRsvp", () => {
     it("sends PUT /rsvps/mine with JSON body and returns the saved RSVP", async () => {
-      const payload = { isAttending: true, dietaryRestrictions: "Vegetarian" };
+      const payload = {
+        expectedRevision: 0,
+        isAttending: true,
+        attendanceCount: 1,
+        dietaryRestrictions: "Vegetarian"
+      };
       const mockRsvp = {
         isAttending: true,
+        attendanceCount: 1,
+        revision: 1,
+        attendanceInferred: false,
         dietaryRestrictions: "Vegetarian",
         updatedAt: "2026-12-14T12:00:00.000Z"
       };

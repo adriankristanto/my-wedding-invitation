@@ -1,18 +1,24 @@
+### Read the latest rsvp.revision before each edit. Use 0 for an unanswered invitation.
+GET http://localhost:3000/api/invites/alice-bob-secret-token-demo
+
+###
 PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
 Content-Type: application/json
 
-{ "isAttending": true, "dietaryRestrictions": "I am allergic to nuts." }
+{ "isAttending": true, "attendanceCount": 1, "expectedRevision": 1, "dietaryRestrictions": "I am allergic to nuts." }
 ### 
 PUT http://localhost:3000/api/invites/does-not-exist/rsvps/mine
 Content-Type: application/json
 
-{ "isAttending": true, "dietaryRestrictions": "I am allergic to nuts." }
+{ "isAttending": true, "attendanceCount": 1, "expectedRevision": 0, "dietaryRestrictions": "I am allergic to nuts." }
 ### 
 PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine
 Content-Type: application/json
 
 {
-    "isAttending": true
+    "isAttending": false,
+    "expectedRevision": 2,
+    "attendanceCount": 0
 }
 ### 
 PUT http://localhost:3000/api/invites/alice-bob-secret-token-demo/rsvps/mine

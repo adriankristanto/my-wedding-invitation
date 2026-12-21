@@ -56,9 +56,12 @@ const RsvpSection = () => {
   const isSubmitting = rsvpSubmission.status === "submitting";
   const savedRsvp = guest.rsvp;
   const hasRsvp = savedRsvp !== null;
+  const expectedRevision = savedRsvp?.revision ?? 0;
   const [validationError, setValidationError] = useState<
     "rsvp.validationError" | "rsvp.selectRequired" | null
   >(null);
+  const [countError, setCountError] = useState(false);
+  const countRef = useRef<HTMLSelectElement>(null);
   const isMountedRef = useRef(true);
   const submitRef = useRef<HTMLButtonElement>(null);
   const { rememberTap, guardRepeatedTap } = useRepeatedTapGuard();
@@ -68,13 +71,24 @@ const RsvpSection = () => {
   const response =
     rsvpSubmission.status === "idle" ? savedRsvp : rsvpSubmission.payload;
   const isAttending = response?.isAttending ?? null;
+  // Zero in a YES draft means "choose a number". An inferred estimate
+  // must never become explicit just because someone edited a dietary note.
+  const count =
+    guest.seatLimit === 1
+      ? 1
+      : rsvpSubmission.status === "idle" && savedRsvp?.attendanceInferred
+        ? 0
+        : (response?.attendanceCount ?? 0);
   const dietary = response?.dietaryRestrictions ?? "";
   const showHint = isAttending !== null && (!hasRsvp || selections > 0);
   const hasChanges =
     hasRsvp &&
     (isAttending !== savedRsvp.isAttending ||
       (isAttending === true &&
-        dietary.trim() !== (savedRsvp.dietaryRestrictions ?? "")));
+        ((count > 0 &&
+          (count !== savedRsvp.attendanceCount ||
+            (guest.seatLimit > 1 && savedRsvp.attendanceInferred))) ||
+          dietary.trim() !== (savedRsvp.dietaryRestrictions ?? ""))));
   const measurement = measureGuestText(
     isAttending ? dietary : "",
     dietaryLimit
@@ -100,7 +114,13 @@ const RsvpSection = () => {
   ) {
     rememberTap(event);
     keyboardChoice.current = event.detail === 0 ? event.currentTarget : null;
-    editRsvp({ isAttending: attending, dietaryRestrictions: dietary });
+    editRsvp({
+      expectedRevision,
+      isAttending: attending,
+      attendanceCount: count,
+      dietaryRestrictions: dietary
+    });
+    setCountError(false);
     setValidationError(null);
     setSelections((count) => count + 1);
   }
@@ -155,7 +175,14 @@ const RsvpSection = () => {
       return;
     }
 
+    if (isAttending && !count) {
+      setCountError(true);
+      countRef.current?.focus();
+      return;
+    }
     const rsvp: UpsertRsvpRequest = {
+      expectedRevision,
+      attendanceCount: isAttending ? count : 0,
       isAttending,
       // if the guest fills out the dietary restrictions, but then switches their rsvp to "No", we want to clear the dietary restrictions before submission
       dietaryRestrictions: isAttending ? dietary : null
@@ -206,7 +233,11 @@ const RsvpSection = () => {
       {hasRsvp && (
         <p className="mx-auto mt-2 max-w-xs font-accent text-sm text-surface/80 italic">
           <RsvpStatusText
-            saved={t("rsvp.confirmedSubtitle")}
+            saved={t(
+              savedRsvp.attendanceInferred
+                ? "rsvp.confirmCount"
+                : "rsvp.confirmedSubtitle"
+            )}
             draft={t("rsvp.savedResponse", {
               response: t(
                 savedRsvp.isAttending
@@ -270,15 +301,79 @@ const RsvpSection = () => {
             </p>
 
             <div>
-              <p className="font-accent text-lg text-surface italic">
-                {t("rsvp.seatsLabel")}
-              </p>
-              <div className="mt-2 rounded-xl flex justify-center px-4 py-3 text-sm font-semibold text-surface">
-                {t("rsvp.seatsReserved", { count: guest.seatLimit })}
-              </div>
-              <p className="mt-1.5 text-xs text-surface/70">
+              {guest.seatLimit === 1 ? (
+                <>
+                  <p className="font-accent text-lg text-surface italic">
+                    {t("rsvp.seatsLabel")}
+                  </p>
+                  <p className="mt-2 py-3 text-center text-sm font-semibold">
+                    {t("rsvp.oneSeat", { count: 1 })}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <label
+                    htmlFor="attendance-count"
+                    className="block font-accent text-lg italic"
+                  >
+                    {t("rsvp.seatsLabel")}
+                  </label>
+                  <select
+                    ref={countRef}
+                    id="attendance-count"
+                    required
+                    disabled={isSubmitting}
+                    aria-invalid={countError}
+                    aria-describedby={
+                      countError ? "seat-hint seat-error" : "seat-hint"
+                    }
+                    value={count || ""}
+                    onChange={(event) => {
+                      editRsvp({
+                        expectedRevision,
+                        isAttending: true,
+                        attendanceCount: Number(event.target.value),
+                        dietaryRestrictions: dietary
+                      });
+                      setCountError(false);
+                      setValidationError(null);
+                    }}
+                    className="mt-2 min-h-12 w-full scroll-mt-20 rounded-xl border-2 border-transparent bg-surface px-3 py-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rosegold aria-invalid:border-rosegold disabled:opacity-60"
+                  >
+                    <option value="" disabled>
+                      {t("rsvp.seatsPlaceholder")}
+                    </option>
+                    {Array.from({ length: guest.seatLimit }, (_, i) => (
+                      <option key={i + 1} value={i + 1}>
+                        {t(i === 0 ? "rsvp.oneSeat" : "rsvp.seatsReserved", {
+                          count: i + 1
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+              <p id="seat-hint" className="mt-1.5 text-xs text-surface/70">
                 {t("rsvp.seatsHint", { count: guest.seatLimit })}
               </p>
+              {guest.seatLimit > 1 && (
+                <div className="mt-1 grid text-xs font-medium text-rosegold">
+                  <span
+                    aria-hidden="true"
+                    className="invisible col-start-1 row-start-1 before:content-[attr(data-text)]"
+                    data-text={t("rsvp.seatsRequired")}
+                  />
+                  {countError && (
+                    <span
+                      id="seat-error"
+                      role="alert"
+                      className="col-start-1 row-start-1"
+                    >
+                      {t("rsvp.seatsRequired")}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             <div>
@@ -299,7 +394,9 @@ const RsvpSection = () => {
                 value={dietary}
                 onChange={(event) => {
                   editRsvp({
+                    expectedRevision,
                     isAttending,
+                    attendanceCount: count,
                     dietaryRestrictions: event.target.value
                   });
                   setValidationError(null);

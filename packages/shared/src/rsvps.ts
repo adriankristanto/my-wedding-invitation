@@ -1,8 +1,8 @@
 import * as z from "zod";
 import { measureGuestText, dietaryLimit } from "./guestText.js";
 
-// validate untrusted rsvp request from the client
-const upsertRsvpRequestSchema = z.object({
+// Tabs opened before attendance counts were introduced send this exact shape.
+export const legacyRsvpRequestSchema = z.strictObject({
   isAttending: z.boolean(),
   dietaryRestrictions: z
     .string()
@@ -14,16 +14,29 @@ const upsertRsvpRequestSchema = z.object({
     .transform((value) => (value ? value : null))
 });
 
-// since dietaryRestrictions can be null, the type must accept an object with just { "isAttending": true }, with no dietaryRestrictions
-// the api's behaviour is correct, i.e., it will accept a request with only isAttending
-// infer = output, it forces the type to include the transform result (forcing dietaryRestrictions to be included)
-// input: before transformation applied, so only isAttending is required
+const upsertRsvpRequestSchema = legacyRsvpRequestSchema
+  .extend({
+    attendanceCount: z.int().min(0).max(20),
+    expectedRevision: z.int().min(0).max(2147483647)
+  })
+  .refine(
+    ({ isAttending, attendanceCount }) =>
+      isAttending ? attendanceCount > 0 : attendanceCount === 0,
+    {
+      path: ["attendanceCount"],
+      message: "Attendance count must match the response."
+    }
+  );
+
 type UpsertRsvpRequest = z.input<typeof upsertRsvpRequestSchema>;
 
 type RsvpDto = {
+  revision: number;
   isAttending: boolean;
+  attendanceCount: number;
+  attendanceInferred: boolean;
   dietaryRestrictions: string | null;
-  updatedAt: string; // to show on the client: rsvp - updated at ...
+  updatedAt: string;
 };
 
 export { upsertRsvpRequestSchema, type UpsertRsvpRequest, type RsvpDto };

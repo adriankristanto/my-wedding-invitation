@@ -570,6 +570,9 @@ describe("GameStage lifecycle (ADR 0003)", () => {
     const context = makeInviteContext();
     context.guest.rsvp = {
       isAttending: false,
+      attendanceCount: 0,
+      revision: 1,
+      attendanceInferred: false,
       dietaryRestrictions: null,
       updatedAt: "2026-12-01T00:00:00Z"
     };

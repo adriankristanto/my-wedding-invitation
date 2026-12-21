@@ -52,6 +52,8 @@ export const id = {
     rsvpSaved: "RSVP Anda tersimpan.",
     wishSaved: "Terima kasih! Ucapan Anda tersimpan.",
     avatarSaved: "Avatar Anda tersimpan.",
+    rsvpConflict:
+      "Konfirmasi atau batas jumlah tamu Anda berubah. Periksa kembali formulir sebelum menyimpan.",
     rsvpError: "RSVP belum tersimpan.",
     wishError: "Ucapan belum tersimpan.",
     avatarError: "Avatar belum tersimpan."
@@ -134,8 +136,12 @@ export const id = {
     noMessage: "Sayang sekali kita belum bisa bertemu.",
     submitHint: "Silakan kirim konfirmasi Anda di bawah ini.",
     updateHint: "Untuk menyimpan perubahan, ketuk “Perbarui konfirmasi”.",
-    seatsLabel: "Jumlah kursi yang disediakan",
+    seatsLabel: "Jumlah tamu yang hadir",
+    seatsPlaceholder: "Pilih jumlah tamu",
+    seatsRequired: "Silakan pilih jumlah tamu yang akan hadir.",
+    oneSeat: "{{count}} orang",
     seatsReserved: "{{count}} orang",
+    confirmCount: "Mohon konfirmasi jumlah tamu yang akan hadir.",
     seatsHint:
       "Undangan ini berlaku untuk maksimal {{count}} orang, termasuk Anda.",
     dietaryLabel: "Alergi atau pantangan makanan",
@@ -158,6 +164,7 @@ export const id = {
     attendingYes: "Hadir",
     attendingNo: "Tidak dapat hadir",
     notConfirmedYet: "Belum dikonfirmasi",
+    attendanceSummary: "Jumlah tamu yang hadir: {{count}}",
     seatsSummary: "Kami menyediakan tempat untuk {{count}} orang.",
     dietarySummary: "Alergi atau pantangan makanan Anda: {{notes}}",
     changePrompt: "Ingin mengubah jawaban?",

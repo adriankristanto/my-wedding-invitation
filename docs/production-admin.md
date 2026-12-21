@@ -31,7 +31,31 @@ wedding-admin rsvps list --status attending
 wedding-admin rsvps list --status declined
 ```
 
-Use `pending` for WhatsApp follow-ups. RSVP reports exclude revoked invitations. A couple on one invitation counts as one response. Reserved seats sum the seat limits for attending invitations. Actual headcount is collected on the wedding day.
+Use `pending` for WhatsApp follow-ups. RSVP reports exclude revoked invitations. A couple on one invitation counts as one response. Reserved seats sum the seat limits for attending invitations. The estimated total combines explicitly confirmed people and inferred people. Check actual attendance separately on the wedding day.
+
+### Follow up on attendance counts
+
+Migration 009 preserves existing replies and their timestamps. It assumes the full allocation for previous YES responses and marks them as inferred. Migration 010 adds a revision number. Each guest or admin update advances it so an open invitation cannot silently overwrite a newer reply. Old browser tabs can create an initial inferred response. If an older tab cannot update a reply, ask the guest to reload their original invitation. No new links or imports are needed.
+
+```sh
+wedding-admin rsvps list --inferred
+wedding-admin rsvps export --inferred --output "/private/reconfirm-$(date -u +%Y%m%dT%H%M%SZ).csv"
+```
+
+In the list, `~4/4` is an estimate, `2/4` means two people confirmed out of four seats, and `-/4` is pending. Use the inferred filter for reconfirmations and the pending filter for invitations without a reply.
+
+### Record a response received by phone
+
+Check the reference and name first. Choose one update command for the appropriate invitation. These commands immediately save and audit the response.
+
+```sh
+wedding-admin guests show G003
+wedding-admin rsvps update G003 --attending 2
+wedding-admin rsvps update G004 --declined
+wedding-admin rsvps summary
+```
+
+Count everyone including the invitee. A confirmed number clears the inferred flag and keeps existing dietary notes. Declining records zero and clears the notes. If a seat reduction conflicts with a response, confirm the new count with the guest and correct the response before editing or importing the lower limit.
 
 ## Export CSV files
 
@@ -42,7 +66,7 @@ report="rsvps-$(date -u +%Y%m%dT%H%M%SZ).csv"
 wedding-admin rsvps export --output "/private/$report" && echo "$report"
 ```
 
-The columns are `reference,name,seat_limit,status,dietary_restrictions`. Only attending guests have dietary notes in this report. Share it privately. It contains no invitation URLs. Repeat the export for an updated snapshot.
+The columns are `reference,name,seat_limit,status,attendance_count,attendance_inferred,dietary_restrictions`. A blank count means pending and zero means declined. Check `attendance_inferred` before treating a count as confirmed. Only attending guests have dietary notes in this report. Share it privately. It contains no invitation URLs. Repeat the export for an updated snapshot.
 
 **For a filtered report**, use the same statuses as `rsvps list`. This example exports only attending parties.
 

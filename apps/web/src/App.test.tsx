@@ -495,6 +495,9 @@ describe("App", () => {
       defaultLanguage: "en",
       rsvp: {
         isAttending: true,
+        attendanceCount: 1,
+        revision: 1,
+        attendanceInferred: false,
         dietaryRestrictions: null,
         updatedAt: "2026-12-15T00:00:00.000Z"
       },
@@ -615,6 +618,9 @@ describe("App", () => {
     });
     const upsertRsvpSpy = vi.spyOn(apiClient, "upsertRsvp").mockResolvedValue({
       isAttending: true,
+      attendanceCount: 1,
+      revision: 1,
+      attendanceInferred: false,
       dietaryRestrictions: "No shellfish",
       updatedAt: "2026-12-15T00:00:00.000Z"
     });
@@ -643,8 +649,20 @@ describe("App", () => {
     expect(scroll).toHaveBeenCalledOnce();
     expect(upsertRsvpSpy).not.toHaveBeenCalled();
     expect(screen.getByText("Please submit your RSVP below.")).toBeVisible();
-    expect(screen.getByText("Seats reserved for you")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
+    const count = screen.getByRole("combobox", {
+      name: "Number of guests attending"
+    });
+    expect(count).toHaveValue("");
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: /submit your rsvp/i }));
+    expect(upsertRsvpSpy).not.toHaveBeenCalled();
+    expect(count).toHaveFocus();
+    expect(count).toHaveAttribute("aria-invalid", "true");
+    expect(
+      screen.getByText("Please select the number of guests attending.")
+    ).toBeVisible();
+    await user.selectOptions(count, "1");
+    expect(count).toHaveAttribute("aria-invalid", "false");
 
     const dietary = screen.getByLabelText(
       /food allergies or dietary restrictions/i
@@ -675,7 +693,9 @@ describe("App", () => {
       "status"
     );
     expect(upsertRsvpSpy).toHaveBeenCalledWith("valid-token", {
+      expectedRevision: 0,
       isAttending: true,
+      attendanceCount: 1,
       dietaryRestrictions: "No shellfish"
     });
     expect(
@@ -692,6 +712,9 @@ describe("App", () => {
     const user = userEvent.setup();
     const saved = {
       isAttending: true,
+      attendanceCount: 1,
+      revision: 1,
+      attendanceInferred: false,
       dietaryRestrictions: null,
       updatedAt: "2026-12-15T00:00:00Z"
     };
@@ -712,7 +735,7 @@ describe("App", () => {
     const save = vi
       .spyOn(apiClient, "upsertRsvp")
       .mockRejectedValueOnce(new Error("Offline"))
-      .mockResolvedValue({ ...saved, isAttending: false });
+      .mockResolvedValue({ ...saved, isAttending: false, attendanceCount: 0 });
     render(
       <MemoryRouter initialEntries={["/i/guest/details"]}>
         <App />
@@ -848,6 +871,9 @@ describe("App", () => {
       defaultLanguage: "en",
       rsvp: {
         isAttending: true,
+        attendanceCount: 1,
+        revision: 1,
+        attendanceInferred: false,
         dietaryRestrictions: null,
         updatedAt: "2026-12-15T00:00:00Z"
       },
@@ -966,6 +992,161 @@ describe("App", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(error);
   });
 
+  it("refreshes a corrected RSVP and keeps the guest's unsaved dietary edit for review", async () => {
+    const user = userEvent.setup();
+    const previous = {
+      isAttending: true,
+      attendanceCount: 4,
+      attendanceInferred: false,
+      revision: 1,
+      dietaryRestrictions: null,
+      updatedAt: "2026-12-15T00:00:00Z"
+    };
+    const invitation = {
+      name: "Family",
+      defaultLanguage: "en" as const,
+      seatLimit: 4,
+      rsvp: previous,
+      wish: null,
+      character: null
+    };
+    const corrected = { ...previous, attendanceCount: 2, revision: 2 };
+    vi.spyOn(apiClient, "getInvite")
+      .mockResolvedValueOnce(invitation)
+      .mockResolvedValue({ ...invitation, rsvp: corrected });
+    vi.spyOn(apiClient, "getWishes").mockResolvedValue({
+      wishes: [],
+      total: 0,
+      limit: 3,
+      offset: 0
+    });
+    const save = vi
+      .spyOn(apiClient, "upsertRsvp")
+      .mockRejectedValueOnce(new apiClient.ApiError("Conflict", 409))
+      .mockResolvedValue({
+        ...corrected,
+        dietaryRestrictions: "No nuts",
+        revision: 3
+      });
+    render(
+      <MemoryRouter initialEntries={["/i/family/details"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await user.type(await screen.findByRole("textbox"), "No nuts");
+    const submit = screen.getByRole("button", { name: /update your rsvp/i });
+    await user.click(submit);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /seat limit changed/i
+    );
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+    expect(screen.getByRole("combobox")).toHaveValue("2");
+    expect(screen.getByRole("textbox")).toHaveValue("No nuts");
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith("family", {
+      isAttending: true,
+      expectedRevision: 1,
+      attendanceCount: 4,
+      dietaryRestrictions: "No nuts"
+    });
+
+    await user.click(submit);
+    expect(await screen.findByText("Guests attending: 2")).toBeVisible();
+    expect(save).toHaveBeenLastCalledWith("family", {
+      isAttending: true,
+      expectedRevision: 2,
+      attendanceCount: 2,
+      dietaryRestrictions: "No nuts"
+    });
+  });
+
+  it("uses the other guest's latest dietary notes if only the count was edited locally", async () => {
+    const user = userEvent.setup();
+    const saved = {
+      isAttending: true,
+      attendanceCount: 1,
+      attendanceInferred: false,
+      revision: 1,
+      dietaryRestrictions: "Vegetarian",
+      updatedAt: "2026-12-15T00:00:00Z"
+    };
+    const invitation = {
+      name: "Family",
+      defaultLanguage: "en" as const,
+      seatLimit: 2,
+      rsvp: saved,
+      wish: null,
+      character: null
+    };
+    vi.spyOn(apiClient, "getInvite")
+      .mockResolvedValueOnce(invitation)
+      .mockResolvedValue({
+        ...invitation,
+        rsvp: {
+          ...saved,
+          revision: 2,
+          dietaryRestrictions: "Vegetarian, no nuts"
+        }
+      });
+    const save = vi
+      .spyOn(apiClient, "upsertRsvp")
+      .mockRejectedValue(new apiClient.ApiError("Conflict", 409));
+    render(
+      <MemoryRouter initialEntries={["/i/family/details"]}>
+        <App />
+      </MemoryRouter>
+    );
+    await user.selectOptions(await screen.findByRole("combobox"), "2");
+    await user.click(screen.getByRole("button", { name: /update your rsvp/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /seat limit changed/i
+    );
+    expect(screen.getByRole("textbox")).toHaveValue("Vegetarian, no nuts");
+    expect(screen.getByRole("combobox")).toHaveValue("1");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a migrated one-seat RSVP confirmed until explicitly updated", async () => {
+    const user = userEvent.setup();
+    const saved = {
+      isAttending: true,
+      attendanceCount: 1,
+      revision: 1,
+      attendanceInferred: true,
+      dietaryRestrictions: null,
+      updatedAt: "2026-12-15T00:00:00Z"
+    };
+    vi.spyOn(apiClient, "getInvite").mockResolvedValue({
+      name: "Alice",
+      seatLimit: 1,
+      defaultLanguage: "en",
+      rsvp: saved,
+      wish: null,
+      character: null
+    });
+    const save = vi
+      .spyOn(apiClient, "upsertRsvp")
+      .mockRejectedValue(new Error("Offline"));
+    render(
+      <MemoryRouter initialEntries={["/i/guest/details"]}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Your RSVP Is Confirmed" })
+    ).toBeVisible();
+    expect(screen.getByText("1 guest")).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /update your rsvp/i }));
+    expect(save).toHaveBeenCalledWith("guest", {
+      expectedRevision: 1,
+      isAttending: true,
+      attendanceCount: 1,
+      dietaryRestrictions: null
+    });
+  });
+
   it("isolates notifications and drafts when a different invitation opens mid-save", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "getInvite").mockResolvedValue({
@@ -1006,6 +1187,9 @@ describe("App", () => {
       defaultLanguage: "en",
       rsvp: {
         isAttending: true,
+        attendanceCount: 1,
+        revision: 1,
+        attendanceInferred: false,
         dietaryRestrictions: "No peanuts",
         updatedAt: "2026-12-15T00:00:00.000Z"
       },
@@ -1066,6 +1250,9 @@ describe("App", () => {
       defaultLanguage: "en",
       rsvp: {
         isAttending: true,
+        attendanceCount: 1,
+        revision: 1,
+        attendanceInferred: false,
         dietaryRestrictions: "No peanuts",
         updatedAt: "2026-12-15T00:00:00.000Z"
       },
@@ -1152,6 +1339,9 @@ describe("App", () => {
         defaultLanguage: "en",
         rsvp: {
           isAttending: true,
+          attendanceCount: 1,
+          revision: 1,
+          attendanceInferred: false,
           dietaryRestrictions: null,
           updatedAt: "2026-12-15T00:00:00.000Z"
         },
@@ -1206,6 +1396,9 @@ describe("App", () => {
       defaultLanguage: "en",
       rsvp: {
         isAttending: true,
+        attendanceCount: 1,
+        revision: 1,
+        attendanceInferred: false,
         dietaryRestrictions: null,
         updatedAt: "2026-12-15T00:00:00.000Z"
       },
@@ -1310,6 +1503,9 @@ describe("App", () => {
         defaultLanguage: "en",
         rsvp: {
           isAttending: true,
+          attendanceCount: 1,
+          revision: 1,
+          attendanceInferred: false,
           dietaryRestrictions: null,
           updatedAt: "2026-12-15T00:00:00.000Z"
         },
@@ -1388,6 +1584,9 @@ describe("App", () => {
       defaultLanguage: "en",
       rsvp: {
         isAttending: true,
+        attendanceCount: 1,
+        revision: 1,
+        attendanceInferred: false,
         dietaryRestrictions: null,
         updatedAt: "2026-12-15T00:00:00.000Z"
       },

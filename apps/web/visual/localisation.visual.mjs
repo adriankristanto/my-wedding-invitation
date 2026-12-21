@@ -10,6 +10,9 @@ const guest = {
   character: null,
   rsvp: {
     isAttending: true,
+    attendanceCount: 1,
+    revision: 1,
+    attendanceInferred: false,
     dietaryRestrictions: "",
     updatedAt: "2026-12-01T00:00:00Z"
   }
@@ -140,7 +143,11 @@ for (const [width, height, motion, language, updating] of [
         const payload = route.request().postDataJSON();
         saves.push(payload);
         return route.fulfill({
-          json: { ...payload, updatedAt: "2026-12-20T01:02:03Z" }
+          json: {
+            ...payload,
+            revision: payload.expectedRevision + 1,
+            updatedAt: "2026-12-20T01:02:03Z"
+          }
         });
       });
       await page.goto(origin + "/i/preview-token/details");
@@ -187,7 +194,12 @@ for (const [width, height, motion, language, updating] of [
       await submit.tap();
       await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
       expect(saves).toEqual([
-        { isAttending: false, dietaryRestrictions: null }
+        {
+          isAttending: false,
+          attendanceCount: 0,
+          expectedRevision: updating ? 1 : 0,
+          dietaryRestrictions: null
+        }
       ]);
     }
   );
@@ -244,7 +256,11 @@ for (const [choice, motion] of [
       const payload = route.request().postDataJSON();
       saves.push(payload);
       return route.fulfill({
-        json: { ...payload, updatedAt: "2026-12-20T01:02:03Z" }
+        json: {
+          ...payload,
+          revision: payload.expectedRevision + 1,
+          updatedAt: "2026-12-20T01:02:03Z"
+        }
       });
     });
     await page.goto(origin + "/i/preview-token/details");
@@ -270,6 +286,7 @@ for (const [choice, motion] of [
     const submit = page.locator('#rsvp-form button[type="submit"]');
     await expect(submit).toBeEnabled();
     expect(saves).toHaveLength(0);
+    if (choice === 0) await page.locator("#attendance-count").selectOption("1");
     if (motion === "reduce") {
       await submit.press("Enter");
     } else {
@@ -278,10 +295,127 @@ for (const [choice, motion] of [
     }
     await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
     expect(saves).toEqual([
-      { isAttending: choice === 0, dietaryRestrictions: null }
+      {
+        isAttending: choice === 0,
+        attendanceCount: choice === 0 ? 1 : 0,
+        expectedRevision: 0,
+        dietaryRestrictions: null
+      }
     ]);
   });
 }
+
+test("an inferred RSVP needs an explicit selection and preserves edits across toggles", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await mockInvitation(page, "en", {
+    ...guest.rsvp,
+    attendanceCount: 2,
+    attendanceInferred: true
+  });
+  const saves = [];
+  await page.route("**/rsvps/mine", (route) => {
+    const payload = route.request().postDataJSON();
+    saves.push(payload);
+    return route.fulfill({
+      json: {
+        ...guest.rsvp,
+        ...payload,
+        revision: payload.expectedRevision + 1,
+        attendanceInferred: false
+      }
+    });
+  });
+  await page.goto(origin + "/i/preview-token/confirmed");
+  const reminder = page.getByText(
+    "Please confirm how many guests will be attending."
+  );
+  await expect(reminder).toBeVisible();
+  await page.getByRole("link", { name: /change your rsvp here/i }).tap();
+  const form = page.locator("#rsvp-form");
+  const count = form.getByRole("combobox");
+  const submit = form.locator('button[type="submit"]');
+  await expect(count).toHaveValue("");
+  await form.getByRole("textbox").fill("No nuts");
+  await submit.tap();
+  await expect(count).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(saves).toEqual([]);
+  await count.selectOption("1");
+  await form.getByRole("button", { name: "No", exact: true }).tap();
+  await expect(count).toHaveCount(0);
+  await form.getByRole("button", { name: "YES!" }).tap();
+  await expect(count).toHaveValue("1");
+  await submit.press("Enter");
+  await expect(page.getByText("Guests attending: 1")).toBeVisible();
+  await expect(reminder).toHaveCount(0);
+  expect(saves).toEqual([
+    {
+      isAttending: true,
+      attendanceCount: 1,
+      expectedRevision: 1,
+      dietaryRestrictions: "No nuts"
+    }
+  ]);
+  await page.getByRole("link", { name: /change your rsvp here/i }).tap();
+  await expect(count).toHaveValue("1");
+  await count.selectOption("2");
+  await expect(
+    page.getByRole("heading", { name: "Unsaved Changes" })
+  ).toBeVisible();
+  await submit.press("Enter");
+  await expect(page.getByText("Guests attending: 2")).toBeVisible();
+  expect(saves[1].expectedRevision).toBe(2);
+});
+
+test("a reduced seat limit clears the invalid selection and preserves the RSVP draft", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await mockInvitation(page, "en", null);
+  const saves = [];
+  await page.route("**/rsvps/mine", (route) => {
+    const payload = route.request().postDataJSON();
+    saves.push(payload);
+    if (saves.length === 1)
+      return route.fulfill({ status: 409, json: { error: "Conflict" } });
+    return route.fulfill({ json: { ...guest.rsvp, ...payload } });
+  });
+  await page.route(
+    "**/api/invites/preview-token",
+    (route) =>
+      route.fulfill({
+        json: { ...guest, seatLimit: 4, rsvp: null, defaultLanguage: "en" }
+      }),
+    { times: 1 }
+  );
+  await page.goto(origin + "/i/preview-token/details");
+  const form = page.locator("#rsvp-form");
+  await form.getByRole("button", { name: "YES!" }).tap();
+  const count = form.getByRole("combobox");
+  await count.selectOption("4");
+  await form.getByRole("textbox").fill("No nuts");
+  const submit = form.locator('button[type="submit"]');
+  await submit.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("seat limit changed");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(count).toHaveValue("");
+  await expect(count.locator("option")).toHaveCount(3);
+  await expect(form.getByRole("textbox")).toHaveValue("No nuts");
+  await submit.press("Enter");
+  await expect(count).toBeFocused();
+  expect(saves).toHaveLength(1);
+  await count.selectOption("2");
+  await submit.press("Enter");
+  await expect(page.getByText("Guests attending: 2")).toBeVisible();
+  expect(saves[1]).toEqual({
+    isAttending: true,
+    attendanceCount: 2,
+    expectedRevision: 0,
+    dietaryRestrictions: "No nuts"
+  });
+});
 
 test("the link language survives an RSVP reload and yields to an explicit choice", async ({
   page
