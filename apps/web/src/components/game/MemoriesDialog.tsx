@@ -20,6 +20,7 @@ import {
 } from "../../stores/useMemories";
 import { GuestAvatar } from "./GuestAvatar";
 import { StoryDialog } from "./StoryDialog";
+import { CollectibleStory } from "./CollectibleStory";
 
 const colors: Record<Memory, string> = {
   camera: "#ebb54b",
@@ -32,36 +33,28 @@ const colors: Record<Memory, string> = {
 const tabs = ["collectibles", "storyNotes", "wishes"] as const;
 type Tab = (typeof tabs)[number];
 
-function Collection({ pov, initial }: { pov: StoryPov; initial?: Memory }) {
+function Collection({
+  pov,
+  selected,
+  select
+}: {
+  pov: StoryPov;
+  selected?: Memory;
+  select: (id?: Memory) => void;
+}) {
   const { t } = useTranslation();
   const { found, read } = useMemories();
-  const [selected, select] = useState<Memory | null>(initial ?? null);
-  useReadOnOpen(selected);
+  useReadOnOpen(selected ?? null);
   if (selected) {
     return (
       <>
-        <Back onClick={() => select(null)} />
-        <div
-          style={{ backgroundColor: colors[selected] }}
-          className="relative my-3 flex h-24 justify-center rounded-xl border-2"
-        >
-          <img
-            src={mapArtwork(selected, pov)}
-            alt={t(`game.${mapItem(selected, pov)}`)}
-            className="max-w-full object-contain"
-          />
-          <strong className="absolute right-2 bottom-2 text-xs text-ink">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <Back onClick={() => select()} />
+          <strong className="text-xs text-ink">
             {memoryNumber(selected)}/06
           </strong>
         </div>
-        <div className="text-center">
-          <h2 className="font-extrabold">
-            {t(`game.collectibleStories.${selected}.title`)}
-          </h2>
-          <p className="mt-2 text-xs leading-relaxed font-medium">
-            {t(`game.collectibleStories.${selected}.body`)}
-          </p>
-        </div>
+        <CollectibleStory id={selected} pov={pov} />
       </>
     );
   }
@@ -327,14 +320,16 @@ export function MemoriesDialog({
           >
             <X strokeWidth={3} />
           </button>
+          {/* Start at the artwork even when a lower grid row was scrolled into view. */}
           <div
-            key={tab}
+            key={tab === "collectibles" ? (detail ?? tab) : tab}
             className={`max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border-2 border-black/5 bg-[#eaeaec] p-3 pb-4 ${tab === "storyNotes" ? "h-[min(65dvh,28rem)]" : tab === "wishes" ? "h-[min(52dvh,23rem)]" : ""}`}
           >
             {tab === "collectibles" ? (
               <Collection
                 pov={pov}
-                initial={detail && isMemory(detail) ? detail : undefined}
+                selected={detail && isMemory(detail) ? detail : undefined}
+                select={setDetail}
               />
             ) : tab === "storyNotes" ? (
               <StoryNotes
