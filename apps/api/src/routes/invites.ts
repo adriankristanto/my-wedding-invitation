@@ -26,6 +26,8 @@ const createInvitesRouter = (pool: Pool) => {
         seat_limit: number;
         default_language: GuestDto["defaultLanguage"];
         is_attending: boolean | null;
+        attendance_count: number | null;
+        attendance_inferred: boolean | null;
         dietary_restrictions: string | null;
         rsvp_updated_at: Date | null;
         message: string | null;
@@ -34,7 +36,7 @@ const createInvitesRouter = (pool: Pool) => {
       }>(
         `
             select 
-                name, seat_limit, default_language, is_attending, dietary_restrictions, wedding.rsvps.updated_at AS rsvp_updated_at, message, wedding.wishes.updated_at AS wish_updated_at, customisations
+                name, seat_limit, default_language, is_attending, attendance_count, attendance_inferred, dietary_restrictions, wedding.rsvps.updated_at AS rsvp_updated_at, message, wedding.wishes.updated_at AS wish_updated_at, customisations
             from wedding.guests
             left join wedding.rsvps on wedding.guests.id = wedding.rsvps.guest_id
             left join wedding.wishes on wedding.guests.id = wedding.wishes.guest_id
@@ -57,6 +59,8 @@ const createInvitesRouter = (pool: Pool) => {
           result.rows[0].rsvp_updated_at !== null
             ? {
                 isAttending: result.rows[0].is_attending,
+                attendanceCount: result.rows[0].attendance_count!,
+                attendanceInferred: result.rows[0].attendance_inferred!,
                 dietaryRestrictions:
                   result.rows[0].dietary_restrictions ?? null,
                 updatedAt: result.rows[0].rsvp_updated_at.toISOString()

@@ -48,6 +48,8 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res.body).toEqual({
       isAttending: true,
       dietaryRestrictions: "Vegetarian",
+      attendanceCount: 2,
+      attendanceInferred: true,
       updatedAt: expect.any(String)
     });
   });
@@ -70,6 +72,7 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       .set("Content-Type", "application/json")
       .send({
         isAttending: true,
+        attendanceCount: 3,
         dietaryRestrictions: "Vegetarian"
       });
 
@@ -79,6 +82,8 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res1.body).toEqual({
       isAttending: true,
       dietaryRestrictions: "Vegetarian",
+      attendanceCount: 3,
+      attendanceInferred: false,
       updatedAt: expect.any(String)
     });
     expect(res2.body).toEqual({
@@ -88,6 +93,8 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "Vegetarian",
+        attendanceCount: 3,
+        attendanceInferred: false,
         updatedAt: expect.any(String)
       },
       wish: null,
@@ -116,6 +123,8 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res1.body).toEqual({
       isAttending: true,
       dietaryRestrictions: null,
+      attendanceCount: 3,
+      attendanceInferred: true,
       updatedAt: expect.any(String)
     });
     expect(res2.body).toEqual({
@@ -125,6 +134,8 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
+        attendanceCount: 3,
+        attendanceInferred: true,
         updatedAt: expect.any(String)
       },
       wish: null,
@@ -153,6 +164,8 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
     expect(res1.body).toEqual({
       isAttending: true,
       dietaryRestrictions: null,
+      attendanceCount: 3,
+      attendanceInferred: true,
       updatedAt: expect.any(String)
     });
     expect(res2.body).toEqual({
@@ -162,6 +175,8 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
+        attendanceCount: 3,
+        attendanceInferred: true,
         updatedAt: expect.any(String)
       },
       wish: null,
@@ -214,6 +229,67 @@ describe("PUT /api/invites/:token/rsvps/mine", () => {
 
     expect(res2.status).toBe(400);
     expect(res2.body).toEqual({ error: "Invalid RSVP data" });
+  });
+
+  it("confirms an inferred response, protects it from older tabs and clears declines", async () => {
+    await insertGuest(pool, {
+      name: "Family",
+      seatLimit: 4,
+      secretToken: "family"
+    });
+    const put = (body: object) =>
+      request(app).put("/api/invites/family/rsvps/mine").send(body);
+    expect((await put({ isAttending: true })).body).toMatchObject({
+      attendanceCount: 4,
+      attendanceInferred: true
+    });
+    const yes = {
+      isAttending: true,
+      attendanceCount: 2,
+      dietaryRestrictions: "No nuts"
+    };
+    expect((await put(yes)).body).toMatchObject({
+      ...yes,
+      attendanceInferred: false
+    });
+    expect((await put({ isAttending: true })).status).toBe(409);
+    expect((await put({ isAttending: false })).status).toBe(409);
+    expect((await put({ ...yes, attendanceCount: 5 })).status).toBe(409);
+    expect(
+      (await request(app).get("/api/invites/family")).body.rsvp
+    ).toMatchObject(yes);
+    expect(
+      (await put({ ...yes, attendanceCount: 3 })).body.attendanceCount
+    ).toBe(3);
+    expect(
+      (await put({ ...yes, isAttending: false, attendanceCount: 0 })).body
+    ).toMatchObject({
+      isAttending: false,
+      attendanceCount: 0,
+      attendanceInferred: false,
+      dietaryRestrictions: null
+    });
+  });
+
+  it("rejects invalid counts instead of falling back to a legacy estimate", async () => {
+    await insertGuest(pool, {
+      name: "Test",
+      seatLimit: 2,
+      secretToken: "counts"
+    });
+    for (const value of [null, "", 0, -1, 1.5, "2", true, 21]) {
+      const res = await request(app)
+        .put("/api/invites/counts/rsvps/mine")
+        .send({ isAttending: true, attendanceCount: value });
+      expect(res.status).toBe(400);
+    }
+    const decline = await request(app)
+      .put("/api/invites/counts/rsvps/mine")
+      .send({ isAttending: false, attendanceCount: 1 });
+    expect(decline.status).toBe(400);
+    expect(
+      (await request(app).get("/api/invites/counts")).body.rsvp
+    ).toBeNull();
   });
 
   afterAll(async () => {

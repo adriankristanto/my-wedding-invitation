@@ -10,6 +10,8 @@ const guest = {
   character: null,
   rsvp: {
     isAttending: true,
+    attendanceCount: 1,
+    attendanceInferred: false,
     dietaryRestrictions: "",
     updatedAt: "2026-12-01T00:00:00Z"
   }
@@ -187,7 +189,7 @@ for (const [width, height, motion, language, updating] of [
       await submit.tap();
       await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
       expect(saves).toEqual([
-        { isAttending: false, dietaryRestrictions: null }
+        { isAttending: false, attendanceCount: 0, dietaryRestrictions: null }
       ]);
     }
   );
@@ -270,6 +272,7 @@ for (const [choice, motion] of [
     const submit = page.locator('#rsvp-form button[type="submit"]');
     await expect(submit).toBeEnabled();
     expect(saves).toHaveLength(0);
+    if (choice === 0) await page.locator("#attendance-count").selectOption("1");
     if (motion === "reduce") {
       await submit.press("Enter");
     } else {
@@ -278,10 +281,67 @@ for (const [choice, motion] of [
     }
     await expect(page).toHaveURL(origin + "/i/preview-token/confirmed");
     expect(saves).toEqual([
-      { isAttending: choice === 0, dietaryRestrictions: null }
+      {
+        isAttending: choice === 0,
+        attendanceCount: choice === 0 ? 1 : 0,
+        dietaryRestrictions: null
+      }
     ]);
   });
 }
+
+test("an inferred RSVP needs an explicit selection and preserves edits across toggles", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await mockInvitation(page, "en", {
+    ...guest.rsvp,
+    attendanceCount: 2,
+    attendanceInferred: true
+  });
+  const saves = [];
+  await page.route("**/rsvps/mine", (route) => {
+    const payload = route.request().postDataJSON();
+    saves.push(payload);
+    return route.fulfill({
+      json: { ...guest.rsvp, ...payload, attendanceInferred: false }
+    });
+  });
+  await page.goto(origin + "/i/preview-token/confirmed");
+  const reminder = page.getByText(
+    "Please confirm how many guests will be attending."
+  );
+  await expect(reminder).toBeVisible();
+  await page.getByRole("link", { name: /change your rsvp here/i }).tap();
+  const form = page.locator("#rsvp-form");
+  const count = form.getByRole("combobox");
+  const submit = form.locator('button[type="submit"]');
+  await expect(count).toHaveValue("");
+  await form.getByRole("textbox").fill("No nuts");
+  await submit.tap();
+  await expect(count).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(saves).toEqual([]);
+  await count.selectOption("1");
+  await form.getByRole("button", { name: "No", exact: true }).tap();
+  await expect(count).toHaveCount(0);
+  await form.getByRole("button", { name: "YES!" }).tap();
+  await expect(count).toHaveValue("1");
+  await submit.press("Enter");
+  await expect(page.getByText("Guests attending: 1")).toBeVisible();
+  await expect(reminder).toHaveCount(0);
+  expect(saves).toEqual([
+    { isAttending: true, attendanceCount: 1, dietaryRestrictions: "No nuts" }
+  ]);
+  await page.getByRole("link", { name: /change your rsvp here/i }).tap();
+  await expect(count).toHaveValue("1");
+  await count.selectOption("2");
+  await expect(
+    page.getByRole("heading", { name: "Unsaved Changes" })
+  ).toBeVisible();
+  await submit.press("Enter");
+  await expect(page.getByText("Guests attending: 2")).toBeVisible();
+});
 
 test("the link language survives an RSVP reload and yields to an explicit choice", async ({
   page

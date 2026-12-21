@@ -82,8 +82,14 @@ export async function seedDemoGuests(client: PoolClient) {
     const id = rows[0]?.id;
     if (!id || !response) continue;
     await client.query(
-      "insert into wedding.rsvps (guest_id, is_attending, dietary_restrictions) values ($1, $2, $3)",
-      [id, response.attending, response.dietary]
+      "insert into wedding.rsvps (guest_id, is_attending, dietary_restrictions, attendance_limit, attendance_count) values ($1, $2, $3, $4, $5)",
+      [
+        id,
+        response.attending,
+        response.dietary,
+        seats,
+        response.attending ? seats : 0
+      ]
     );
     await client.query(
       "insert into wedding.wishes (guest_id, message) values ($1, $2)",

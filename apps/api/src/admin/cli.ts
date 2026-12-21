@@ -13,6 +13,7 @@ import {
   getRsvpReport,
   rsvpStatuses,
   summarizeRsvps,
+  updateRsvp,
   type RsvpStatus
 } from "./rsvps.js";
 import { listGuests, manage } from "./guests.js";
@@ -177,7 +178,9 @@ guests
     await recovered.publish();
   });
 
-const rsvps = cli.command("rsvps").description("Report on active invitations");
+const rsvps = cli
+  .command("rsvps")
+  .description("Manage responses for active invitations");
 const statusOption = () =>
   new Option("--status <status>", "Only include this RSVP status").choices(
     rsvpStatuses
@@ -193,7 +196,11 @@ rsvps
       Attending: totals.attending,
       Declined: totals.declined,
       "Awaiting response": totals.pending,
-      "Reserved seats for attending invitations": totals.reservedSeats
+      "Reserved seats for attending invitations": totals.reservedSeats,
+      "Explicitly confirmed guests": totals.confirmedGuests,
+      "Inferred guests": totals.inferredGuests,
+      "Estimated guests (confirmed + inferred)": totals.estimatedGuests,
+      "Invitations needing count confirmation": totals.inferredInvitations
     });
   });
 
@@ -201,8 +208,9 @@ rsvps
   .command("list")
   .description("List invitations and their current RSVP status")
   .addOption(statusOption())
-  .action(async (opts: { status?: RsvpStatus }) => {
-    const rows = await getRsvpReport(database(), opts.status);
+  .option("--inferred", "Only include estimated headcounts")
+  .action(async (opts: { inferred?: boolean; status?: RsvpStatus }) => {
+    const rows = await getRsvpReport(database(), opts.status, opts.inferred);
     console.log(formatRsvpList(rows, process.stdout.columns));
   });
 
@@ -210,12 +218,40 @@ rsvps
   .command("export")
   .description("Write a CSV for the wedding organiser without invitation links")
   .addOption(statusOption())
+  .option("--inferred", "Only include estimated headcounts")
   .requiredOption("--output <path>", output, path)
-  .action(async (opts: { status?: RsvpStatus; output: string }) => {
-    const rows = await getRsvpReport(database(), opts.status);
-    await exportRsvps(rows, opts.output);
-    console.log(`Exported ${rows.length} invitation(s).`);
-  });
+  .action(
+    async (opts: {
+      inferred?: boolean;
+      status?: RsvpStatus;
+      output: string;
+    }) => {
+      const rows = await getRsvpReport(database(), opts.status, opts.inferred);
+      await exportRsvps(rows, opts.output);
+      console.log(`Exported ${rows.length} invitation(s).`);
+    }
+  );
+
+rsvps
+  .command("update <reference>")
+  .description("Record a response received outside the invitation")
+  .option("--attending <count>")
+  .option("--declined")
+  .action(
+    async (value: string, opts: { attending?: string; declined?: boolean }) => {
+      const ref = reference(value);
+      if ((opts.attending !== undefined) === Boolean(opts.declined))
+        throw new AdminError("Choose either --attending <count> or --declined");
+      if (
+        opts.attending !== undefined &&
+        !/^(?:[1-9]|1[0-9]|20)$/.test(opts.attending)
+      )
+        throw new AdminError("Attendance must be an integer from 1 to 20");
+      const count = opts.declined ? 0 : Number(opts.attending);
+      await updateRsvp(database(), ref, count);
+      console.log(ref + (count ? " attending: " + count : " declined"));
+    }
+  );
 
 const wishes = cli
   .command("wishes")
@@ -256,6 +292,13 @@ try {
 } catch (e) {
   if (e instanceof AdminError) {
     console.error(e.message);
+  } else if (
+    e instanceof DatabaseError &&
+    e.constraint === "rsvp_attendance_valid"
+  ) {
+    console.error(
+      "Seat limit below current attendance. Correct the RSVP first."
+    );
   } else if (e instanceof DatabaseError && e.code === "42501") {
     console.error(
       "Database permission denied. Check ADMIN_DATABASE_URL and have the schema owner reapply apps/api/admin/grants.sql."

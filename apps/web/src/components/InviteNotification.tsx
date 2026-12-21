@@ -63,7 +63,9 @@ export default function InviteNotification({
       bar.style.setProperty("--keyboard-inset", inset + "px");
       const height = bar.offsetHeight;
       space.style.height = height + "px";
-      const focused = main?.querySelector(":is(a, button, textarea):focus");
+      const focused = main?.querySelector(
+        ":is(a, button, textarea, select):focus"
+      );
       const bottom = window.innerHeight - inset;
       const top = Math.max(
         viewport?.offsetTop ?? 0,

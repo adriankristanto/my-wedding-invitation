@@ -92,6 +92,8 @@ describe("GET /api/invites/:token", () => {
       rsvp: {
         isAttending: true,
         dietaryRestrictions: "Vegetarian",
+        attendanceCount: 3,
+        attendanceInferred: false,
         updatedAt: expect.any(String)
       },
       wish: {
@@ -142,6 +144,8 @@ describe("GET /api/invites/:token", () => {
       rsvp: {
         isAttending: true,
         dietaryRestrictions: null,
+        attendanceCount: 3,
+        attendanceInferred: false,
         updatedAt: expect.any(String)
       },
       wish: {

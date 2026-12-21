@@ -79,6 +79,8 @@ export const insertRsvp = async (
   rsvp: {
     guestId: string;
     isAttending: boolean;
+    attendanceCount?: number;
+    attendanceInferred?: boolean;
     dietaryRestrictions: string | null;
   }
 ) => {
@@ -86,10 +88,17 @@ export const insertRsvp = async (
 
   await pool.query(
     `
-        insert into wedding.rsvps (guest_id, is_attending, dietary_restrictions, updated_at)
-        values ($1, $2, $3, now())
+        insert into wedding.rsvps (guest_id, is_attending, dietary_restrictions, attendance_limit, attendance_count, attendance_inferred)
+        select id, $2, $3, seat_limit, coalesce($4, case when $2 then seat_limit else 0 end), $5
+        from wedding.guests where id = $1
         `,
-    [guestId, isAttending, dietaryRestrictions]
+    [
+      guestId,
+      isAttending,
+      dietaryRestrictions,
+      rsvp.attendanceCount,
+      rsvp.attendanceInferred ?? false
+    ]
   );
 };
 

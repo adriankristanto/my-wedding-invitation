@@ -73,7 +73,7 @@ stack exec -T db pg_restore -U wedding_owner --exit-on-error --no-owner -d resto
 [[ "$(sql "select count(*) from wedding.guests where name = 'Tester'" restored)" == 1 ]]
 
 echo "Checking encrypted off-site backups on disposable data"
-sql "insert into wedding.rsvps (guest_id, is_attending) select id, true from wedding.guests"
+sql "insert into wedding.rsvps (guest_id, is_attending, attendance_limit, attendance_count) select id, true, seat_limit, seat_limit from wedding.guests"
 sql "insert into wedding.wishes (guest_id, message) select id, 'Congratulations!' from wedding.guests"
 bash "$(dirname "$0")/test-backups.sh" "$scratch"
 

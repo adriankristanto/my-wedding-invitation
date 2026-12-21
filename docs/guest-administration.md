@@ -60,7 +60,7 @@ The roster contains reference, name, seat limit and revocation time. It contains
 
 ## Report on RSVPs
 
-If you set up `wedding_admin` before RSVP reporting was added, rerun the grants once as the schema owner. This gives the role read access to the three RSVP columns used by the report.
+Apply migration 009 before using the updated API or CLI. For a local database, reapply the grants as the schema owner to allow RSVP updates and reporting. Production Compose runs the grants after migrations.
 
 ```sh
 psql "$MAIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/admin/grants.sql
@@ -71,21 +71,27 @@ Run reports with `ADMIN_DATABASE_URL` from the repository root.
 ```sh
 pnpm admin rsvps summary
 pnpm admin rsvps list --status pending
+pnpm admin rsvps list --inferred
+pnpm admin rsvps update G003 --attending 2
+pnpm admin rsvps update G004 --declined
+pnpm admin rsvps export --inferred --output ~/private/reconfirm-01.csv
 pnpm admin rsvps export --output ~/private/organiser-01.csv
 pnpm admin rsvps export --status attending --output ~/private/attending-01.csv
 ```
 
-Reports exclude revoked invitations. Each invitation counts once, including couples. Reserved seats are the sum of seat limits for attending invitations. Count actual attendance on the wedding day.
+Reports exclude revoked invitations. Each invitation counts once, including couples. Reserved seats are the sum of seat limits for attending invitations. The estimated total combines confirmed and inferred people. A tilde marks an inferred count in the list. For example, `~4/4` means four seats were assumed, while `2/4` means two people confirmed.
+
+Use `update` to record a response received by phone or WhatsApp. The count includes the invitee. It must fit the invitation. Updates take effect immediately and create an audit entry. Confirming a number keeps existing dietary notes for attendees. Declining clears them. Reducing a seat limit below attendance is blocked even during import previews. Correct the response first.
 
 Both `list` and `export` include all active invitations by default. Use `--status` to select `pending` (no response yet), `attending` or `declined`.
 
 The terminal list shortens long names and dietary notes with an ellipsis (…). Export the CSV to see the full text.
 
-Each export is a snapshot. Rerun it with a fresh filename before sharing an update. The CSV contains reference, name, seat limit, status and dietary restrictions. Only attending invitations include dietary notes. Share it privately with your organiser and keep the separate CSV containing invitation links to yourself.
+Each export is a snapshot. Rerun it with a fresh filename before sharing an update. The CSV columns are `reference,name,seat_limit,status,attendance_count,attendance_inferred,dietary_restrictions`. Pending counts are blank and declines are zero. Only attending invitations include dietary notes. Share it privately with your organiser and keep the separate CSV containing invitation links to yourself.
 
 ## Moderate wishes
 
-For an existing installation, run migrations through 006 before deploying the updated API. Run these commands as the schema owner, then use the restricted `ADMIN_DATABASE_URL` login for the CLI.
+For an existing installation, run migrations through 009 before deploying the updated API. Run these commands as the schema owner, then use the restricted `ADMIN_DATABASE_URL` login for the CLI.
 
 ```sh
 pnpm -F @my-wedding-invitation/api db:migrate

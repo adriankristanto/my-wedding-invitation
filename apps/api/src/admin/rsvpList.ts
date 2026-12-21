@@ -24,10 +24,10 @@ export function formatRsvpList(rows: readonly RsvpRow[], columns = 80) {
   const refWidth = Math.max(...rows.map((row) => row.reference.length));
   const statusWidth = Math.max(...rsvpStatuses.map((status) => status.length));
   const prefix = (ref: string, status: string, seats: string) =>
-    [ref.padEnd(refWidth), status.padEnd(statusWidth), seats.padEnd(5)].join(
+    [ref.padEnd(refWidth), status.padEnd(statusWidth), seats.padEnd(9)].join(
       "  "
     );
-  const header = prefix("Ref", "Status", "Seats");
+  const header = prefix("Ref", "Status", "Count/Max");
   const width = Math.max(6, Math.floor((columns - header.length - 4) / 2));
   const line = (start: string, name: string, diet: string) => {
     const label = preview(name, width);
@@ -36,9 +36,16 @@ export function formatRsvpList(rows: readonly RsvpRow[], columns = 80) {
   };
   return [
     line(header, "Name", "Diet"),
+    ...(rows.some((row) => row.attendance_inferred)
+      ? ["~ Estimated count, awaiting confirmation"]
+      : []),
     ...rows.map((row) =>
       line(
-        prefix(row.reference, row.status, String(row.seat_limit)),
+        prefix(
+          row.reference,
+          row.status,
+          `${row.attendance_inferred ? "~" : ""}${row.attendance_count ?? "-"}/${row.seat_limit}`
+        ),
         row.name,
         row.dietary_restrictions ?? ""
       )
