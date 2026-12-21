@@ -5,10 +5,16 @@ import { useTranslation } from "react-i18next";
 import { useMemories } from "../../stores/useMemories";
 import { memories, type Memory } from "../../game/story";
 import { CollectibleStory } from "./CollectibleStory";
+import { ReaderScrollCue } from "./ReaderScrollCue";
 
-type Props = { label: string; onClose: () => void; children: ReactNode };
+type Props = {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  reading?: boolean;
+};
 
-export function StoryDialog({ label, onClose, children }: Props) {
+export function StoryDialog({ label, onClose, children, reading }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -16,6 +22,10 @@ export function StoryDialog({ label, onClose, children }: Props) {
     dialog.showModal();
     return () => dialog.close();
   }, []);
+  useLayoutEffect(() => {
+    // The discovery card may have been scrolled down to reach Read memory.
+    if (reading && ref.current) ref.current.scrollTop = 0;
+  }, [reading]);
   return (
     <dialog
       ref={ref}
@@ -27,6 +37,7 @@ export function StoryDialog({ label, onClose, children }: Props) {
       className="fixed inset-0 m-auto h-dvh max-h-none w-full max-w-md overflow-y-auto overscroll-contain bg-transparent p-0 text-[#353548] backdrop:bg-black/55"
     >
       <div className="flex min-h-full flex-col justify-center">{children}</div>
+      {reading && <ReaderScrollCue className="mx-auto w-[min(99%,22.5rem)]" />}
     </dialog>
   );
 }
@@ -95,6 +106,7 @@ export function FoundMemory({
   }
   return (
     <StoryDialog
+      reading={reading}
       label={reading ? t(`game.collectibleStories.${id}.title`) : title}
       onClose={next}
     >

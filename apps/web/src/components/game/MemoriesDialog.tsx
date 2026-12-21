@@ -21,6 +21,7 @@ import {
 import { GuestAvatar } from "./GuestAvatar";
 import { StoryDialog } from "./StoryDialog";
 import { CollectibleStory } from "./CollectibleStory";
+import { ReaderScrollCue } from "./ReaderScrollCue";
 
 const colors: Record<Memory, string> = {
   camera: "#ebb54b",
@@ -48,13 +49,14 @@ function Collection({
   if (selected) {
     return (
       <>
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
           <Back onClick={() => select()} />
           <strong className="text-xs text-ink">
             {memoryNumber(selected)}/06
           </strong>
         </div>
-        <CollectibleStory id={selected} pov={pov} />
+        <CollectibleStory id={selected} pov={pov} inPanel />
+        <ReaderScrollCue className="-mr-3" />
       </>
     );
   }
@@ -104,7 +106,7 @@ function Back({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="flex min-h-11 cursor-pointer items-center text-sm font-bold"
+      className="flex min-h-[44px] cursor-pointer items-center text-sm font-bold"
       onClick={onClick}
     >
       <ChevronLeft size={20} />
@@ -279,12 +281,13 @@ export function MemoriesDialog({
   }, []);
   return (
     <StoryDialog label={t("game.ourMemories")} onClose={onClose}>
-      <div className="relative mx-auto w-[89%] py-6">
-        <div className="isolate flex w-[91%]">
+      {/* Let the panel take the remaining height even when text is enlarged. */}
+      <div className="@container mx-auto flex max-h-dvh w-[89%] flex-col py-[24px]">
+        <div className="isolate flex w-[91%] shrink-0 @max-[15rem]:flex-wrap @max-[15rem]:gap-1">
           {tabs.map((id) => (
             <button
               type="button"
-              className="press-fade relative flex h-11 flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white"
+              className="press-fade relative flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-t-xl bg-[#aaa6a6] text-[clamp(0.6875rem,3.4vw,0.9375rem)] font-extrabold after:absolute after:inset-y-0 after:-right-2 after:-z-10 after:w-6 after:skew-x-[28deg] after:rounded-tr-lg after:bg-inherit aria-pressed:z-10 aria-pressed:bg-white @max-[15rem]:min-w-max @max-[15rem]:px-1 @max-[15rem]:after:hidden"
               key={id}
               aria-describedby={counts[id] ? "unread-" + id : undefined}
               ref={id === tab ? activeTab : undefined}
@@ -311,19 +314,19 @@ export function MemoriesDialog({
             </button>
           ))}
         </div>
-        <div className="rounded-b-2xl rounded-tr-2xl bg-white p-3 pb-5 shadow-xl">
+        <div className="relative flex min-h-0 flex-col rounded-b-2xl rounded-tr-2xl bg-white px-3 pt-[12px] pb-[20px] shadow-xl">
           <button
             type="button"
             aria-label={t("game.close")}
             onClick={onClose}
-            className="press-icon absolute top-12 -right-3 z-20 grid size-11 cursor-pointer place-content-center rounded-full border-[3px] border-neutral-400 bg-white text-muted"
+            className="press-icon absolute -top-[20px] -right-[12px] z-20 grid size-[44px] cursor-pointer place-content-center rounded-full border-[3px] border-neutral-400 bg-white text-muted"
           >
             <X strokeWidth={3} />
           </button>
           {/* Start at the artwork even when a lower grid row was scrolled into view. */}
           <div
             key={tab === "collectibles" ? (detail ?? tab) : tab}
-            className={`max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border-2 border-black/5 bg-[#eaeaec] p-3 pb-4 ${tab === "storyNotes" ? "h-[min(65dvh,28rem)]" : tab === "wishes" ? "h-[min(52dvh,23rem)]" : ""}`}
+            className={`overflow-y-auto rounded-lg border-2 border-black/5 bg-[#eaeaec] p-3 pb-4 ${tab === "storyNotes" ? "h-[min(65dvh,28rem)]" : tab === "wishes" ? "h-[min(52dvh,23rem)]" : ""}`}
           >
             {tab === "collectibles" ? (
               <Collection
