@@ -546,6 +546,85 @@ test("landscape collectibles show the artwork, title and start of the story", as
   await expect(dialog.getByRole("img", { name: "Kiss" })).toBeVisible();
 });
 
+for (const [language, name] of [
+  ["en", "Our Memories"],
+  ["id", "Kenangan"],
+  ["zh-Hant", "我們的回憶"]
+]) {
+  test(`unread memory badges and locked cards fit enlarged text in ${language}`, async ({
+    page
+  }) => {
+    await mockInvitation(page, language);
+    await page.route("**/characters*", (route) =>
+      route.fulfill({ json: { characters: [] } })
+    );
+    await page.addInitScript(() => {
+      globalThis.localStorage.setItem("wedding.walkthrough.v1", "done");
+      globalThis.localStorage.setItem("wedding.readCollectibles.v1", "[]");
+      globalThis.localStorage.setItem(
+        "wedding.discoveries.v1",
+        JSON.stringify(["littleMemories", "camera"])
+      );
+    });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(origin + "/i/preview-token/play?pov=adrian");
+    await page.getByRole("button", { name, exact: true }).tap();
+    const dialog = page.getByRole("dialog");
+    const badges = dialog.locator("button[aria-pressed] .memory-count");
+    const panel = dialog.locator("div.overflow-y-auto");
+    const locked = panel.locator(".grid > div");
+    await expect(badges).toHaveCount(2);
+    await expect(locked).toHaveCount(5);
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    for (const [width, height, scale] of [
+      [320, 568, 100],
+      [320, 568, 200],
+      [568, 320, 150],
+      [568, 320, 200]
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((size) => {
+        globalThis.document.documentElement.style.fontSize = size + "%";
+      }, scale);
+      // Allow the dialog to reflow after rotating or resizing the text.
+      await expect(async () => {
+        expect(
+          await badges.evaluateAll((items) =>
+            items.every((badge) => {
+              const tab = badge.parentElement;
+              const label = tab.firstElementChild.getBoundingClientRect();
+              const count = badge.getBoundingClientRect();
+              const previous =
+                tab.previousElementSibling?.getBoundingClientRect();
+              return (
+                count.bottom <= label.top &&
+                (!previous ||
+                  previous.right <= count.left ||
+                  previous.bottom <= count.top)
+              );
+            })
+          )
+        ).toBe(true);
+        expect(
+          await locked.evaluateAll((cards) =>
+            cards.every(
+              (card) =>
+                card.scrollWidth <= card.clientWidth &&
+                card.scrollHeight <= card.clientHeight
+            )
+          )
+        ).toBe(true);
+        expect(
+          await panel.evaluate((el) => el.scrollWidth - el.clientWidth)
+        ).toBe(0);
+      }).toPass({ timeout: 3000 });
+    }
+    await dialog.getByRole("img").tap();
+    await expect(badges).toHaveCount(1);
+    await expect(dialog.getByText("01/06")).toBeInViewport();
+  });
+}
+
 test("enlarged Indonesian memory controls fit without scrolling sideways", async ({
   page
 }) => {
